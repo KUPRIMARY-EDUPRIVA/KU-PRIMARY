@@ -1204,11 +1204,6 @@ export default function Login() {
                     >
                         Login
                     </button>
-                    <p className="ep-privacy-line">
-                        At EduPriva, being on your side includes protecting your personal data.
-                        Your privacy is our priority. Read our{' '}
-                        <a href="/privacy">Privacy Notice</a>.
-                    </p>
                     <p className="ep-agreement-line">
                         By continuing, you agree to our{' '}
                         <a href="/terms">Terms and Conditions</a> and acknowledge our{' '}

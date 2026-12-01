@@ -1,6 +1,6 @@
 {
-  "appId": "com.eduprivakiwanja",
-  "appName": "EDUPRIVA KIWANJA",
+  "appId": "com.edupriva",
+  "appName": "Edupriva",
   "webDir": "build",
   "server": {
     "androidScheme": "https",

@@ -20,11 +20,10 @@ for (let index = 0; index < args.length; index += 1) {
 const initialCapacitorConfig = JSON.parse(
     fs.readFileSync(path.join(root, 'capacitor.config.json'), 'utf8')
 );
-options['firebase-config'] ||= 'android/app/google-services.json';
 options['app-name'] ||= initialCapacitorConfig.appName;
 options['package-id'] ||= initialCapacitorConfig.appId;
 options['signing-properties'] ||= 'SIGNED APPS/signing.properties';
-options.output ||= 'SIGNED APPS/DEC V1/EduPriva.apk';
+options.output ||= 'SIGNED APPS/DEC V2/Edupriva.apk';
 options['bundle-output'] ||= options.output.replace(/\.apk$/i, '.aab');
 const outputPath = path.resolve(root, options.output);
 const bundleOutputPath = path.resolve(root, options['bundle-output']);
@@ -35,10 +34,6 @@ if (!bundleOutputPath.startsWith(`${root}${path.sep}`) || !bundleOutputPath.toLo
     throw new Error('--bundle-output must be an Android App Bundle path within the repository.');
 }
 
-const firebasePath = path.resolve(root, options['firebase-config']);
-if (!firebasePath.startsWith(`${root}${path.sep}`) || !fs.existsSync(firebasePath)) {
-    throw new Error(`Firebase config not found within the repository: ${options['firebase-config']}`);
-}
 const signingPropertiesPath = path.resolve(root, options['signing-properties']);
 if (!signingPropertiesPath.startsWith(`${root}${path.sep}`) || !fs.existsSync(signingPropertiesPath)) {
     throw new Error(`Signing properties not found within the repository: ${options['signing-properties']}`);
@@ -128,31 +123,7 @@ function setAndroidPackageId(packageId) {
 
 function build() {
     const capacitorConfig = JSON.parse(fs.readFileSync(configPath, 'utf8'));
-    const firebaseConfig = JSON.parse(fs.readFileSync(firebasePath, 'utf8'));
     const packageId = options['package-id'];
-    const project = firebaseConfig.project_info;
-    const client = firebaseConfig.client?.find(
-        ({ client_info }) => client_info.android_client_info.package_name === packageId
-    );
-    if (!client) throw new Error(`Firebase config does not contain the Android package ${packageId}`);
-
-    const exampleEnv = fs.existsSync(path.join(root, '.env-example'))
-        ? fs.readFileSync(path.join(root, '.env-example'), 'utf8')
-            .split(/\r?\n/)
-            .reduce((values, line) => {
-                const separator = line.indexOf('=');
-                if (separator > 0 && !line.startsWith('#')) {
-                    values[line.slice(0, separator)] = line.slice(separator + 1);
-                }
-                return values;
-            }, {})
-        : {};
-    const webAppId = exampleEnv.REACT_APP_FIREBASE_APP_ID;
-    const firebaseAppId = webAppId?.startsWith(`1:${project.project_number}:web:`)
-        ? webAppId
-        : client.client_info.mobilesdk_app_id;
-    const apiKey = client.api_key?.[0]?.current_key;
-    if (!apiKey) throw new Error('Firebase Android API key is missing from google-services config');
 
     capacitorConfig.appName = options['app-name'];
     capacitorConfig.appId = packageId;
@@ -160,9 +131,7 @@ function build() {
     fs.writeFileSync(configPath, `${JSON.stringify(capacitorConfig, null, 2)}\n`);
     setAndroidAppLabel(options['app-name']);
     setAndroidPackageId(packageId);
-    if (path.resolve(firebasePath) !== path.resolve(androidGoogleServicesPath)) {
-        fs.copyFileSync(firebasePath, androidGoogleServicesPath);
-    }
+    if (fs.existsSync(androidGoogleServicesPath)) fs.unlinkSync(androidGoogleServicesPath);
 
     const java21 = '/usr/local/sdkman/candidates/java/21.0.12+1-ms';
     const env = {
@@ -172,12 +141,6 @@ function build() {
         ANDROID_SDK_ROOT: process.env.ANDROID_SDK_ROOT || path.join(os.homedir(), '.android-sdk'),
         JAVA_HOME: process.env.EDUPRIVA_BUILD_JAVA_HOME
             || (fs.existsSync(java21) ? java21 : process.env.JAVA_HOME),
-        REACT_APP_FIREBASE_API_KEY: apiKey,
-        REACT_APP_FIREBASE_AUTH_DOMAIN: `${project.project_id}.firebaseapp.com`,
-        REACT_APP_FIREBASE_PROJECT_ID: project.project_id,
-        REACT_APP_FIREBASE_STORAGE_BUCKET: project.storage_bucket,
-        REACT_APP_FIREBASE_MESSAGING_SENDER_ID: project.project_number,
-        REACT_APP_FIREBASE_APP_ID: firebaseAppId,
         REACT_APP_NETLIFY_FUNCTIONS_URL: functionsBase,
     };
 

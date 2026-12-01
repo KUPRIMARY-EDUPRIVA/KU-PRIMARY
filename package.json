@@ -49,8 +49,8 @@
   "build": {
     "extends": null,
     "npmRebuild": false,
-    "appId": "com.edupriva.school",
-    "productName": "EduPriva",
+    "appId": "com.edupriva",
+    "productName": "Edupriva",
     "directories": {
       "app": "electron",
       "output": "desktop-dist"

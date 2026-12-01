@@ -1,6 +1,6 @@
 {
-  "name": "EDUPRIVA ",
-  "short_name": "EDUPRIVA ",
+  "name": "Edupriva",
+  "short_name": "Edupriva",
   "description": "A comprehensive school management system for CBC/CBE curriculum with student management, results tracking, and reporting. Works offline!",
   "start_url": "/",
   "display": "standalone",
