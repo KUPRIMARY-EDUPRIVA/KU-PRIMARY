@@ -154,6 +154,22 @@
 #   These are also required by teacher-dashboard-data; the function filters
 #   teacher records, students, and exams to the authenticated school/classes.
 #
+# Platform subscription and SMS-package Buy Goods STK:
+#
+#   MPESA_PLATFORM_CONSUMER_KEY
+#   MPESA_PLATFORM_CONSUMER_SECRET
+#   MPESA_PLATFORM_SHORTCODE       (Buy Goods store / head-office shortcode)
+#   MPESA_PLATFORM_TILL_NUMBER
+#   MPESA_PLATFORM_PASSKEY
+#   MPESA_PLATFORM_ENVIRONMENT     (sandbox or production)
+#   MPESA_PLATFORM_CALLBACK_URL    (optional public HTTPS callback override)
+#   SUPABASE_URL
+#   SUPABASE_SERVICE_ROLE_KEY
+#
+# The platform M-Pesa callback also requires MPESA_ALLOWED_IPS or
+# MPESA_CALLBACK_USER and MPESA_CALLBACK_PASS; callbacks are rejected when
+# neither authentication option is configured.
+#
 # And for the callback auth (once you enable it):
 #
 #   MPESA_ALLOWED_IPS

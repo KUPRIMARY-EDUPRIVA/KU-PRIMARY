@@ -1,576 +1,359 @@
-// src/pages/Subscription.jsx
-import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { jsPDF } from 'jspdf';
 import { useAuth } from '../context/AuthContext';
-import { db } from '../firebase';
-import { 
-    collection, query, where, getDocs, doc, getDoc,
-    orderBy, limit
-} from 'firebase/firestore';
+import { getSupabaseClient } from '../services/supabaseAuth';
+import { getSchoolPlatformBilling } from '../services/platformFinanceService';
+import { fetchNetlifyFunction } from '../services/netlifyApi';
 import Layout from '../components/Layout/Layout';
 import LoadingSpinner from '../components/Common/LoadingSpinner';
-
 import { showAppNotice } from '../utils/appNotice';
+
+const PLANS = [
+    { tier: 'standard', name: 'Standard', price: 8500, sms: 1000, color: '#2563eb' },
+    { tier: 'premium', name: 'Premium', price: 15000, sms: 2500, color: '#7c3aed' },
+    { tier: 'enterprise', name: 'Enterprise', price: 25000, sms: 5000, color: '#b45309' },
+];
+const SMS_BUNDLE_PRICE = 500;
+const SMS_BUNDLE_SIZE = 1000;
+const money = (value) => `KES ${Math.round(Number(value) || 0).toLocaleString('en-KE')}`;
+const dateLabel = (value) => value
+    ? new Date(value).toLocaleDateString('en-KE', { day: '2-digit', month: 'short', year: 'numeric' })
+    : '—';
+
+function paymentDescription(payment) {
+    if (payment.payment_kind === 'subscription') {
+        const tier = String(payment.tier || 'subscription');
+        return `${tier.charAt(0).toUpperCase()}${tier.slice(1)} school subscription · 100 days`;
+    }
+    return `Extra SMS package · ${Number(payment.sms_units || SMS_BUNDLE_SIZE).toLocaleString('en-KE')} SMS`;
+}
+function downloadPaymentPdf(payment, schoolName, isReceipt) {
+    const pdf = new jsPDF();
+    const title = isReceipt ? 'PAYMENT RECEIPT' : 'SUBSCRIPTION INVOICE';
+    const reference = isReceipt ? payment.mpesa_receipt : payment.invoice_number;
+    pdf.setFontSize(18);
+    pdf.text('EduPriva Technologies', 18, 22);
+    pdf.setFontSize(15);
+    pdf.text(title, 18, 38);
+    pdf.setFontSize(10);
+    pdf.text(`Reference: ${reference || payment.invoice_number}`, 18, 51);
+    pdf.text(`Institution: ${schoolName}`, 18, 61);
+    pdf.text(`Description: ${paymentDescription(payment)}`, 18, 71);
+    pdf.text(`Amount: ${money(payment.amount_kes)}`, 18, 81);
+    pdf.text(`Status: ${isReceipt ? 'PAID' : String(payment.status || '').toUpperCase()}`, 18, 91);
+    pdf.text(`Created: ${dateLabel(payment.created_at)}`, 18, 101);
+    if (isReceipt) {
+        pdf.text(`M-Pesa receipt: ${payment.mpesa_receipt || 'Not supplied'}`, 18, 111);
+        pdf.text(`Paid on: ${dateLabel(payment.paid_at)}`, 18, 121);
+    } else {
+        pdf.text('Payment channel: Safaricom M-Pesa Buy Goods STK Push', 18, 111);
+        pdf.text('This invoice is a payment request and is not proof of payment.', 18, 121);
+    }
+    pdf.setFontSize(9);
+    pdf.text('Generated from EduPriva platform billing records.', 18, 145);
+    pdf.save(`${payment.invoice_number || 'edupriva-payment'}-${isReceipt ? 'receipt' : 'invoice'}.pdf`);
+}
+
 export default function Subscription() {
-    const navigate = useNavigate();
-    const { currentUser, userData, userRole } = useAuth();
-    
-    // State for data
-    const [schoolData, setSchoolData] = useState(null);
-    const [invoices, setInvoices] = useState([]);
+    const { userData } = useAuth();
+    const sourceProject = userData?.sourceProject;
+    const schoolId = userData?.schoolId;
+    const schoolName = userData?.schoolName || schoolId || 'School';
+    const [subscription, setSubscription] = useState(null);
+    const [payments, setPayments] = useState([]);
+    const [phoneNumber, setPhoneNumber] = useState('');
     const [loading, setLoading] = useState(true);
-    
-    // State for modal
-    const [showInvoiceModal, setShowInvoiceModal] = useState(false);
-    
-    // Contact information
-    const contactInfo = {
-        email: 'info.edupriva@gmail.com',
-        whatsapp: '+254114963959',
-        whatsappUrl: 'https://wa.me/254114963959'
-    };
-    
-    // Load data on mount
-    useEffect(() => {
-        if (currentUser && userData) {
-            loadData();
+    const [startingPayment, setStartingPayment] = useState(false);
+    const [error, setError] = useState('');
+
+    const loadData = useCallback(async () => {
+        if (!sourceProject || !schoolId) {
+            setError('Sign in with an approved school administrator account to manage this institution subscription.');
+            setLoading(false);
+            return;
         }
-    }, [currentUser, userData]);
-
-    // Load school data and invoices
-    const loadData = async () => {
-        setLoading(true);
         try {
-            const schoolId = userData?.schoolId;
-            if (!schoolId) {
-                showNotification('School ID not found', 'error');
-                setLoading(false);
-                return;
-            }
-
-            // Load school data
-            const schoolDoc = await getDoc(doc(db, 'schools', schoolId));
-            if (schoolDoc.exists()) {
-                setSchoolData({
-                    id: schoolDoc.id,
-                    ...schoolDoc.data()
-                });
-            }
-
-            // Load invoices
-            const invoicesSnap = await getDocs(query(collection(db, 'invoices'), where('schoolId', '==', schoolId)));
-            const invoicesList = invoicesSnap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-            setInvoices(invoicesList);
-
-        } catch (error) {
-            console.error('Error loading data:', error);
-            showNotification('Failed to load data', 'error');
+            const result = await getSchoolPlatformBilling({ sourceProject, schoolId });
+            setSubscription(result.subscription);
+            setPayments(result.payments);
+            setError('');
+        } catch (loadError) {
+            console.error('Platform subscription data load failed:', loadError);
+            setError(loadError.message || 'Could not load subscription details.');
         } finally {
             setLoading(false);
         }
+    }, [schoolId, sourceProject]);
+
+    useEffect(() => {
+        loadData();
+    }, [loadData]);
+
+    const needsRefresh = useMemo(
+        () => payments.some((payment) => ['pending', 'initiating'].includes(payment.status)),
+        [payments]
+    );
+
+    useEffect(() => {
+        if (!needsRefresh || !schoolId || !sourceProject) return undefined;
+        const timer = setInterval(async () => {
+            try {
+                const result = await getSchoolPlatformBilling({ sourceProject, schoolId });
+                setSubscription(result.subscription);
+                setPayments(result.payments);
+            } catch (refreshError) {
+                console.warn('Could not refresh platform payment status:', refreshError);
+            }
+        }, 8000);
+        return () => clearInterval(timer);
+    }, [needsRefresh, schoolId, sourceProject]);
+
+    const activeSubscription = subscription?.status === 'active'
+        && new Date(subscription.expires_at).getTime() > Date.now();
+    const smsRemaining = subscription
+        ? Math.max(
+            Number(subscription.included_sms || 0)
+            + Number(subscription.extra_sms || 0)
+            - Number(subscription.sms_used || 0),
+            0
+        )
+        : 0;
+
+    const startPayment = async (paymentKind, tier = null) => {
+        if (startingPayment) return;
+        const phone = phoneNumber.trim();
+        if (!phone) {
+            showAppNotice('Enter the mobile number that should receive the M-Pesa prompt.', 'warning');
+            return;
+        }
+        setStartingPayment(true);
+        try {
+            const supabase = getSupabaseClient();
+            if (!supabase) throw new Error('Supabase Auth is not configured.');
+            const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+            if (sessionError) throw sessionError;
+            const accessToken = sessionData.session?.access_token;
+            if (!accessToken) throw new Error('Your sign-in session expired. Sign in again.');
+
+            const response = await fetchNetlifyFunction('platform-subscription-stk-push', {
+                method: 'POST',
+                headers: {
+                    Authorization: `Bearer ${accessToken}`,
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    sourceProject,
+                    schoolId,
+                    phoneNumber: phone,
+                    paymentKind,
+                    tier,
+                    clientRequestId: window.crypto.randomUUID(),
+                }),
+            });
+            let result;
+            try {
+                result = await response.json();
+            } catch {
+                throw new Error('The payment service returned an invalid response.');
+            }
+            if (!response.ok || result?.success !== true) {
+                throw new Error(result?.message || 'Could not start the M-Pesa payment.');
+            }
+            const noticeMessage = result.duplicate
+                ? result.status === 'paid'
+                    ? `Invoice ${result.invoiceNumber} is already paid.`
+                    : result.status === 'failed'
+                        ? `Invoice ${result.invoiceNumber} previously failed. Start a new payment request if you still need to pay.`
+                        : result.status === 'needs_review'
+                            ? `Invoice ${result.invoiceNumber} needs review. Do not retry until its status is checked.`
+                            : `Invoice ${result.invoiceNumber} is already ${result.status}. Check payment history before retrying.`
+                : result.status === 'initiating'
+                    ? result.message || 'This request is being processed. Check payment history before retrying.'
+                    : `M-Pesa prompt sent. Invoice ${result.invoiceNumber}. Complete payment on your phone.`;
+            const noticeType = result.duplicate && ['failed', 'needs_review'].includes(result.status)
+                ? 'warning'
+                : 'success';
+            showAppNotice(noticeMessage, noticeType);
+            await loadData();
+        } catch (paymentError) {
+            console.error('Platform STK push failed:', paymentError);
+            showAppNotice(paymentError.message || 'Could not start the M-Pesa payment.', 'error');
+        } finally {
+            setStartingPayment(false);
+        }
     };
 
-    // Open invoice modal
-    const handleInvoiceHistory = () => {
-        setShowInvoiceModal(true);
-    };
-
-    // Close invoice modal
-    const closeInvoiceModal = () => {
-        setShowInvoiceModal(false);
-    };
-
-    // Handle WhatsApp chat
-    const handleWhatsAppChat = () => {
-        const message = encodeURIComponent(
-            'Hello, I would like to inquire about subscribing to TOPLINK EDU platform. Please assist me with the available plans and pricing.'
-        );
-        window.open(`${contactInfo.whatsappUrl}?text=${message}`, '_blank');
-    };
-
-    // Handle email support
-    const handleEmailSupport = () => {
-        window.location.href = `mailto:${contactInfo.email}?subject=Subscription Inquiry - TOPLINK EDU`;
-    };
-
-    // Show notification
-    const showNotification = (message, type = 'info') => {
-        showAppNotice(message, type);
-    };
-
-    if (loading) {
-        return <LoadingSpinner fullScreen text="Loading subscription data..." />;
-    }
+    if (loading) return <LoadingSpinner fullScreen text="Loading subscription data..." />;
 
     return (
-        <Layout title="Subscription Support">
-            <div style={{
-                maxWidth: '900px',
-                margin: '0 auto'
-            }}>
-                {/* Support Card */}
-                <div className="support-card" style={{
-                    background: 'white',
-                    borderRadius: '16px',
-                    padding: '40px',
-                    boxShadow: '0 10px 25px rgba(0,0,0,0.1)',
-                    marginBottom: '30px',
-                    textAlign: 'center'
+        <Layout title="Subscription & Platform Payments">
+            <main style={{ maxWidth: 1150, margin: '0 auto', padding: '10px 0 35px' }}>
+                <header style={{
+                    background: 'linear-gradient(120deg, #14245b, #3949ab)',
+                    color: '#fff',
+                    borderRadius: 16,
+                    padding: 26,
+                    marginBottom: 22,
                 }}>
-                    <div className="support-icon" style={{
-                        width: '100px',
-                        height: '100px',
-                        borderRadius: '50%',
-                        background: '#1a237e',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        margin: '0 auto 25px',
-                        fontSize: '48px',
-                        color: 'white'
-                    }}>
-                        <i className="fas fa-headset"></i>
-                    </div>
-                    <h2 style={{
-                        fontSize: '28px',
-                        color: '#2c3e50',
-                        marginBottom: '10px'
-                    }}>Subscription & Support</h2>
-                    <p className="subtitle" style={{
-                        fontSize: '16px',
-                        color: '#95a5a6',
-                        marginBottom: '30px',
-                        lineHeight: '1.6'
-                    }}>
-                        For all subscription inquiries, plan upgrades, and payment-related issues, 
-                        please contact our <strong style={{color: '#1a237e'}}>Platform Administrator</strong> directly.
+                    <h1 style={{ margin: 0, fontSize: 24 }}>Subscription & SMS Packages</h1>
+                    <p style={{ margin: '8px 0 0', opacity: 0.9 }}>
+                        {schoolName} · Payments go to EduPriva using M-Pesa Buy Goods.
                     </p>
+                </header>
 
-                    {/* Contact Methods */}
-                    <div className="contact-methods" style={{
-                        display: 'grid',
-                        gridTemplateColumns: '1fr 1fr',
-                        gap: '25px',
-                        margin: '30px 0'
-                    }}>
-                        <div className="contact-method" style={{
-                            background: '#f8f9fa',
-                            borderRadius: '12px',
-                            padding: '25px',
-                            textAlign: 'center',
-                            transition: 'all 0.3s',
-                            border: '2px solid transparent',
-                            cursor: 'pointer'
-                        }}
-                        onClick={handleEmailSupport}
-                        onMouseEnter={(e) => {
-                            e.currentTarget.style.borderColor = '#1a237e';
-                            e.currentTarget.style.transform = 'translateY(-3px)';
-                            e.currentTarget.style.boxShadow = '0 4px 6px rgba(0,0,0,0.07)';
-                        }}
-                        onMouseLeave={(e) => {
-                            e.currentTarget.style.borderColor = 'transparent';
-                            e.currentTarget.style.transform = 'translateY(0)';
-                            e.currentTarget.style.boxShadow = 'none';
-                        }}
-                        >
-                            <div className="method-icon email" style={{
-                                width: '60px',
-                                height: '60px',
-                                borderRadius: '50%',
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                margin: '0 auto 15px',
-                                fontSize: '28px',
-                                color: 'white',
-                                background: '#4f46e5'
-                            }}>
-                                <i className="fas fa-envelope"></i>
-                            </div>
-                            <h3 style={{
-                                fontSize: '16px',
-                                color: '#2c3e50',
-                                marginBottom: '5px'
-                            }}>Email Support</h3>
-                            <p style={{
-                                fontSize: '14px',
-                                color: '#95a5a6',
-                                marginBottom: '12px'
-                            }}>Send us an email for any subscription inquiries</p>
-                            <div className="contact-value" style={{
-                                fontSize: '16px',
-                                fontWeight: '600',
-                                color: '#2c3e50',
-                                wordBreak: 'break-all'
-                            }}>
-                                <a href={`mailto:${contactInfo.email}`} style={{
-                                    color: '#1a237e',
-                                    textDecoration: 'none'
-                                }}>{contactInfo.email}</a>
-                            </div>
-                        </div>
-
-                        <div className="contact-method" style={{
-                            background: '#f8f9fa',
-                            borderRadius: '12px',
-                            padding: '25px',
-                            textAlign: 'center',
-                            transition: 'all 0.3s',
-                            border: '2px solid transparent',
-                            cursor: 'pointer'
-                        }}
-                        onClick={handleWhatsAppChat}
-                        onMouseEnter={(e) => {
-                            e.currentTarget.style.borderColor = '#25D366';
-                            e.currentTarget.style.transform = 'translateY(-3px)';
-                            e.currentTarget.style.boxShadow = '0 4px 6px rgba(0,0,0,0.07)';
-                        }}
-                        onMouseLeave={(e) => {
-                            e.currentTarget.style.borderColor = 'transparent';
-                            e.currentTarget.style.transform = 'translateY(0)';
-                            e.currentTarget.style.boxShadow = 'none';
-                        }}
-                        >
-                            <div className="method-icon whatsapp" style={{
-                                width: '60px',
-                                height: '60px',
-                                borderRadius: '50%',
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                margin: '0 auto 15px',
-                                fontSize: '28px',
-                                color: 'white',
-                                background: '#16a34a'
-                            }}>
-                                <i className="fab fa-whatsapp"></i>
-                            </div>
-                            <h3 style={{
-                                fontSize: '16px',
-                                color: '#2c3e50',
-                                marginBottom: '5px'
-                            }}>WhatsApp</h3>
-                            <p style={{
-                                fontSize: '14px',
-                                color: '#95a5a6',
-                                marginBottom: '12px'
-                            }}>Chat with us instantly on WhatsApp</p>
-                            <div className="contact-value" style={{
-                                fontSize: '16px',
-                                fontWeight: '600',
-                                color: '#2c3e50',
-                                wordBreak: 'break-all'
-                            }}>
-                                <a href={contactInfo.whatsappUrl} target="_blank" rel="noopener noreferrer" style={{
-                                    color: '#1a237e',
-                                    textDecoration: 'none'
-                                }}>{contactInfo.whatsapp}</a>
-                            </div>
-                        </div>
+                {error && (
+                    <div role="alert" style={{ background: '#fff1f0', color: '#b42318', padding: 14, borderRadius: 9, marginBottom: 18 }}>
+                        {error}
+                        {error.includes('Phase 8') && (
+                            <p style={{ margin: '8px 0 0' }}>
+                                Apply <code>migration/phase-8/platform-finance-valuation.sql</code> in Supabase first.
+                            </p>
+                        )}
+                        <button type="button" onClick={loadData} style={{ marginLeft: 10 }}>Retry</button>
                     </div>
+                )}
 
-                    {/* Info Box */}
-                    <div className="info-box" style={{
-                        background: '#e8f0fe',
-                        borderRadius: '12px',
-                        padding: '20px 25px',
-                        margin: '25px 0',
-                        borderLeft: '4px solid #1a237e',
-                        textAlign: 'left'
-                    }}>
-                        <h4 style={{
-                            fontSize: '15px',
-                            color: '#1a237e',
-                            marginBottom: '8px'
-                        }}>
-                            <i className="fas fa-info-circle"></i> How to Subscribe
-                        </h4>
-                        <p style={{
-                            fontSize: '14px',
-                            color: '#2c3e50',
-                            lineHeight: '1.6'
-                        }}>To subscribe or upgrade your plan, please follow these steps:</p>
-                        <ul style={{
-                            listStyle: 'none',
-                            padding: 0,
-                            margin: '10px 0 0'
-                        }}>
-                            <li style={{
-                                padding: '5px 0',
-                                fontSize: '14px',
-                                color: '#2c3e50',
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: '10px'
-                            }}>
-                                <i className="fas fa-check-circle" style={{
-                                    color: '#27ae60',
-                                    width: '20px'
-                                }}></i>
-                                <span>Contact our platform administrator via email or WhatsApp</span>
-                            </li>
-                            <li style={{
-                                padding: '5px 0',
-                                fontSize: '14px',
-                                color: '#2c3e50',
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: '10px'
-                            }}>
-                                <i className="fas fa-check-circle" style={{
-                                    color: '#27ae60',
-                                    width: '20px'
-                                }}></i>
-                                <span>Choose your preferred plan (Basic, Standard, or Premium)</span>
-                            </li>
-                            <li style={{
-                                padding: '5px 0',
-                                fontSize: '14px',
-                                color: '#2c3e50',
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: '10px'
-                            }}>
-                                <i className="fas fa-check-circle" style={{
-                                    color: '#27ae60',
-                                    width: '20px'
-                                }}></i>
-                                <span>Complete the payment process</span>
-                            </li>
-                            <li style={{
-                                padding: '5px 0',
-                                fontSize: '14px',
-                                color: '#2c3e50',
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: '10px'
-                            }}>
-                                <i className="fas fa-check-circle" style={{
-                                    color: '#27ae60',
-                                    width: '20px'
-                                }}></i>
-                                <span>Your plan will be activated within 24 hours</span>
-                            </li>
-                        </ul>
-                    </div>
-
-                    {/* WhatsApp Button */}
-                    <div className="whatsapp-button-container" style={{marginTop: '20px'}}>
-                        <button 
-                            className="btn btn-whatsapp btn-lg"
-                            style={{
-                                padding: '14px 40px',
-                                fontSize: '18px',
-                                borderRadius: '50px',
-                                border: 'none',
-                                fontWeight: '600',
-                                cursor: 'pointer',
-                                transition: 'all 0.3s',
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: '8px',
-                                background: '#25D366',
-                                color: 'white'
-                            }}
-                            onClick={handleWhatsAppChat}
-                        >
-                            <i className="fab fa-whatsapp" style={{fontSize: '24px'}}></i> 
-                            Chat on WhatsApp
-                        </button>
-                    </div>
-
-                    <p style={{
-                        marginTop: '20px',
-                        fontSize: '13px',
-                        color: '#95a5a6'
-                    }}>
-                        <i className="fas fa-clock"></i> Response time: Within 24 hours
+                <section style={{
+                    background: '#fff',
+                    borderRadius: 13,
+                    boxShadow: 'var(--shadow)',
+                    padding: 20,
+                    marginBottom: 22,
+                }}>
+                    <h2 style={{ marginTop: 0, color: '#172554', fontSize: 18 }}>M-Pesa payment number</h2>
+                    <label style={{ display: 'block', maxWidth: 420, fontSize: 13, fontWeight: 600 }}>
+                        Safaricom mobile number
+                        <input
+                            type="tel"
+                            value={phoneNumber}
+                            onChange={(event) => setPhoneNumber(event.target.value)}
+                            placeholder="0712 345 678"
+                            autoComplete="tel"
+                            style={{ display: 'block', width: '100%', boxSizing: 'border-box', marginTop: 6, padding: 11, border: '1px solid #d0d5dd', borderRadius: 8 }}
+                        />
+                    </label>
+                    <p style={{ color: '#667085', fontSize: 12, marginBottom: 0 }}>
+                        An STK prompt will be sent to this number. EduPriva receives the payment through its configured Buy Goods Till.
                     </p>
-                </div>
-            </div>
+                </section>
 
-            {/* Invoice History Modal */}
-            {showInvoiceModal && (
-                <div className="modal-overlay active" style={{
-                    position: 'fixed',
-                    top: 0,
-                    left: 0,
-                    right: 0,
-                    bottom: 0,
-                    background: 'rgba(0,0,0,0.5)',
-                    zIndex: 1000,
+                <section style={{ marginBottom: 22 }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
+                        <h2 style={{ margin: '0 0 14px', color: '#172554', fontSize: 18 }}>Termly plans · 100 days</h2>
+                        {activeSubscription && (
+                            <div style={{ color: '#087443', fontWeight: 700, fontSize: 14, marginBottom: 14 }}>
+                                Current {subscription.tier} plan · expires {dateLabel(subscription.expires_at)} · {smsRemaining.toLocaleString('en-KE')} SMS remaining
+                            </div>
+                        )}
+                    </div>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: 15 }}>
+                        {PLANS.map((plan) => (
+                            <article key={plan.tier} style={{
+                                background: '#fff',
+                                borderRadius: 13,
+                                padding: 20,
+                                boxShadow: 'var(--shadow)',
+                                borderTop: `4px solid ${plan.color}`,
+                            }}>
+                                <h3 style={{ margin: '0 0 7px', color: plan.color }}>{plan.name}</h3>
+                                <div style={{ fontSize: 25, fontWeight: 750, color: '#172554' }}>{money(plan.price)}</div>
+                                <p style={{ color: '#667085', fontSize: 13 }}>per 100-day term · {plan.sms.toLocaleString('en-KE')} included SMS</p>
+                                <button
+                                    type="button"
+                                    disabled={startingPayment || !sourceProject || !schoolId}
+                                    onClick={() => startPayment('subscription', plan.tier)}
+                                    style={{
+                                        width: '100%',
+                                        padding: 11,
+                                        border: 0,
+                                        borderRadius: 8,
+                                        background: plan.color,
+                                        color: '#fff',
+                                        fontWeight: 700,
+                                        cursor: startingPayment ? 'wait' : 'pointer',
+                                    }}
+                                >
+                                    {startingPayment ? 'Starting…' : `Pay ${money(plan.price)}`}
+                                </button>
+                            </article>
+                        ))}
+                    </div>
+                </section>
+
+                <section style={{
+                    background: '#fff',
+                    borderRadius: 13,
+                    boxShadow: 'var(--shadow)',
+                    padding: 20,
+                    marginBottom: 22,
                     display: 'flex',
+                    justifyContent: 'space-between',
                     alignItems: 'center',
-                    justifyContent: 'center',
-                    padding: '20px'
+                    gap: 18,
+                    flexWrap: 'wrap',
                 }}>
-                    <div className="modal" style={{
-                        background: 'white',
-                        borderRadius: '16px',
-                        maxWidth: '700px',
-                        width: '100%',
-                        maxHeight: '90vh',
-                        overflowY: 'auto',
-                        padding: '30px'
-                    }}>
-                        <div className="modal-header" style={{
-                            display: 'flex',
-                            justifyContent: 'space-between',
-                            alignItems: 'center',
-                            marginBottom: '25px'
-                        }}>
-                            <h2 style={{
-                                fontSize: '22px',
-                                color: '#2c3e50'
-                            }}>Invoice History</h2>
-                            <button 
-                                className="modal-close"
-                                style={{
-                                    width: '40px',
-                                    height: '40px',
-                                    border: 'none',
-                                    borderRadius: '50%',
-                                    background: '#f8f9fa',
-                                    cursor: 'pointer',
-                                    fontSize: '18px',
-                                    transition: 'all 0.3s'
-                                }}
-                                onClick={closeInvoiceModal}
-                            >
-                                <i className="fas fa-times"></i>
-                            </button>
-                        </div>
-                        <div className="invoice-list" id="invoiceList">
-                            {invoices.length === 0 ? (
-                                <div style={{
-                                    textAlign: 'center',
-                                    padding: '30px',
-                                    color: '#95a5a6'
-                                }}>
-                                    <i className="fas fa-file-invoice" style={{
-                                        fontSize: '48px',
-                                        display: 'block',
-                                        marginBottom: '10px',
-                                        color: '#e0e6ed'
-                                    }}></i>
-                                    <p>No invoices found</p>
-                                </div>
-                            ) : (
-                                invoices.map((invoice, index) => (
-                                    <div key={index} className="invoice-item" style={{
-                                        display: 'flex',
-                                        justifyContent: 'space-between',
-                                        alignItems: 'center',
-                                        padding: '15px 20px',
-                                        background: 'white',
-                                        borderRadius: '8px',
-                                        boxShadow: '0 4px 6px rgba(0,0,0,0.07)',
-                                        marginBottom: '10px',
-                                        flexWrap: 'wrap',
-                                        gap: '10px'
-                                    }}>
-                                        <div className="invoice-info" style={{
-                                            display: 'flex',
-                                            flexDirection: 'column',
-                                            gap: '3px'
-                                        }}>
-                                            <div className="invoice-id" style={{
-                                                fontWeight: '600',
-                                                color: '#2c3e50'
-                                            }}>{invoice.id}</div>
-                                            <div className="invoice-date" style={{
-                                                fontSize: '13px',
-                                                color: '#95a5a6'
-                                            }}>{invoice.date}</div>
-                                        </div>
-                                        <div className="invoice-amount" style={{
-                                            fontSize: '18px',
-                                            fontWeight: '700',
-                                            color: '#2c3e50'
-                                        }}>
-                                            KSh {invoice.amount.toLocaleString()}
-                                        </div>
-                                        <span className={`invoice-status ${invoice.status}`} style={{
-                                            padding: '4px 12px',
-                                            borderRadius: '20px',
-                                            fontSize: '12px',
-                                            fontWeight: '600',
-                                            background: invoice.status === 'paid' ? '#d4edda' : 
-                                                      invoice.status === 'pending' ? '#fff3cd' : '#f8d7da',
-                                            color: invoice.status === 'paid' ? '#155724' : 
-                                                   invoice.status === 'pending' ? '#856404' : '#721c24'
-                                        }}>
-                                            {invoice.status.charAt(0).toUpperCase() + invoice.status.slice(1)}
-                                        </span>
-                                    </div>
-                                ))
-                            )}
-                        </div>
+                    <div>
+                        <h2 style={{ margin: '0 0 7px', color: '#172554', fontSize: 18 }}>Extra SMS package</h2>
+                        <p style={{ margin: 0, color: '#667085', fontSize: 13 }}>
+                            Buy {SMS_BUNDLE_SIZE.toLocaleString('en-KE')} additional SMS for {money(SMS_BUNDLE_PRICE)}.
+                            Requires an active subscription.
+                        </p>
                     </div>
-                </div>
-            )}
+                    <button
+                        type="button"
+                        disabled={startingPayment || !activeSubscription}
+                        onClick={() => startPayment('sms_bundle')}
+                        style={{
+                            border: 0,
+                            borderRadius: 8,
+                            padding: '11px 16px',
+                            background: activeSubscription ? '#087443' : '#98a2b3',
+                            color: '#fff',
+                            fontWeight: 700,
+                            cursor: activeSubscription && !startingPayment ? 'pointer' : 'not-allowed',
+                        }}
+                    >
+                        Buy {money(SMS_BUNDLE_PRICE)}
+                    </button>
+                </section>
 
-            {/* Add animation styles */}
-            <style>{`
-                @keyframes slideIn {
-                    from { transform: translateX(100%); opacity: 0; }
-                    to { transform: translateX(0); opacity: 1; }
-                }
-                @keyframes slideOut {
-                    from { transform: translateX(0); opacity: 1; }
-                    to { transform: translateX(100%); opacity: 0; }
-                }
-                .support-card {
-                    transition: all 0.3s;
-                }
-                .support-card:hover {
-                    box-shadow: 0 15px 35px rgba(0,0,0,0.12);
-                }
-                .btn-whatsapp:hover {
-                    background: #128C7E !important;
-                    transform: translateY(-2px);
-                    box-shadow: 0 5px 15px rgba(37, 211, 102, 0.3);
-                }
-                .modal-close:hover {
-                    background: #e0e6ed;
-                }
-                @media (max-width: 768px) {
-                    .contact-methods {
-                        grid-template-columns: 1fr !important;
-                    }
-                    .whatsapp-button-container .btn-whatsapp {
-                        padding: 12px 30px !important;
-                        font-size: 16px !important;
-                        width: 100%;
-                        justify-content: center;
-                    }
-                    .support-card {
-                        padding: 25px 20px !important;
-                    }
-                    .support-card .support-icon {
-                        width: 80px !important;
-                        height: 80px !important;
-                        font-size: 36px !important;
-                    }
-                    .support-card h2 {
-                        font-size: 22px !important;
-                    }
-                }
-                @media (max-width: 480px) {
-                    .support-card .support-icon {
-                        width: 70px !important;
-                        height: 70px !important;
-                        font-size: 30px !important;
-                    }
-                    .support-card h2 {
-                        font-size: 20px !important;
-                    }
-                    .contact-method {
-                        padding: 20px !important;
-                    }
-                }
-            `}</style>
+                <section style={{ background: '#fff', borderRadius: 13, boxShadow: 'var(--shadow)', padding: 20 }}>
+                    <h2 style={{ margin: '0 0 14px', color: '#172554', fontSize: 18 }}>Invoices and payment receipts</h2>
+                    {payments.length === 0 ? (
+                        <p style={{ color: '#667085' }}>No platform payments recorded for this institution yet.</p>
+                    ) : (
+                        <div style={{ overflowX: 'auto' }}>
+                            <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 730 }}>
+                                <thead>
+                                    <tr>
+                                        {['Invoice', 'Item', 'Amount', 'Status', 'M-Pesa receipt', 'Date', 'Documents'].map((title) => (
+                                            <th key={title} style={{ textAlign: 'left', padding: 10, borderBottom: '1px solid #eaecf0', color: '#667085', fontSize: 12 }}>{title}</th>
+                                        ))}
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {payments.map((payment) => (
+                                        <tr key={payment.id}>
+                                            <td style={{ padding: 10, borderBottom: '1px solid #f2f4f7', fontSize: 13 }}>{payment.invoice_number}</td>
+                                            <td style={{ padding: 10, borderBottom: '1px solid #f2f4f7', fontSize: 13 }}>{paymentDescription(payment)}</td>
+                                            <td style={{ padding: 10, borderBottom: '1px solid #f2f4f7', fontSize: 13 }}>{money(payment.amount_kes)}</td>
+                                            <td style={{ padding: 10, borderBottom: '1px solid #f2f4f7', fontSize: 13, textTransform: 'capitalize' }}>{payment.status.replace('_', ' ')}</td>
+                                            <td style={{ padding: 10, borderBottom: '1px solid #f2f4f7', fontSize: 13 }}>{payment.mpesa_receipt || '—'}</td>
+                                            <td style={{ padding: 10, borderBottom: '1px solid #f2f4f7', fontSize: 13 }}>{dateLabel(payment.created_at)}</td>
+                                            <td style={{ padding: 10, borderBottom: '1px solid #f2f4f7', whiteSpace: 'nowrap' }}>
+                                                <button type="button" onClick={() => downloadPaymentPdf(payment, schoolName, false)} style={{ marginRight: 6 }}>Invoice PDF</button>
+                                                {payment.status === 'paid' && (
+                                                    <button type="button" onClick={() => downloadPaymentPdf(payment, schoolName, true)}>Receipt PDF</button>
+                                                )}
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    )}
+                </section>
+            </main>
         </Layout>
     );
 }

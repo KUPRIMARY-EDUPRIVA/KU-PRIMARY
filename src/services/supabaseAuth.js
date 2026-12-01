@@ -87,21 +87,45 @@ export async function authenticateWithSupabase({
         throw new Error('Supabase Auth returned an incomplete session.');
     }
 
-    const membershipResult = await supabase
-        .from('edupriva_user_tenant_memberships')
-        .select('source_project, school_id, role')
-        .eq('auth_user_id', authUserId);
-    if (membershipResult.error) {
+    let memberships;
+    try {
+        memberships = await loadUserMemberships(supabase, authUserId);
+    } catch (membershipError) {
         await supabase.auth.signOut({ scope: 'local' });
-        throw membershipResult.error;
+        throw membershipError;
     }
-    const memberships = membershipResult.data || [];
     if (memberships.length === 0) {
         await supabase.auth.signOut({ scope: 'local' });
         throw new Error('No approved school membership exists for this app.');
     }
 
     return { session, user: result.data.user, memberships };
+}
+
+export async function loadUserMemberships(supabase, authUserId) {
+    const [schoolResult, platformResult] = await Promise.all([
+        supabase
+            .from('edupriva_user_tenant_memberships')
+            .select('source_project, school_id, role')
+            .eq('auth_user_id', authUserId),
+        supabase
+            .from('edupriva_platform_admin_memberships')
+            .select('source_project')
+            .eq('auth_user_id', authUserId),
+    ]);
+    if (schoolResult.error) throw schoolResult.error;
+    if (platformResult.error) throw platformResult.error;
+    if (!Array.isArray(schoolResult.data) || !Array.isArray(platformResult.data)) {
+        throw new Error('Supabase returned an invalid membership list.');
+    }
+
+    const platformMemberships = platformResult.data.map(({ source_project: sourceProject }) => ({
+        source_project: sourceProject,
+        school_id: null,
+        role: 'super-admin',
+        isPlatformAdmin: true,
+    }));
+    return [...platformMemberships, ...schoolResult.data];
 }
 
 export async function signInToSupabase(email, password) {

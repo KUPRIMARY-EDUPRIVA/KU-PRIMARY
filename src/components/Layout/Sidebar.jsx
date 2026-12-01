@@ -222,6 +222,7 @@ export default function Sidebar({ isOpen, onClose }) {
         const isTeacher = role === 'teacher';
         const isTeacherOrDeputy = isTeacher || isDeputyHeadteacher;
         const studentRole = role === 'student';
+        const isSuperAdmin = role === 'super-admin';
 
         // ----------------------------------------------
         // ADMIN / HEADTEACHER
@@ -292,6 +293,13 @@ export default function Sidebar({ isOpen, onClose }) {
             },
         ];
 
+        const platformItems = [
+            { path: '/platformtower', icon: 'fa-tachometer-alt', label: 'Platform Dashboard', show: isSuperAdmin },
+            { path: '/platform-admin/valuation', icon: 'fa-chart-line', label: 'Growth & Valuation', show: isSuperAdmin },
+            { path: '/platform-admin/schools', icon: 'fa-school', label: 'Schools', show: isSuperAdmin },
+            { path: '/platform-admin/users', icon: 'fa-users-cog', label: 'Platform Users', show: isSuperAdmin },
+        ];
+
         // ----------------------------------------------
         // COMMON
         // ----------------------------------------------
@@ -307,6 +315,7 @@ export default function Sidebar({ isOpen, onClose }) {
                 ...visible(adminItems),
                 ...visible(teacherItems),
                 ...visible(studentItems),
+                ...visible(platformItems),
             ],
             common: visible(commonItems),
         };

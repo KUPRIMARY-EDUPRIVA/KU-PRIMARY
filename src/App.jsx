@@ -71,6 +71,7 @@ const StudentFees = lazyWithRetry(() => import('./pages/Student/Fees'));
 
 // Platform Admin pages
 const PlatformDashboard = lazyWithRetry(() => import('./pages/PlatformAdmin/Dashboard'));
+const PlatformValuationDashboard = lazyWithRetry(() => import('./pages/PlatformAdmin/ValuationDashboard'));
 const Schools = lazyWithRetry(() => import('./pages/PlatformAdmin/Schools'));
 const SchoolDetails = lazyWithRetry(() => import('./pages/PlatformAdmin/SchoolDetails'));
 const PlatformUsers = lazyWithRetry(() => import('./pages/PlatformAdmin/Users'));
@@ -200,6 +201,9 @@ function AppRoutes() {
                 {/* Platform admin */}
                 <Route path="/platformtower" element={
                     <AuthWrapper allowedRoles={['super-admin']}><PlatformDashboard /></AuthWrapper>
+                } />
+                <Route path="/platform-admin/valuation" element={
+                    <AuthWrapper allowedRoles={['super-admin']}><PlatformValuationDashboard /></AuthWrapper>
                 } />
                 <Route path="/platform-admin/schools" element={
                     <AuthWrapper allowedRoles={['super-admin']}><Schools /></AuthWrapper>

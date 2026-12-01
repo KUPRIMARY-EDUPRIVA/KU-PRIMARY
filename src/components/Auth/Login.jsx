@@ -534,6 +534,7 @@ export default function Login() {
 
     const navigateToDashboard = (collection) => {
         switch (collection) {
+            case 'super-admin': navigate('/platformtower'); break;
             case 'teachers': navigate('/teacher-dashboard'); break;
             case 'students': navigate('/student-dashboard'); break;
             case 'users':
@@ -703,7 +704,8 @@ export default function Login() {
             }
 
             const role = membership.role;
-            const collection = role === 'teacher' ? 'teachers'
+            const collection = role === 'super-admin' ? 'super-admin'
+                : role === 'teacher' ? 'teachers'
                 : role === 'student' ? 'students'
                     : 'users';
             const user = result.user;

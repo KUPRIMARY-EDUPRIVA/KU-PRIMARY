@@ -12,7 +12,8 @@ import { useSync } from './SyncContext';
 import { getBiometricLoginStatus, isDeviceBiometricAvailable } from '../services/deviceSecurity';
 import { AuditLogService } from '../services/auditService';
 import {
-    authenticateWithSupabase, chooseActiveMembership, getSupabaseClient
+    authenticateWithSupabase, chooseActiveMembership, getSupabaseClient,
+    loadUserMemberships,
 } from '../services/supabaseAuth';
 
 const AuthContext = createContext();
@@ -283,18 +284,10 @@ export function AuthProvider({ children }) {
             }
             setMembershipLoading(true);
             try {
-                const cacheKey = `supabase_memberships_${session.user.id}`;
+                const cacheKey = `supabase_memberships_v2_${session.user.id}`;
                 let memberships;
                 if (isOnline) {
-                    const { data, error: membershipError } = await client
-                        .from('edupriva_user_tenant_memberships')
-                        .select('source_project, school_id, role')
-                        .eq('auth_user_id', session.user.id);
-                    if (membershipError) throw membershipError;
-                    if (!Array.isArray(data)) {
-                        throw new Error('Supabase returned an invalid membership list.');
-                    }
-                    memberships = data;
+                    memberships = await loadUserMemberships(client, session.user.id);
                     await saveToIndexedDB(cacheKey, memberships);
                 } else {
                     memberships = await getFromIndexedDB(cacheKey) || [];
@@ -321,7 +314,9 @@ export function AuthProvider({ children }) {
                 } catch (storageError) {
                     console.warn('Could not restore the selected school:', storageError);
                 }
-                const selected = chooseActiveMembership(memberships, preferred) || memberships[0];
+                const selected = memberships.find((membership) => membership.isPlatformAdmin)
+                    || chooseActiveMembership(memberships, preferred)
+                    || memberships[0];
                 activeMembershipRef.current = selected;
                 setSchoolMemberships(memberships);
                 setActiveMembership(selected);
@@ -390,7 +385,8 @@ export function AuthProvider({ children }) {
             if (!active || !mountedRef.current) return;
 
             const role = activeMembership.role;
-            const collection = role === 'teacher' ? 'teachers'
+            const collection = role === 'super-admin' ? 'super-admin'
+                : role === 'teacher' ? 'teachers'
                 : role === 'student' ? 'students'
                     : 'users';
             const userDataFromSession = {
@@ -479,7 +475,8 @@ export function AuthProvider({ children }) {
                 return null;
             }
         })();
-        const selected = chooseActiveMembership(linked.memberships, preferred)
+        const selected = linked.memberships.find((membership) => membership.isPlatformAdmin)
+            || chooseActiveMembership(linked.memberships, preferred)
             || linked.memberships[0];
         if (!selected) {
             await client.auth.signOut({ scope: 'local' });

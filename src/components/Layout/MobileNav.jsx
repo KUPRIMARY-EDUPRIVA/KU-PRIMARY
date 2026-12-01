@@ -352,6 +352,12 @@ export default function MobileNav() {
                 show: isSuperAdmin
             },
             {
+                path: '/platform-admin/valuation',
+                icon: 'fa-chart-line',
+                label: 'Growth & Valuation',
+                show: isSuperAdmin
+            },
+            {
                 path: '/platform-admin/schools',
                 icon: 'fa-school',
                 label: 'Schools',

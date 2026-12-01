@@ -140,6 +140,53 @@ attendance/rosters from Supabase. This client and function require both Phase 6
 and Phase 7 SQL to be applied first. Audit logging and unrelated app features
 remain Firebase-backed.
 
+## Phase 8: company valuation and platform billing
+
+The valuation dashboard and school subscription checkout use the clean-name
+Supabase schema. Apply `migration/phase-8/platform-finance-valuation.sql` after
+Phase 6 (and after Phase 7 if applying migrations in order). The migration
+creates platform-admin-only corporate actuals/assumptions and valuation
+history, school-scoped subscription/payment reads, and a service-role-only
+idempotent payment finalizer. It seeds source-scoped platform-admin
+memberships from existing platform-admin rows and imported super-admin
+profiles. This SQL has not been applied or live-verified from this Codespace.
+
+Platform subscriptions are KSh 8,500 / 15,000 / 25,000 per 100 days for
+Standard / Premium / Enterprise, respectively, including 1,000 / 2,500 /
+5,000 SMS. An additional 1,000 SMS is KSh 500. The Netlify functions derive
+prices server-side and use the distinct `CustomerBuyGoodsOnline` STK flow;
+school-fee STK requests continue using their existing school-specific
+configuration. Subscription activation and SMS entitlements occur only after
+the M-Pesa callback is authenticated and the payment amount is validated by
+the database finalizer.
+
+Configure these values only in Netlify's server environment or an ignored
+local `.env` file:
+
+```text
+MPESA_PLATFORM_CONSUMER_KEY
+MPESA_PLATFORM_CONSUMER_SECRET
+MPESA_PLATFORM_SHORTCODE
+MPESA_PLATFORM_TILL_NUMBER
+MPESA_PLATFORM_PASSKEY
+MPESA_PLATFORM_ENVIRONMENT=sandbox
+MPESA_PLATFORM_CALLBACK_URL       # public HTTPS URL for the platform callback
+MPESA_ALLOWED_IPS                 # callback allowlist, or use MPESA_CALLBACK_USER/PASS
+```
+
+The callback rejects requests if neither the existing M-Pesa IP allowlist nor
+Basic Auth is configured. A Codespace `npm start` serves only React; run
+`npx --yes netlify-cli dev` to serve the Netlify Functions locally. A sandbox
+STK callback still needs a publicly reachable HTTPS callback URL.
+
+Company financial fields are administrator-entered actuals or assumptions,
+while MRR/ARR are run-rate estimates from active paid subscriptions and the
+valuation scenarios are modelled projections. They are labelled as estimates,
+not audited or independently verified valuations. Save a snapshot explicitly
+to add a dated history entry. SMS consumption counters are stored on each
+subscription; connect the SMS-send accounting flow to those counters before
+enforcing quota limits in production.
+
 ## SMS provider backend preparation
 
 The Netlify `send-sms` function now routes to the provider configured for the
@@ -206,6 +253,10 @@ function authorization as part of the Auth cutover before removing Firebase.
 8. Complete Phase 5 with a documented table mapping, approved access-policy
    mapping, data parity evidence for any future imports, rollback procedure,
    and manual follow-ups.
+9. Apply and verify `migration/phase-8/platform-finance-valuation.sql`,
+   configure platform BuyGoods credentials and callback authentication, then
+   test a sandbox subscription and SMS-package payment through callback
+   finalization.
 
 ## Validation commands
 

@@ -1,19 +1,29 @@
-import { authenticateWithSupabase, chooseActiveMembership } from './supabaseAuth';
+import {
+    authenticateWithSupabase, chooseActiveMembership, loadUserMemberships
+} from './supabaseAuth';
 
-function createSupabaseMock({ signInResults, memberships = [{ source_project: 'ku', school_id: 'school-1', role: 'teacher' }] }) {
+function createSupabaseMock({
+    signInResults,
+    memberships = [{ source_project: 'ku', school_id: 'school-1', role: 'teacher' }],
+    platformMemberships = [],
+}) {
     const signOut = jest.fn().mockResolvedValue({ error: null });
     const signInWithPassword = jest.fn();
     signInResults.forEach((result) => signInWithPassword.mockResolvedValueOnce(result));
     const eqUser = jest.fn().mockResolvedValue({ data: memberships, error: null });
-    const select = jest.fn(() => ({ eq: eqUser }));
-    const from = jest.fn(() => ({ select }));
+    const eqPlatformUser = jest.fn().mockResolvedValue({ data: platformMemberships, error: null });
+    const from = jest.fn((table) => ({
+        select: jest.fn(() => ({
+            eq: table === 'edupriva_platform_admin_memberships' ? eqPlatformUser : eqUser,
+        })),
+    }));
     return {
         auth: { signInWithPassword, signOut },
         from,
         signInWithPassword,
         signOut,
-        select,
         eqUser,
+        eqPlatformUser,
     };
 }
 
@@ -37,8 +47,49 @@ test('uses an existing Supabase password and validates the source membership', a
     expect(linked.user.id).toBe('auth-uuid');
     expect(linked.memberships[0].school_id).toBe('school-1');
     expect(client.from).toHaveBeenCalledWith('edupriva_user_tenant_memberships');
+    expect(client.from).toHaveBeenCalledWith('edupriva_platform_admin_memberships');
     expect(client.eqUser).toHaveBeenCalledWith('auth_user_id', 'auth-uuid');
     expect(client.signInWithPassword).toHaveBeenCalledTimes(1);
+});
+
+test('allows a platform-admin-only account without a school membership', async () => {
+    const client = createSupabaseMock({
+        signInResults: [signedIn],
+        memberships: [],
+        platformMemberships: [{ source_project: 'ku' }],
+    });
+
+    const linked = await authenticateWithSupabase({
+        client,
+        email: 'platform@example.test',
+        password: 'password',
+    });
+
+    expect(linked.memberships).toEqual([{
+        source_project: 'ku',
+        school_id: null,
+        role: 'super-admin',
+        isPlatformAdmin: true,
+    }]);
+});
+
+test('loads platform-admin and school memberships without conflating the scopes', async () => {
+    const client = createSupabaseMock({
+        signInResults: [signedIn],
+        platformMemberships: [{ source_project: 'ku' }],
+    });
+    const memberships = await loadUserMemberships(client, 'auth-uuid');
+    expect(memberships[0]).toMatchObject({
+        source_project: 'ku',
+        school_id: null,
+        role: 'super-admin',
+        isPlatformAdmin: true,
+    });
+    expect(memberships[1]).toEqual({
+        source_project: 'ku',
+        school_id: 'school-1',
+        role: 'teacher',
+    });
 });
 
 test('allows an authenticated UUID to load all approved school memberships', async () => {

@@ -898,8 +898,26 @@ export default function PlatformAdminDashboard() {
             <div className="pa-dashboard">
                 {/* Header */}
                 <div className="pa-header">
-                    <h1><i className="fas fa-crown"></i> Platform Admin Dashboard</h1>
-                    <p>Manage all schools, admins, and platform activities</p>
+                    <div style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        flexWrap: 'wrap',
+                        gap: '16px'
+                    }}>
+                        <div>
+                            <h1><i className="fas fa-crown"></i> Platform Admin Dashboard</h1>
+                            <p>Manage all schools, admins, and platform activities</p>
+                        </div>
+                        <button
+                            type="button"
+                            className="btn"
+                            onClick={() => navigate('/platform-admin/valuation')}
+                            style={{ background: 'white', color: '#1a237e' }}
+                        >
+                            <i className="fas fa-chart-line"></i> Growth & Valuation
+                        </button>
+                    </div>
                 </div>
 
                 {/* Stats */}
