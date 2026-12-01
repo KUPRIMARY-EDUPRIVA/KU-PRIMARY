@@ -380,7 +380,10 @@ export default function Dashboard() {
                         'Content-Type': 'application/json',
                         Authorization: `Bearer ${idToken}`,
                     },
-                    body: JSON.stringify({ schoolId }),
+                    body: JSON.stringify({
+                        schoolId,
+                        sourceProject: userData.sourceProject,
+                    }),
                 });
                 const payload = await response.json().catch(() => null);
                 if (!response.ok || payload?.success !== true) {

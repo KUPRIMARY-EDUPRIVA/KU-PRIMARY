@@ -1,6 +1,6 @@
 "use strict";
 
-const { requireAuth, json, errorResponse } = require("./_lib/chatbotAuth");
+const { json, errorResponse } = require("./_lib/chatbotAuth");
 const { withCors } = require("./_lib/cors");
 
 const MAX_ROWS = 10000;
@@ -46,6 +46,86 @@ function getSupabaseConfig(env = process.env) {
 
 function normalizeRole(value) {
   return String(value || "").trim().toLowerCase().replace(/[\s_]+/g, "-");
+}
+
+async function authenticateSupabaseUser(event, { env = process.env, fetchImpl = fetch } = {}) {
+  const { baseUrl, serviceRoleKey } = getSupabaseConfig(env);
+  const authorization = event.headers?.authorization || event.headers?.Authorization || "";
+  const tokenMatch = /^Bearer\s+(\S+)$/i.exec(authorization);
+  if (!tokenMatch) {
+    throw Object.assign(new Error("A valid Supabase access token is required."), { statusCode: 401 });
+  }
+
+  let userResponse;
+  try {
+    userResponse = await fetchImpl(new URL("/auth/v1/user", baseUrl), {
+      headers: {
+        apikey: serviceRoleKey,
+        Authorization: `Bearer ${tokenMatch[1]}`,
+      },
+      signal: AbortSignal.timeout(10000),
+    });
+  } catch {
+    throw Object.assign(new Error("Could not verify the Supabase session."), { statusCode: 503 });
+  }
+  if (!userResponse.ok) {
+    throw Object.assign(new Error("The Supabase session is invalid or expired."), { statusCode: 401 });
+  }
+
+  let user;
+  try {
+    user = await userResponse.json();
+  } catch {
+    throw Object.assign(new Error("Supabase returned an invalid user session."), { statusCode: 502 });
+  }
+  if (!user?.id) {
+    throw Object.assign(new Error("Supabase returned an invalid user session."), { statusCode: 502 });
+  }
+
+  const membershipEndpoint = new URL(
+    "/rest/v1/firebase_migration_user_tenant_memberships",
+    baseUrl,
+  );
+  membershipEndpoint.searchParams.set("select", "source_project,school_id,role");
+  membershipEndpoint.searchParams.set("auth_user_id", `eq.${user.id}`);
+  let membershipResponse;
+  try {
+    membershipResponse = await fetchImpl(membershipEndpoint, {
+      headers: {
+        apikey: serviceRoleKey,
+        Authorization: `Bearer ${serviceRoleKey}`,
+      },
+      signal: AbortSignal.timeout(10000),
+    });
+  } catch {
+    throw Object.assign(new Error("Could not verify the Supabase school membership."), {
+      statusCode: 503,
+    });
+  }
+  if (!membershipResponse.ok) {
+    throw Object.assign(new Error("Supabase school membership verification failed."), {
+      statusCode: 502,
+    });
+  }
+
+  let memberships;
+  try {
+    memberships = await membershipResponse.json();
+  } catch {
+    throw Object.assign(new Error("Supabase returned an invalid membership result."), {
+      statusCode: 502,
+    });
+  }
+  if (!Array.isArray(memberships)) {
+    throw Object.assign(new Error("Supabase returned an invalid membership result."), {
+      statusCode: 502,
+    });
+  }
+  return {
+    uid: user.id,
+    email: user.email || "",
+    memberships,
+  };
 }
 
 function normalizeList(value) {
@@ -217,8 +297,8 @@ function buildTeacherDashboardPayload({ actor, schoolId, sourceProject, rows, no
   };
 }
 
-async function loadTeacherDashboard({ actor, schoolId, env, fetchImpl }) {
-  if (!schoolId || actor.schoolId !== schoolId) {
+async function loadTeacherDashboard({ actor, schoolId, sourceProject, env, fetchImpl }) {
+  if (!schoolId || actor.schoolId !== schoolId || actor.sourceProject !== sourceProject) {
     throw Object.assign(new Error("The requested school does not match your membership."), {
       statusCode: 403,
     });
@@ -226,6 +306,7 @@ async function loadTeacherDashboard({ actor, schoolId, env, fetchImpl }) {
   const { baseUrl, serviceRoleKey } = getSupabaseConfig(env);
   const schoolEndpoint = new URL("/rest/v1/firebase_migration_schools", baseUrl);
   schoolEndpoint.searchParams.set("select", "source_project,school_id,firestore_id,document");
+  schoolEndpoint.searchParams.set("source_project", `eq.${sourceProject}`);
   schoolEndpoint.searchParams.set("school_id", `eq.${schoolId}`);
   let response;
   try {
@@ -258,19 +339,19 @@ async function loadTeacherDashboard({ actor, schoolId, env, fetchImpl }) {
     });
   }
   const school = schoolRowToDocument(schoolRows[0]);
-  const sourceProject = schoolRows[0].source_project;
-  if (!sourceProject) {
+  const schoolSourceProject = schoolRows[0].source_project;
+  if (!schoolSourceProject || schoolSourceProject !== sourceProject) {
     throw Object.assign(new Error("School provenance is missing in Supabase."), { statusCode: 502 });
   }
   const [teachers, students, exams] = await Promise.all([
-    readTenantRows({ table: "teachers", sourceProject, schoolId, env, fetchImpl }),
-    readTenantRows({ table: "students", sourceProject, schoolId, env, fetchImpl }),
-    readTenantRows({ table: "exams", sourceProject, schoolId, env, fetchImpl }),
+    readTenantRows({ table: "teachers", sourceProject: schoolSourceProject, schoolId, env, fetchImpl }),
+    readTenantRows({ table: "students", sourceProject: schoolSourceProject, schoolId, env, fetchImpl }),
+    readTenantRows({ table: "exams", sourceProject: schoolSourceProject, schoolId, env, fetchImpl }),
   ]);
   const data = buildTeacherDashboardPayload({
     actor,
     schoolId,
-    sourceProject,
+    sourceProject: schoolSourceProject,
     rows: { teachers, students, exams },
   });
   return { ...data, school: { id: schoolId, name: school.name || school.schoolName || "" } };
@@ -281,10 +362,6 @@ exports.handler = withCors(async (event) => {
     return json(405, { success: false, error: "Method not allowed." });
   }
   try {
-    const actor = await requireAuth(event, { healProfile: false });
-    if (!ALLOWED_ROLES.has(normalizeRole(actor.role))) {
-      return json(403, { success: false, error: "You are not authorized to view this dashboard." });
-    }
     let body;
     try {
       body = JSON.parse(event.body || "{}");
@@ -294,9 +371,36 @@ exports.handler = withCors(async (event) => {
     if (!body || typeof body !== "object" || Array.isArray(body)) {
       return json(400, { success: false, error: "Request body must be an object." });
     }
+    const actor = await authenticateSupabaseUser(event, { env: process.env, fetchImpl: fetch });
+    const schoolId = typeof body.schoolId === "string" ? body.schoolId.trim() : "";
+    const requestedSource = typeof body.sourceProject === "string" ? body.sourceProject.trim() : "";
+    const memberships = actor.memberships.filter((membership) =>
+      membership.school_id === schoolId
+      && (!requestedSource || membership.source_project === requestedSource)
+    );
+    if (memberships.length !== 1) {
+      return json(memberships.length ? 409 : 403, {
+        success: false,
+        error: memberships.length
+          ? "The school membership is ambiguous. Select the school again."
+          : "You do not have an approved membership in this school.",
+      });
+    }
+    const membership = memberships[0];
+    if (!ALLOWED_ROLES.has(normalizeRole(membership.role))) {
+      return json(403, { success: false, error: "You are not authorized to view this dashboard." });
+    }
+    const authorizedActor = {
+      uid: actor.uid,
+      email: actor.email,
+      schoolId: membership.school_id,
+      sourceProject: membership.source_project,
+      role: membership.role,
+    };
     const data = await loadTeacherDashboard({
-      actor,
-      schoolId: typeof body.schoolId === "string" ? body.schoolId.trim() : "",
+      actor: authorizedActor,
+      schoolId,
+      sourceProject: membership.source_project,
       env: process.env,
       fetchImpl: fetch,
     });
@@ -308,6 +412,7 @@ exports.handler = withCors(async (event) => {
 });
 
 exports._test = {
+  authenticateSupabaseUser,
   buildTeacherDashboardPayload,
   loadTeacherDashboard,
   normalizeList,

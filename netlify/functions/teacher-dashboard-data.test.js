@@ -4,6 +4,47 @@ const assert = require("node:assert/strict");
 const test = require("node:test");
 const { _test } = require("./teacher-dashboard-data");
 
+test("teacher dashboard authentication verifies the Supabase session and loads its memberships", async () => {
+  const calls = [];
+  const fetchImpl = async (url, options) => {
+    calls.push({ url: String(url), options });
+    if (String(url).includes("/auth/v1/user")) {
+      return { ok: true, json: async () => ({ id: "supabase-user", email: "teacher@example.com" }) };
+    }
+    return {
+      ok: true,
+      json: async () => [{ source_project: "ku", school_id: "school-1", role: "teacher" }],
+    };
+  };
+  const actor = await _test.authenticateSupabaseUser({
+    headers: { authorization: "Bearer supabase-access-token" },
+  }, {
+    env: {
+      SUPABASE_URL: "https://example.supabase.co",
+      SUPABASE_SERVICE_ROLE_KEY: "service-role-key",
+    },
+    fetchImpl,
+  });
+
+  assert.equal(actor.uid, "supabase-user");
+  assert.equal(actor.memberships[0].school_id, "school-1");
+  assert.match(calls[0].url, /\/auth\/v1\/user$/);
+  assert.equal(calls[0].options.headers.Authorization, "Bearer supabase-access-token");
+  assert.match(calls[1].url, /firebase_migration_user_tenant_memberships/);
+  assert.match(calls[1].url, /auth_user_id=eq\.supabase-user/);
+});
+
+test("teacher dashboard authentication rejects requests without a bearer token", async () => {
+  await assert.rejects(_test.authenticateSupabaseUser({
+    headers: {},
+  }, {
+    env: {
+      SUPABASE_URL: "https://example.supabase.co",
+      SUPABASE_SERVICE_ROLE_KEY: "service-role-key",
+    },
+  }), { statusCode: 401 });
+});
+
 test("teacher dashboard payload includes only the teacher's assigned classes", () => {
   const now = new Date("2026-12-01T00:00:00.000Z");
   const payload = _test.buildTeacherDashboardPayload({

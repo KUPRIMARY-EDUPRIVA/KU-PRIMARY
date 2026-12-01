@@ -186,6 +186,7 @@ export function AuthProvider({ children }) {
     // ---- Auth state listener ----
     useEffect(() => {
         const unsub = onAuthStateChanged(auth, async (user) => {
+            if (supabaseSessionRef.current) return;
             if (!user) {
                 if (!mountedRef.current) return;
                 setCurrentUser(null);
@@ -318,10 +319,26 @@ export function AuthProvider({ children }) {
                 } catch (storageError) {
                     console.warn('Could not restore the selected school:', storageError);
                 }
-                const selected = chooseActiveMembership(memberships, preferred);
+                const selected = chooseActiveMembership(memberships, preferred) || memberships[0];
                 activeMembershipRef.current = selected;
                 setSchoolMemberships(memberships);
                 setActiveMembership(selected);
+                if (
+                    selected
+                    && (
+                        preferred?.source_project !== selected.source_project
+                        || preferred?.school_id !== selected.school_id
+                    )
+                ) {
+                    try {
+                        localStorage.setItem(selectedKey, JSON.stringify({
+                            source_project: selected.source_project,
+                            school_id: selected.school_id,
+                        }));
+                    } catch (storageError) {
+                        console.warn('Could not save the selected school:', storageError);
+                    }
+                }
                 setError(null);
             } catch (membershipError) {
                 console.error('Supabase membership load failed:', membershipError);
@@ -363,16 +380,57 @@ export function AuthProvider({ children }) {
     }, [getFromIndexedDB, isOnline, saveToIndexedDB]);
 
     useEffect(() => {
-        if (!supabaseSession) return;
-        setUserData((previous) => previous ? {
-            ...previous,
-            role: activeMembership?.role || null,
-            schoolId: activeMembership?.school_id || null,
-            sourceProject: activeMembership?.source_project || null,
-            supabaseUserId: supabaseSession.user.id,
-        } : previous);
-        setUserRole(activeMembership?.role || null);
-    }, [activeMembership, supabaseSession]);
+        if (!supabaseSession || membershipLoading || !activeMembership) return undefined;
+        let active = true;
+        const hydrateSupabaseUser = async () => {
+            const user = supabaseSession.user;
+            const cached = await getCachedUserData(user.id);
+            if (!active || !mountedRef.current) return;
+
+            const role = activeMembership.role;
+            const collection = role === 'teacher' ? 'teachers'
+                : role === 'student' ? 'students'
+                    : 'users';
+            const userDataFromSession = {
+                ...cached,
+                uid: user.id,
+                supabaseUserId: user.id,
+                email: user.email || cached?.email || '',
+                fullName: user.user_metadata?.full_name
+                    || user.user_metadata?.name
+                    || cached?.fullName
+                    || user.email
+                    || '',
+                role,
+                schoolId: activeMembership.school_id,
+                sourceProject: activeMembership.source_project,
+                collection,
+            };
+            const sessionUser = {
+                ...user,
+                uid: user.id,
+                getIdToken: async () => supabaseSession.access_token,
+            };
+
+            setCurrentUser(sessionUser);
+            setUserData(userDataFromSession);
+            setUserRole(role);
+            setUserCollection(collection);
+            setClaims({});
+            setSessionLocked(false);
+            setError(null);
+            setLoading(false);
+            await cacheUserData(user.id, userDataFromSession);
+        };
+        hydrateSupabaseUser().catch((hydrateError) => {
+            console.error('Supabase user bootstrap failed:', hydrateError);
+            if (active && mountedRef.current) setError('Could not load your Supabase account profile.');
+        });
+        return () => { active = false; };
+    }, [
+        activeMembership, cacheUserData, getCachedUserData, membershipLoading,
+        supabaseSession,
+    ]);
 
     const setActiveSchool = useCallback((sourceProject, schoolId) => {
         const selected = schoolMemberships.find((membership) =>
@@ -500,7 +558,7 @@ export function AuthProvider({ children }) {
     // ---- Logout ----
     const logout = useCallback(async () => {
         try {
-            if (isOnline && currentUser) {
+            if (!supabaseSession && isOnline && currentUser) {
                 if (userData?.schoolId) {
                     await AuditLogService.logAction(
                         userData.schoolId,
@@ -521,7 +579,12 @@ export function AuthProvider({ children }) {
                 updateDoc(doc(db, collectionName, uid), { lastLogout: serverTimestamp() })
                     .catch((e) => console.warn('lastLogout update failed:', e));
             }
-            await signOut(auth);
+            const supabaseClient = getSupabaseClient();
+            if (supabaseSession && supabaseClient) {
+                const { error: supabaseSignOutError } = await supabaseClient.auth.signOut({ scope: 'local' });
+                if (supabaseSignOutError) throw supabaseSignOutError;
+            }
+            if (auth.currentUser) await signOut(auth);
             setCurrentUser(null);
             setUserData(null);
             setUserRole(null);
@@ -535,16 +598,11 @@ export function AuthProvider({ children }) {
             setActiveMembership(null);
             setMembershipLoading(false);
             membershipsLoadedRef.current = false;
-            const supabaseClient = getSupabaseClient();
-            if (supabaseClient) {
-                const { error: supabaseSignOutError } = await supabaseClient.auth.signOut({ scope: 'local' });
-                if (supabaseSignOutError) throw supabaseSignOutError;
-            }
         } catch (e) {
             console.error('Logout error:', e);
             throw e;
         }
-    }, [currentUser, userCollection, userData, userRole, isOnline]);
+    }, [currentUser, userCollection, userData, userRole, isOnline, supabaseSession]);
 
     const value = {
         currentUser,
