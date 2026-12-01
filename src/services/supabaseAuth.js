@@ -1,19 +1,19 @@
 import { createClient } from '@supabase/supabase-js';
 import { fetchNetlifyFunction } from './netlifyApi';
 
-const source = process.env.REACT_APP_AUTH_MIGRATION_SOURCE;
+const legacyMigrationSource = process.env.REACT_APP_AUTH_MIGRATION_SOURCE;
 const supabaseUrl = process.env.REACT_APP_SUPABASE_URL;
 const supabaseAnonKey = process.env.REACT_APP_SUPABASE_ANON_KEY;
 
 let client;
 
 export function getSupabaseClient() {
-    if (!source) return null;
-    if (!['ku', 'kiwanja'].includes(source)) {
-        throw new Error('REACT_APP_AUTH_MIGRATION_SOURCE must be ku or kiwanja.');
-    }
+    if (!supabaseUrl && !supabaseAnonKey) return null;
     if (!supabaseUrl || !supabaseAnonKey) {
         throw new Error('Supabase Auth is enabled but its public URL or anon key is missing.');
+    }
+    if (legacyMigrationSource && !['ku', 'kiwanja'].includes(legacyMigrationSource)) {
+        throw new Error('REACT_APP_AUTH_MIGRATION_SOURCE must be ku or kiwanja when legacy password migration is enabled.');
     }
     if (!client) {
         client = createClient(supabaseUrl, supabaseAnonKey, {
@@ -31,7 +31,7 @@ async function migrateLegacyPassword(email, password) {
     const response = await fetchNetlifyFunction('migrate-firebase-password', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password, source }),
+        body: JSON.stringify({ email, password, source: legacyMigrationSource }),
     });
     let result;
     try {
@@ -48,7 +48,7 @@ export async function authenticateWithSupabase({
     client: supabase,
     email,
     password,
-    sourceProject,
+    sourceProject = legacyMigrationSource,
     migratePassword = migrateLegacyPassword,
 }) {
     const attempt = () => supabase.auth.signInWithPassword({ email, password });
@@ -57,6 +57,7 @@ export async function authenticateWithSupabase({
         if (!['invalid_credentials', 'user_not_found'].includes(result.error.code)) {
             throw result.error;
         }
+        if (!sourceProject) throw result.error;
         await migratePassword(email, password, sourceProject);
         result = await attempt();
         if (result.error) throw result.error;
@@ -71,20 +72,18 @@ export async function authenticateWithSupabase({
     const membershipResult = await supabase
         .from('firebase_migration_user_tenant_memberships')
         .select('source_project, school_id, role')
-        .eq('auth_user_id', authUserId)
-        .eq('source_project', sourceProject)
-        .limit(1);
+        .eq('auth_user_id', authUserId);
     if (membershipResult.error) {
         await supabase.auth.signOut({ scope: 'local' });
         throw membershipResult.error;
     }
-    const membership = membershipResult.data?.[0];
-    if (!membership) {
+    const memberships = membershipResult.data || [];
+    if (memberships.length === 0) {
         await supabase.auth.signOut({ scope: 'local' });
         throw new Error('No approved school membership exists for this app.');
     }
 
-    return { session, user: result.data.user, membership };
+    return { session, user: result.data.user, memberships };
 }
 
 export async function signInToSupabase(email, password) {
@@ -96,7 +95,18 @@ export async function signInToSupabase(email, password) {
         client: supabase,
         email,
         password,
-        sourceProject: source,
     });
     return { status: 'linked', ...linked };
+}
+
+export function chooseActiveMembership(memberships, preferred) {
+    if (!Array.isArray(memberships) || memberships.length === 0) return null;
+    if (preferred?.source_project && preferred?.school_id) {
+        const selected = memberships.find((membership) =>
+            membership.source_project === preferred.source_project
+            && membership.school_id === preferred.school_id
+        );
+        if (selected) return selected;
+    }
+    return memberships.length === 1 ? memberships[0] : null;
 }

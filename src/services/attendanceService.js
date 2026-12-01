@@ -5,6 +5,13 @@ import {
 } from 'firebase/firestore';
 import { getCachedStudentRoster, saveStudentRoster } from './studentRosterService';
 import { db } from '../firebase';
+import {
+    attendanceRowFromRecord,
+    getSupabaseAttendanceRecord,
+    listSupabaseAttendanceRecords,
+    saveSupabaseAttendanceRecord,
+} from './supabaseAttendance';
+import { listImportedStudents } from './supabaseSchoolData';
 
 // ------------------------------------------------------------
 // Doc ID scheme:  {schoolId}_{class}_{YYYY-MM-DD}_{session}
@@ -13,7 +20,7 @@ import { db } from '../firebase';
 // queries, no duplicates.
 // ------------------------------------------------------------
 const buildAttendanceDocId = (schoolId, cls, date, session) => {
-    const safeClass = String(cls).replace(/[\/\s]+/g, '_');
+    const safeClass = String(cls).replace(/[/\s]+/g, '_');
     return `${schoolId}__${safeClass}__${date}__${session}`;
 };
 
@@ -22,9 +29,12 @@ const sanitizeClass = (cls) => String(cls || '').trim();
 // ------------------------------------------------------------
 // Fetch one attendance record (or null)
 // ------------------------------------------------------------
-export async function getAttendanceRecord(schoolId, cls, date, session = 'full') {
+export async function getAttendanceRecord(schoolId, cls, date, session = 'full', sourceProject) {
     if (!schoolId || !cls || !date) return null;
     const id = buildAttendanceDocId(schoolId, cls, date, session);
+    if (sourceProject) {
+        return getSupabaseAttendanceRecord({ sourceProject, schoolId, id });
+    }
     const snap = await getDoc(doc(db, 'attendance', id));
     if (!snap.exists()) return null;
     return { id: snap.id, ...snap.data() };
@@ -36,10 +46,25 @@ export async function getAttendanceRecord(schoolId, cls, date, session = 'full')
 // ------------------------------------------------------------
 export async function saveAttendanceRecord({
     schoolId, cls, level, date, session = 'full',
-    entries, takenBy, takenByName, schoolName
+    entries, takenBy, takenByName, schoolName, sourceProject
 }) {
     if (!schoolId || !cls || !date || !Array.isArray(entries)) {
         throw new Error('saveAttendanceRecord: missing required fields');
+    }
+
+    if (sourceProject) {
+        return saveSupabaseAttendanceRecord({
+            sourceProject,
+            schoolId,
+            cls,
+            level,
+            date,
+            session,
+            entries,
+            takenBy,
+            takenByName,
+            schoolName,
+        });
     }
 
     const id = buildAttendanceDocId(schoolId, cls, date, session);
@@ -79,9 +104,19 @@ export async function saveAttendanceRecord({
 // List attendance records for a school (optionally filtered)
 // ------------------------------------------------------------
 export async function listAttendanceRecords({
-    schoolId, cls, fromDate, toDate, max = 500
+    schoolId, cls, fromDate, toDate, max = 500, sourceProject
 }) {
     if (!schoolId) return [];
+    if (sourceProject) {
+        return listSupabaseAttendanceRecords({
+            sourceProject,
+            schoolId,
+            cls,
+            fromDate,
+            toDate,
+            max,
+        });
+    }
     const constraints = [
         where('schoolId', '==', schoolId),
     ];
@@ -107,11 +142,32 @@ export async function deleteAttendanceRecord(id) {
 // ------------------------------------------------------------
 // Student roster for a class
 // ------------------------------------------------------------
-export async function getClassRoster(schoolId, cls, level) {
+export async function getClassRoster(schoolId, cls, level, sourceProject) {
     if (!schoolId || !cls) return [];
     const cached = await getCachedStudentRoster(schoolId, {
         assignedClasses: [sanitizeClass(cls)],
     });
+    const online = typeof navigator === 'undefined' || navigator.onLine;
+    if (!online && cached) {
+        return cached
+            .filter((student) => !student.isDeleted && (!level || student.level === level))
+            .sort(compareStudents);
+    }
+
+    if (sourceProject) {
+        if (!online) throw new Error('No saved student roster is available while offline.');
+        const students = await listImportedStudents({
+            sourceProject,
+            schoolId,
+            cls: sanitizeClass(cls),
+            level,
+        });
+        await saveStudentRoster(schoolId, students, {
+            assignedClasses: [sanitizeClass(cls)],
+        });
+        return students.sort(compareStudents);
+    }
+
     if (cached) {
         return cached
             .filter((student) => !student.isDeleted && (!level || student.level === level))
@@ -136,6 +192,32 @@ export async function getClassRoster(schoolId, cls, level) {
     // Sort by admissionNumber then name
     students.sort(compareStudents);
     return students;
+}
+
+export function buildQueuedSupabaseAttendance({
+    sourceProject,
+    schoolId,
+    cls,
+    level,
+    date,
+    session = 'full',
+    entries,
+    takenBy,
+    takenByName,
+    schoolName,
+}) {
+    return attendanceRowFromRecord({
+        sourceProject,
+        schoolId,
+        cls,
+        level,
+        date,
+        session,
+        entries,
+        takenBy,
+        takenByName,
+        schoolName,
+    });
 }
 
 function compareStudents(a, b) {
@@ -334,11 +416,12 @@ export function summarizeStudentAttendance(personalRows = []) {
  * @returns {Promise<Array>}          - personal daily rows
  */
 export async function getStudentAttendanceInRange({
-    schoolId, cls, studentId, fromDate, toDate, max = 500,
+    schoolId, cls, studentId, fromDate, toDate, max = 500, sourceProject,
 }) {
     if (!schoolId || !cls || !studentId) return [];
     const records = await listAttendanceRecords({
         schoolId, cls, fromDate, toDate, max,
+        sourceProject,
     });
     return extractStudentAttendance(records, studentId);
 }

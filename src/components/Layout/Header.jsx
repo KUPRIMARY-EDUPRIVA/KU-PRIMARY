@@ -5,10 +5,17 @@ import { useNavigate } from 'react-router-dom';
 import { isSchoolAdminRole } from '../../utils/roles';
 import { db } from '../../firebase';
 import { doc, getDoc } from 'firebase/firestore';
+import {
+    getImportedSchool,
+    isSupabaseAdminReadEnabled,
+} from '../../services/supabaseSchoolData';
 import './Layout.css';
 
 const Header = ({ toggleSideNav }) => {
-    const { currentUser, userData, userRole } = useAuth();
+    const {
+        currentUser, userData, userRole, schoolMemberships,
+        activeMembership, setActiveSchool,
+    } = useAuth();
     const navigate = useNavigate();
 
     const [schoolName, setSchoolName] = useState('EduPriva');
@@ -48,9 +55,21 @@ const Header = ({ toggleSideNav }) => {
 
     const loadSchoolData = async () => {
         try {
-            const schoolDoc = await getDoc(doc(db, 'schools', userData.schoolId));
-            if (schoolDoc.exists()) {
-                const data = schoolDoc.data();
+            let data;
+            if (
+                userData?.sourceProject
+                && isSupabaseAdminReadEnabled()
+                && isSchoolAdminRole(userRole || userData?.role)
+            ) {
+                data = await getImportedSchool({
+                    sourceProject: userData.sourceProject,
+                    schoolId: userData.schoolId,
+                });
+            } else {
+                const schoolDoc = await getDoc(doc(db, 'schools', userData.schoolId));
+                data = schoolDoc.exists() ? schoolDoc.data() : null;
+            }
+            if (data) {
                 setSchoolName(data.schoolName || data.name || 'EduPriva');
                 if (data.logoUrl && data.logoUrl.trim() !== '') {
                     setSchoolLogo(data.logoUrl);
@@ -163,6 +182,31 @@ const Header = ({ toggleSideNav }) => {
 
             {/* Right — User Profile & Role */}
             <div className="user-menu">
+                {schoolMemberships.length > 1 && (
+                    <select
+                        aria-label="Active school"
+                        value={activeMembership
+                            ? schoolMemberships.findIndex((membership) =>
+                                membership.source_project === activeMembership.source_project
+                                && membership.school_id === activeMembership.school_id
+                            )
+                            : ''}
+                        onChange={(event) => {
+                            const membership = schoolMemberships[Number(event.target.value)];
+                            if (membership) {
+                                setActiveSchool(membership.source_project, membership.school_id);
+                            }
+                        }}
+                        style={{ maxWidth: 180, padding: '6px 8px' }}
+                    >
+                        <option value="" disabled>Choose school</option>
+                        {schoolMemberships.map((membership, index) => (
+                            <option key={`${membership.source_project}:${membership.school_id}`} value={index}>
+                                {membership.school_id} ({membership.source_project})
+                            </option>
+                        ))}
+                    </select>
+                )}
                 {isSuperAdmin && <span className="admin-badge platform">PLATFORM</span>}
                 {isSchoolAdminRole(userRole || userData?.role) && userRole !== 'super-admin' && (
                     <span className="admin-badge admin">ADMIN</span>

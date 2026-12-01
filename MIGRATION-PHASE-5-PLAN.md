@@ -154,7 +154,41 @@ confirmed 54 memberships and 2 schools remain, all 105 source checks now allow
 non-null and unique. This changed schema only: no data was imported and no app
 grants, RLS policies, or Firebase cutover were added.
 
-The next phase is **5B unified Auth and school context**. It must replace the
-source-pinned shadow session with one Supabase identity and membership-based
-school selection while preserving the current app until profile hydration,
-feature repositories, RLS, and offline replay are ready for a safe cutover.
+Phase 5B client work is in progress. Supabase Auth now resolves memberships
+for the authenticated UUID, and the active membership supplies school and
+role context. The app can switch only among those memberships. Admin
+dashboard and attendance reads have initial Supabase-backed paths; queued
+admin attendance writes are pinned to the original Supabase user UUID.
+
+The initial read-only dashboard policy proposal is
+`migration/phase-5/admin-dashboard-read.sql`. It has local tests. The operator
+reports manually applying it in the Supabase SQL Editor after this Codespace
+timed out opening direct database connections; this environment has not
+independently verified its database state. It scopes admin reads of schools,
+students, teachers, exams, and student scores through the Phase 4 school-access
+helper. Dashboard use defaults on when public Supabase configuration exists
+and can be disabled with `REACT_APP_SUPABASE_ADMIN_READ=false`.
+
+This is not a full app cutover. Firebase remains the primary identity and
+backend for unconverted features and most offline operations. Teacher/student
+attendance access, the rest of the dashboard, other feature repositories,
+legacy-password resolution across both sources, and relational attendance
+projection updates still need implementation and policy/parity validation.
+
+Both dashboard routes now use `src/pages/Dashboard.jsx` with role-aware
+sections. Admin school/profile, roster counts, exam counts, published-results
+percentage, and storage estimates read the imported Supabase relations.
+Teacher profile, assigned-class roster, and upcoming exams are read from
+Supabase by a scoped Netlify function; the function does not trust a
+client-supplied source or class list. Activity rows are not imported, and
+admin notifications/pending submission summaries are still Firebase-backed.
+
+The SMS provider backend now has Celcom and Africa's Talking adapters, plus a
+Platform Super Admin-only Netlify endpoint for per-school provider selection.
+Its additive table migration is
+`migration/phase-5/sms-provider-settings.sql`; the operator reports manually
+applying it in the Supabase SQL Editor, but this environment could not verify
+the database state. Provider credentials still must be configured in Netlify
+server environment variables. SMS quota accounting and subscription payments
+remain outstanding. The Netlify functions still use the current Firebase
+token/profile bridge for authentication during this transitional phase.

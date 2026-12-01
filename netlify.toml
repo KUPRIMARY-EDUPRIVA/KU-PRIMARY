@@ -130,11 +130,21 @@
 #   FIREBASE_CLIENT_EMAIL
 #   FIREBASE_PRIVATE_KEY       (with literal \n newlines)
 #
-# SMS delivery functions also use these Netlify environment variables:
+# SMS delivery functions use server-only Netlify environment variables.
+# Local development can load the same names from an ignored .env file:
 #
 #   AT_USERNAME
 #   AT_API_KEY
 #   AT_SENDER_ID                (optional approved sender ID)
+#   CELCOM_SMS_API_KEY
+#   CELCOM_SMS_PARTNER_ID
+#   CELCOM_SMS_SHORTCODE
+#   CELCOM_SMS_API_URL           (optional; defaults to Celcom's bulk endpoint)
+#   SMS_DEFAULT_PROVIDER         (optional; africastalking by default)
+#   SUPABASE_URL
+#   SUPABASE_SERVICE_ROLE_KEY    (server-only; never expose to React)
+#   These are also required by teacher-dashboard-data; the function filters
+#   teacher records, students, and exams to the authenticated school/classes.
 #
 # And for the callback auth (once you enable it):
 #

@@ -34,6 +34,11 @@ not a Dart/Flutter application. There is no `pubspec.yaml` or Flutter
   memberships, 2 schools, 105 platform-aware provenance checks, and the
   recorded Phase 5A schema version. No rows were imported and no grants or
   policies were added.
+- Phase 5B client work now loads Supabase memberships for Auth scope and
+  supports switching among those memberships. The operator reports that
+  `migration/phase-5/admin-dashboard-read.sql` was manually applied in the
+  Supabase SQL Editor; this Codespace could not independently verify the
+  database state because direct Postgres connections time out.
 
 ## Phase 4 relations still default-denied
 
@@ -79,48 +84,107 @@ native-plugin use has been replaced and tested.
 
 The current branch adds a **staff/admin login shadow session**: after Firebase
 validates the login, the client signs into Supabase with the same credentials.
-If Supabase rejects the password as an invalid credential, the client calls
-the source-pinned Netlify migration function and retries Supabase Auth. It
-then requires a self-readable membership for the configured source before
-retaining the Supabase session. Firebase remains the app's primary identity
-for profile hydration and Firestore access. The Supabase UUID is exposed
-separately as `supabaseUserId`; it does not replace the Firebase UID.
+It loads all self-readable memberships for the Supabase UUID and uses the
+selected membership for displayed school and role context. Firebase remains
+the app's primary identity for profile hydration and Firestore access. The
+Supabase UUID is exposed separately as `supabaseUserId`; it does not replace
+the Firebase UID. The optional `REACT_APP_AUTH_MIGRATION_SOURCE` variable is
+used only by the legacy-password fallback, not to constrain direct Supabase
+login.
 
-Configure these public build variables per source deployment:
+Configure these public build variables:
 
 ```text
 REACT_APP_SUPABASE_URL
 REACT_APP_SUPABASE_ANON_KEY
-REACT_APP_AUTH_MIGRATION_SOURCE=ku|kiwanja
 ```
 
-The Netlify function independently pins `AUTH_MIGRATION_SOURCE` and rejects a
-request whose source does not match that deployment. The service-role key and
-Firebase scrypt parameters remain server-only. With the source variable
-unset, the transitional Supabase session is disabled and the existing
-Firebase login behavior remains unchanged. Student login, account creation,
-biometric/offline entry, and any data repository are not yet cut over.
+For legacy password migration only, `REACT_APP_AUTH_MIGRATION_SOURCE` and
+`AUTH_MIGRATION_SOURCE` can still pin the source. The service-role key and
+Firebase scrypt parameters remain server-only. Student login, account
+creation, biometric/offline entry, and most data repositories are not yet cut
+over.
+
+`REACT_APP_SUPABASE_ADMIN_READ` now defaults to enabled when the public
+Supabase URL and anon key are configured; set it to `false` to disable the
+admin imported-data paths. The read-only dashboard SQL has been manually
+applied per the operator. Attendance writes currently
+upsert the imported parent JSON row only; normalized child/projection tables
+are not synchronized transactionally, so this is not yet a complete,
+production-ready attendance cutover.
+
+The root and `/mydashboard` paths render the same role-aware React dashboard.
+The teacher role calls `/.netlify/functions/teacher-dashboard-data`, which
+authenticates the existing Firebase session, resolves school provenance from
+the globally unique Supabase school row, and returns the caller's assigned
+class student count and exams (not student records). It reads through a server-only
+`SUPABASE_SERVICE_ROLE_KEY`; the key is never sent to the browser. The teacher
+activity panel remains empty because activity events are not in the imported
+Phase 2 schema. Admin activity, notifications, and pending exam submissions
+also remain Firebase-backed until equivalent Supabase relations and access
+policies are available.
+
+## SMS provider backend preparation
+
+The Netlify `send-sms` function now routes to the provider configured for the
+authenticated user's school. Provider credentials are read only from server
+environment variables; the client never receives them. Celcom uses its
+documented Bulk SMS REST endpoint, and Africa's Talking remains available as
+the replacement for Safaricom SMS. `sms-provider-settings` accepts provider
+changes only from a Platform Super Admin.
+
+The additive schema is `migration/phase-5/sms-provider-settings.sql`. It
+creates a service-role-only table for the per-school provider choice and does
+not store provider credentials. The operator reports that this schema was
+manually applied in the Supabase SQL Editor; this Codespace could not
+independently verify it. Do not expose the table to `anon` or `authenticated`.
+Device/local SIM selection returns a server-side transport response; the
+future UI must only offer local SIM when that school is configured as
+`local_sim`.
+
+Configure these values in local `.env` and Netlify's server environment
+(never in `REACT_APP_*` variables):
+
+```text
+SUPABASE_URL
+SUPABASE_SERVICE_ROLE_KEY
+SMS_DEFAULT_PROVIDER=africastalking
+AT_USERNAME
+AT_API_KEY
+AT_SENDER_ID                 # optional approved sender ID
+CELCOM_SMS_API_KEY
+CELCOM_SMS_PARTNER_ID
+CELCOM_SMS_SHORTCODE
+CELCOM_SMS_API_URL           # optional; defaults to Celcom's documented endpoint
+```
+
+The current app still authenticates Netlify SMS requests with the existing
+Firebase token/profile bridge. Replace this with Supabase membership-based
+function authorization as part of the Auth cutover before removing Firebase.
 
 ## Remaining cutover work
 
-1. Provision/link each source-specific identity through the trusted server
+1. Verify the manually applied
+   `migration/phase-5/admin-dashboard-read.sql` using authenticated admin
+   reads and cross-school denial before deploying the enabled dashboard path.
+2. Provision/link each source-specific identity through the trusted server
    flow. Resolve the source membership and profile for the authenticated
    Supabase UUID; do not infer school, role, or source from client-supplied
    values or email alone.
-2. Migrate one reachable feature at a time, including tenant-scoped query and
+3. Migrate one reachable feature at a time, including tenant-scoped query and
    write serializers, parent/child relations, authorization checks, and
    Realtime where currently used. Keep Firebase available until that feature
    passes parity and authorization tests.
-3. Replace Firestore offline replay with a durable Supabase-aware queue,
+4. Replace Firestore offline replay with a durable Supabase-aware queue,
    including conflict/idempotency handling and tests for reconnect/replay.
-4. Configure the React/Capacitor application with the public Supabase URL and
+5. Configure the React/Capacitor application with the public Supabase URL and
    anon key through the project's environment configuration. Never include a
    service-role key in the client or an APK.
-5. Add end-to-end tests for login, source membership/profile hydration,
+6. Add end-to-end tests for login, source membership/profile hydration,
    representative reads and writes, cross-school/source denial, and offline
    replay. Only then remove unused Firebase client dependencies and native
    configuration.
-6. Complete Phase 5 with a documented table mapping, approved access-policy
+7. Complete Phase 5 with a documented table mapping, approved access-policy
    mapping, data parity evidence for any future imports, rollback procedure,
    and manual follow-ups.
 
@@ -130,6 +194,7 @@ biometric/offline entry, and any data repository are not yet cut over.
 node --test migration/phase-4/*.test.js netlify/functions/migrate-firebase-password.test.js
 node migration/phase-4/apply-active-app-rls.js --dry-run
 node migration/phase-4/verify-active-app-rls.js
+node migration/phase-5/apply-admin-dashboard-read.js --apply
 ```
 
 `verify-active-app-rls.js` connects to the configured migration database and

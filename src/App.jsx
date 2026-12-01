@@ -60,7 +60,6 @@ const Discipline = lazyWithRetry(() => import('./pages/Discipline'));
 
 
 // Teacher pages
-const TeacherDashboard = lazyWithRetry(() => import('./pages/Teacher/Dashboard'));
 const MyStudents = lazyWithRetry(() => import('./pages/Students'));
 const MyResults = lazyWithRetry(() => import('./pages/Results'));
 const MyReports = lazyWithRetry(() => import('./pages/Teacher/Reports'));
@@ -169,7 +168,7 @@ function AppRoutes() {
 
                 {/* Teacher routes */}
                 <Route path="/mydashboard" element={
-                    <AuthWrapper allowedRoles={['teacher', 'admin', 'user', 'school_admin', 'principal', 'headteacher', 'deputy-headteacher']}><TeacherDashboard /></AuthWrapper>
+                    <AuthWrapper allowedRoles={['teacher', 'admin', 'user', 'school_admin', 'principal', 'headteacher', 'deputy-headteacher']}><Dashboard /></AuthWrapper>
                 } />
                 <Route path="/my-students" element={
                     <AuthWrapper allowedRoles={['teacher', 'admin', 'user', 'school_admin', 'principal', 'headteacher', 'deputy-headteacher']}><MyStudents /></AuthWrapper>

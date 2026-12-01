@@ -15,6 +15,12 @@ import LoadingSpinner from '../components/Common/LoadingSpinner';
 import { getMemory, setMemory } from '../services/cache';
 import { fetchNetlifyFunction } from '../services/netlifyApi';
 import {
+    countImportedRecords,
+    getImportedSchool,
+    isSupabaseAdminReadEnabled,
+    listImportedRecords,
+} from '../services/supabaseSchoolData';
+import {
     listAttendanceRecords,
     startOfMonth as attStartOfMonth,
     todayISO as attTodayISO,
@@ -63,6 +69,13 @@ const LEVEL_DISPLAY_NAMES = {
 };
 
 const getLevelDisplayName = (level) => LEVEL_DISPLAY_NAMES[level] || level || 'N/A';
+const parseDashboardDate = (value) => {
+    if (typeof value?.toDate === 'function') return value.toDate();
+    const seconds = Number(value?._seconds ?? value?.seconds);
+    if (Number.isFinite(seconds)) return new Date(seconds * 1000);
+    const date = new Date(value);
+    return Number.isNaN(date.getTime()) ? null : date;
+};
 const dashboardCountRequests = new Map();
 
 async function getDashboardCount(cacheKey, countQuery) {
@@ -354,96 +367,54 @@ export default function Dashboard() {
     // ---- Teacher ----
     const loadTeacherData = async (schoolId) => {
         try {
-            let teacher = null;
-            const cachedTeachers = await getFromIndexedDB('teachers');
-            if (cachedTeachers) {
-                teacher = cachedTeachers.find(t =>
-                    t.email === currentUser?.email && t.schoolId === schoolId
-                );
-            }
+            const cacheKey = `teacher-dashboard:${userData?.sourceProject}:${schoolId}:${currentUser?.uid}`;
+            let dashboardData = null;
             if (isOnline) {
-                const q = query(
-                    collection(db, 'teachers'),
-                    where('email', '==', currentUser?.email),
-                    where('schoolId', '==', schoolId)
-                );
-                const snapshot = await getDocs(q);
-                if (!snapshot.empty) {
-                    const docData = snapshot.docs[0];
-                    teacher = { id: docData.id, ...docData.data() };
-                    const allTeachers = cachedTeachers || [];
-                    const index = allTeachers.findIndex(t => t.email === currentUser?.email);
-                    if (index >= 0) allTeachers[index] = teacher;
-                    else allTeachers.push(teacher);
-                    await saveToIndexedDB('teachers', allTeachers);
+                if (!userData?.sourceProject || !currentUser) {
+                    throw new Error('Supabase school membership is required for teacher dashboard data.');
+                }
+                const idToken = await currentUser.getIdToken();
+                const response = await fetchNetlifyFunction('teacher-dashboard-data', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        Authorization: `Bearer ${idToken}`,
+                    },
+                    body: JSON.stringify({ schoolId }),
+                });
+                const payload = await response.json().catch(() => null);
+                if (!response.ok || payload?.success !== true) {
+                    throw new Error(payload?.error || 'Could not load teacher dashboard data.');
+                }
+                if (
+                    !payload.teacher
+                    || !Number.isInteger(payload.studentCount)
+                    || !Array.isArray(payload.exams)
+                    || !Array.isArray(payload.activities)
+                ) {
+                    throw new Error('Teacher dashboard service returned incomplete data.');
+                }
+                dashboardData = payload;
+                await saveToIndexedDB(cacheKey, dashboardData);
+            } else {
+                dashboardData = await getFromIndexedDB(cacheKey);
+                if (!dashboardData) {
+                    throw new Error('No saved teacher dashboard is available while offline.');
                 }
             }
-            if (teacher) {
-                setTeacherData(teacher);
-                await loadTeacherExams(schoolId, teacher);
-            }
-        } catch (error) {
-            console.error('Error loading teacher data:', error);
-        }
-    };
-
-    const loadTeacherExams = async (schoolId, teacher) => {
-        try {
-            const teacherClasses = teacher.classes || [];
-            const teacherLevels = teacher.level ? [teacher.level] : (teacher.levels || []);
-            if (teacherClasses.length === 0 && teacherLevels.length === 0) return;
-
-            let examQuery;
-            if (teacherClasses.length > 0) {
-                examQuery = query(
-                    collection(db, 'exams'),
-                    where('schoolId', '==', schoolId),
-                    where('class', 'in', teacherClasses.slice(0, 10))
-                );
-            } else {
-                examQuery = query(
-                    collection(db, 'exams'),
-                    where('schoolId', '==', schoolId),
-                    where('level', 'in', teacherLevels.slice(0, 10))
-                );
-            }
-
-            const snapshot = await getDocs(examQuery);
-            const exams = snapshot.docs.map(d => ({
-                id: d.id,
-                ...d.data(),
-                startDate: d.data().startDate?.toDate?.() || new Date(),
-                endDate: d.data().endDate?.toDate?.() || new Date()
-            }));
-            setMyExams(exams);
-
-            const submissionPromises = exams.map(exam =>
-                getDocs(query(
-                    collection(db, 'exam_submissions'),
-                    where('examId', '==', exam.id),
-                    where('schoolId', '==', schoolId)
-                ))
-            );
-            const submissionResults = await Promise.all(submissionPromises);
-            const submissions = submissionResults.flatMap(s =>
-                s.docs.map(d => ({ id: d.id, ...d.data() }))
-            );
-
-            const pendingSubmissions = submissions.filter(s => s.status === 'pending').length;
-            const totalSubmissions = submissions.length;
-            const gradedSubmissions = submissions.filter(s => s.status === 'graded' || s.status === 'published').length;
-
+            const teacher = dashboardData.teacher;
+            setTeacherData(teacher);
+            setMyExams(dashboardData.exams);
+            setUpcomingExams(dashboardData.exams);
             setStats(prev => ({
                 ...prev,
-                pendingSubmissions,
-                resultsPublished: totalSubmissions > 0
-                    ? `${Math.round((gradedSubmissions / totalSubmissions) * 100)}%`
-                    : '0%'
+                totalStudents: dashboardData.studentCount,
+                activeExams: dashboardData.exams.length,
             }));
-
-            await saveToIndexedDB('exam_submissions', submissions);
+            setActivities(dashboardData.activities);
         } catch (error) {
-            console.error('Error loading teacher exams:', error);
+            console.error('Error loading teacher data:', error);
+            showNotification(error.message || 'Failed to load teacher dashboard data.', 'error');
         }
     };
 
@@ -683,7 +654,24 @@ export default function Dashboard() {
                 }));
             }
 
-            if (isOnline) {
+            if (
+                isOnline
+                && isSchoolAdmin
+                && userData?.sourceProject
+                && isSupabaseAdminReadEnabled()
+            ) {
+                const data = await getImportedSchool({
+                    sourceProject: userData.sourceProject,
+                    schoolId,
+                });
+                if (!data) throw new Error('School not found in Supabase.');
+                setSchoolData(data);
+                setStats(prev => ({
+                    ...prev,
+                    subscriptionStatus: data.subscriptionStatus || 'inactive'
+                }));
+                await saveToIndexedDB('school_data', { id: schoolId, ...data });
+            } else if (isOnline) {
                 const schoolDoc = await getDoc(doc(db, 'schools', schoolId));
                 if (schoolDoc.exists()) {
                     const data = schoolDoc.data();
@@ -811,6 +799,18 @@ export default function Dashboard() {
     });
 
     const getCollectionCount = async (collectionName, schoolId) => {
+        if (
+            isSchoolAdmin
+            && userData?.sourceProject
+            && isSupabaseAdminReadEnabled()
+            && ['students', 'teachers', 'exams', 'student_scores'].includes(collectionName)
+        ) {
+            return countImportedRecords({
+                sourceProject: userData.sourceProject,
+                schoolId,
+                collectionName,
+            });
+        }
         try {
             if (collectionName === 'students') {
                 const cached = await getCachedStudentRoster(schoolId);
@@ -831,6 +831,24 @@ export default function Dashboard() {
 
     const getActiveExamsCount = async (schoolId) => {
         try {
+            if (
+                isSchoolAdmin
+                && userData?.sourceProject
+                && isSupabaseAdminReadEnabled()
+            ) {
+                const exams = await listImportedRecords({
+                    sourceProject: userData.sourceProject,
+                    schoolId,
+                    collectionName: 'exams',
+                });
+                const now = new Date();
+                return exams.filter((exam) => {
+                    const endDate = parseDashboardDate(exam.endDate);
+                    return exam.status === 'active'
+                        && endDate
+                        && endDate >= now;
+                }).length;
+            }
             const today = new Date();
             const q = query(
                 collection(db, 'exams'),
@@ -861,6 +879,21 @@ export default function Dashboard() {
 
     const getResultsPublishedPercentage = async (schoolId) => {
         try {
+            if (
+                isSchoolAdmin
+                && userData?.sourceProject
+                && isSupabaseAdminReadEnabled()
+            ) {
+                const exams = await listImportedRecords({
+                    sourceProject: userData.sourceProject,
+                    schoolId,
+                    collectionName: 'exams',
+                });
+                const publishedCount = exams.filter((exam) => exam.resultsPublished === true).length;
+                return exams.length > 0
+                    ? `${Math.round((publishedCount / exams.length) * 100)}%`
+                    : '0%';
+            }
             const [publishedCount, totalCount] = await Promise.all([
                 getDashboardCount(
                     `dashboard-count:${schoolId}:published-exams`,
@@ -880,6 +913,25 @@ export default function Dashboard() {
 
     const getStorageUsage = async (schoolId) => {
         try {
+            if (
+                isSchoolAdmin
+                && userData?.sourceProject
+                && isSupabaseAdminReadEnabled()
+            ) {
+                const [studentCount, teacherCount, examCount, scoreCount] = await Promise.all([
+                    getCollectionCount('students', schoolId),
+                    getCollectionCount('teachers', schoolId),
+                    getCollectionCount('exams', schoolId),
+                    getCollectionCount('student_scores', schoolId),
+                ]);
+                const estimatedMB = Math.max(
+                    1,
+                    Math.round(((studentCount + teacherCount + examCount + scoreCount) * 0.2) + 2),
+                );
+                return estimatedMB >= 1024
+                    ? `${(estimatedMB / 1024).toFixed(1)} GB`
+                    : `${estimatedMB} MB`;
+            }
             const cachedStudents = await getCachedStudentRoster(schoolId);
             const [studentCount, teacherCount, examCount, scoreCount] = await Promise.all([
                 cachedStudents
@@ -950,6 +1002,10 @@ export default function Dashboard() {
 
     const loadRecentActivities = async (schoolId) => {
         try {
+            if (userRole === 'teacher') {
+                setActivities([]);
+                return;
+            }
             const cachedActivities = await getFromIndexedDB('activities');
             if (cachedActivities && cachedActivities.length > 0) {
                 setActivities(cachedActivities.slice(0, 5));
@@ -1021,7 +1077,9 @@ export default function Dashboard() {
         });
         realtimeListeners.current = [];
 
-        if (isSchoolAdmin) {
+        if (isSchoolAdmin && !(
+            userData?.sourceProject && isSupabaseAdminReadEnabled()
+        )) {
             const teachersListener = onSnapshot(
                 query(collection(db, 'teachers'), where('schoolId', '==', schoolId)),
                 async (snapshot) => {

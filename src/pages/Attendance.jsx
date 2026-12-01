@@ -13,13 +13,17 @@ import Layout from '../components/Layout/Layout';
 import LoadingSpinner from '../components/Common/LoadingSpinner';
 import {
     getAttendanceRecord, saveAttendanceRecord, listAttendanceRecords,
-    getClassRoster, aggregateAttendance, todayISO,
+    getClassRoster, aggregateAttendance, buildQueuedSupabaseAttendance, todayISO,
     startOfWeek, startOfMonth, endOfMonth,
 } from '../services/attendanceService';
 import { LEVEL_DISPLAY_NAMES } from '../utils/constants';
 import { AuditLogService, AUDIT_ACTIONS } from '../services/auditService';
 import { fetchNetlifyFunction } from '../services/netlifyApi';
 import { savePdfBlob } from '../services/deviceSecurity';
+import {
+    getImportedSchool,
+    isSupabaseAdminReadEnabled,
+} from '../services/supabaseSchoolData';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 
@@ -81,12 +85,15 @@ function buildMonthlyBuckets(records) {
 
 export default function Attendance() {
     const navigate = useNavigate();
-    const { currentUser, userData, userRole } = useAuth();
+    const { currentUser, userData, userRole, supabaseSession } = useAuth();
     const { getLevelClasses, configs } = useSchool();
     const { isOnline, addToSyncQueue } = useSync();
 
     const role = normalizeRole(userRole || userData?.role || 'teacher');
     const isStudent = role === 'student';
+    const supabaseAttendanceSource = isSupabaseAdminReadEnabled() && isSchoolAdminRole(role)
+        ? userData?.sourceProject
+        : undefined;
 
     // ---- Access resolution ------------------------------------------------
     const [loading, setLoading] = useState(true);
@@ -171,13 +178,22 @@ export default function Attendance() {
                 const schoolId = userData.schoolId;
                 if (!schoolId) throw new Error('School ID missing');
 
-                const snap = await getDoc(doc(db, 'schools', schoolId));
-                if (!snap.exists()) throw new Error('School not found');
-                const data = { id: snap.id, ...snap.data() };
+                const admin = isSchoolAdminRole(role);
+                let data;
+                if (admin && supabaseAttendanceSource) {
+                    data = await getImportedSchool({
+                        sourceProject: supabaseAttendanceSource,
+                        schoolId,
+                    });
+                    if (!data) throw new Error('School not found in Supabase.');
+                } else {
+                    const snap = await getDoc(doc(db, 'schools', schoolId));
+                    if (!snap.exists()) throw new Error('School not found');
+                    data = { id: snap.id, ...snap.data() };
+                }
                 if (cancelled) return;
                 setSchoolData(data);
 
-                const admin = isSchoolAdminRole(role);
                 setIsAdmin(admin);
 
                 if (isStudent) {
@@ -261,6 +277,7 @@ export default function Attendance() {
                 fromDate: myFrom,
                 toDate: myTo,
                 max: 500,
+                sourceProject: supabaseAttendanceSource,
             });
 
             const mine = [];
@@ -293,7 +310,15 @@ export default function Attendance() {
         } finally {
             setMyLoading(false);
         }
-    }, [isStudent, myStudent, schoolData?.id, myFrom, myTo, showNotification]);
+    }, [
+        isStudent,
+        myStudent,
+        schoolData?.id,
+        myFrom,
+        myTo,
+        supabaseAttendanceSource,
+        showNotification,
+    ]);
 
     useEffect(() => {
         if (isStudent && myStudent) {
@@ -450,8 +475,19 @@ export default function Attendance() {
                 const schoolId = schoolData.id;
                 const level = findLevelForClass(selectedClass);
                 const [list, existing] = await Promise.all([
-                    getClassRoster(schoolId, selectedClass, level),
-                    getAttendanceRecord(schoolId, selectedClass, selectedDate, selectedSession),
+                    getClassRoster(
+                        schoolId,
+                        selectedClass,
+                        level,
+                        supabaseAttendanceSource
+                    ),
+                    getAttendanceRecord(
+                        schoolId,
+                        selectedClass,
+                        selectedDate,
+                        selectedSession,
+                        supabaseAttendanceSource
+                    ),
                 ]);
                 setRoster(list);
                 setExistingRecord(existing);
@@ -573,14 +609,36 @@ export default function Attendance() {
             }));
 
             if (!isOnline) {
-                await addToSyncQueue('attendance', 'set', {
-                    schoolId, class: selectedClass, level,
-                    date: selectedDate, session: selectedSession,
-                    entries: payloadEntries,
-                    takenBy: currentUser.uid,
-                    takenByName: userData.fullName || '',
-                    schoolName: schoolData.name || '',
-                });
+                if (supabaseAttendanceSource) {
+                    if (!supabaseSession?.user?.id) {
+                        throw new Error('Your Supabase session is unavailable. Reconnect and sign in before syncing attendance.');
+                    }
+                    const row = buildQueuedSupabaseAttendance({
+                        sourceProject: supabaseAttendanceSource,
+                        schoolId,
+                        cls: selectedClass,
+                        level,
+                        date: selectedDate,
+                        session: selectedSession,
+                        entries: payloadEntries,
+                        takenBy: currentUser.uid,
+                        takenByName: userData.fullName || '',
+                        schoolName: schoolData.name || '',
+                    });
+                    await addToSyncQueue('attendance', 'upsert', row, {
+                        backend: 'supabase',
+                        supabaseUserId: supabaseSession.user.id,
+                    });
+                } else {
+                    await addToSyncQueue('attendance', 'set', {
+                        schoolId, class: selectedClass, level,
+                        date: selectedDate, session: selectedSession,
+                        entries: payloadEntries,
+                        takenBy: currentUser.uid,
+                        takenByName: userData.fullName || '',
+                        schoolName: schoolData.name || '',
+                    });
+                }
                 showNotification('Attendance queued offline', 'info');
             } else {
                 await saveAttendanceRecord({
@@ -590,6 +648,7 @@ export default function Attendance() {
                     takenBy: currentUser.uid,
                     takenByName: userData.fullName || '',
                     schoolName: schoolData.name || '',
+                    sourceProject: supabaseAttendanceSource,
                 });
                 await AuditLogService.logAction(
                     schoolId,
@@ -627,6 +686,7 @@ export default function Attendance() {
                 cls: selectedClass || undefined,
                 fromDate: historyFrom,
                 toDate: historyTo,
+                sourceProject: supabaseAttendanceSource,
             });
             setHistoryRecords(recs);
         } catch (e) {
@@ -693,6 +753,7 @@ export default function Attendance() {
             fromDate: req.from,
             toDate: req.to,
             max: 2000,
+            sourceProject: supabaseAttendanceSource,
         });
         const totalsByClass = new Map();
         records.forEach((record) => {
@@ -736,6 +797,7 @@ export default function Attendance() {
             fromDate: req.from,
             toDate: req.to,
             max: 2000,
+            sourceProject: supabaseAttendanceSource,
         });
         const totals = { sessions: 0, present: 0, absent: 0, late: 0, excused: 0 };
         records.forEach((record) => {
