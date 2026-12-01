@@ -9,6 +9,7 @@ import {
     doc, setDoc, updateDoc, deleteDoc, serverTimestamp
 } from 'firebase/firestore';
 import { makeScoreId } from '../utils/scoreId';
+import { getSupabaseClient } from '../services/supabaseAuth';
 
 const SyncContext = createContext();
 
@@ -85,12 +86,19 @@ export function SyncProvider({ children }) {
     }, [ensureDB]);
 
     // ------- Add item to queue -------
-    const addToSyncQueue = useCallback(async (collectionName, operation, data) => {
+    const addToSyncQueue = useCallback(async (
+        collectionName,
+        operation,
+        data,
+        { backend = 'firestore', supabaseUserId } = {}
+    ) => {
         const idb = await ensureDB();
         const item = {
             collection: collectionName,
             operation,
             data,
+            backend,
+            supabaseUserId: backend === 'supabase' ? supabaseUserId : undefined,
             createdAt: new Date().toISOString()
         };
         await idb.add(STORE_QUEUE, item);
@@ -102,9 +110,29 @@ export function SyncProvider({ children }) {
         }
     }, [ensureDB, refreshPendingCount]);
 
-    // ------- Apply one queued item to Firestore -------
+    // ------- Apply one queued item to its authorized backend -------
     const applySyncItem = async (item) => {
         const { collection: collectionName, operation, data } = item;
+
+        if (item.backend === 'supabase') {
+            if (collectionName !== 'attendance' || operation !== 'upsert') {
+                throw new Error(`Unsupported Supabase sync operation: ${collectionName}/${operation}`);
+            }
+            if (!item.supabaseUserId) {
+                throw new Error('Queued Supabase item is missing its original account identity.');
+            }
+            const supabase = getSupabaseClient();
+            if (!supabase) throw new Error('Supabase is not configured for offline synchronization.');
+            const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+            if (sessionError) throw sessionError;
+            if (sessionData.session?.user?.id !== item.supabaseUserId) return false;
+
+            const { error } = await supabase
+                .from('firebase_migration_attendance')
+                .upsert(data, { onConflict: 'source_project,firestore_id' });
+            if (error) throw error;
+            return true;
+        }
 
         // Special-case: student_scores use deterministic IDs so writes are idempotent
         if (collectionName === 'student_scores') {
@@ -157,7 +185,8 @@ export function SyncProvider({ children }) {
 
             for (const item of items) {
                 try {
-                    await applySyncItem(item);
+                    const applied = await applySyncItem(item);
+                    if (applied === false) continue;
                     await idb.delete(STORE_QUEUE, item.id);
                     remaining = remaining.filter(x => x.id !== item.id);
                 } catch (err) {

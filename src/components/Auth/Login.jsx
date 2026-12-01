@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import {
     getAuth, signInWithEmailAndPassword, sendPasswordResetEmail,
-    createUserWithEmailAndPassword, updateProfile, sendEmailVerification,
+    createUserWithEmailAndPassword, updateProfile, sendEmailVerification, signOut,
     updatePassword,
 } from 'firebase/auth';
 import { db } from '../../firebase';
@@ -14,6 +14,7 @@ import {
 } from 'firebase/firestore';
 import { useSync } from '../../context/SyncContext';
 import { AuditLogService } from '../../services/auditService';
+import { chooseActiveMembership, signInToSupabase } from '../../services/supabaseAuth';
 import {
     authenticateWithBiometrics, getBiometricLoginStatus, isDeviceBiometricAvailable,
     enableBiometricUnlock,
@@ -187,7 +188,7 @@ function StudentPasswordChangeModal({ onDone, onCancel }) {
 
 export default function Login() {
     const navigate = useNavigate();
-    const { currentUser, userRole, userCollection, unlockSession } = useAuth();
+    const { currentUser, userRole, userCollection, unlockSession, logout } = useAuth();
     const { isOnline, saveToIndexedDB, getFromIndexedDB } = useSync();
 
     const auth = getAuth();
@@ -658,7 +659,7 @@ export default function Login() {
     };
 
     // ----------------------------------------------------------
-    // STAFF LOGIN (unchanged)
+    // STAFF LOGIN
     // ----------------------------------------------------------
     const handleLogin = async (e) => {
         e.preventDefault();
@@ -687,107 +688,92 @@ export default function Login() {
                 return;
             }
 
-            const userCredential = await signInWithEmailAndPassword(auth, email, password);
-            const user = userCredential.user;
+            if (auth.currentUser) {
+                await signOut(auth);
+            }
+            const result = await signInToSupabase(email, password);
+            if (result.status !== 'linked' || !result.user || !result.session) {
+                throw new Error('Supabase Auth is not configured for this app.');
+            }
 
-            if (!user.emailVerified) {
-                showMessage('⚠️ Please verify your email address to access the dashboard.', 'warning');
-                startVerificationCheck(user.email);
-                await sendVerificationEmail(user);
+            const preferred = (() => {
+                try {
+                    return JSON.parse(localStorage.getItem(`active_school_${result.user.id}`) || 'null');
+                } catch {
+                    return null;
+                }
+            })();
+            const membership = chooseActiveMembership(result.memberships, preferred)
+                || result.memberships[0];
+            if (!membership) {
+                throw new Error('No approved school membership exists for this account.');
+            }
+            try {
+                localStorage.setItem(
+                    `active_school_${result.user.id}`,
+                    JSON.stringify({
+                        source_project: membership.source_project,
+                        school_id: membership.school_id,
+                    })
+                );
+            } catch (storageError) {
+                console.warn('Could not save the selected school:', storageError);
+            }
+
+            const role = membership.role;
+            const collection = role === 'teacher' ? 'teachers'
+                : role === 'student' ? 'students'
+                    : 'users';
+            const user = result.user;
+            const signedInUserData = {
+                uid: user.id,
+                supabaseUserId: user.id,
+                email: user.email || email,
+                fullName: user.user_metadata?.full_name
+                    || user.user_metadata?.name
+                    || user.email
+                    || email,
+                role,
+                schoolId: membership.school_id,
+                sourceProject: membership.source_project,
+                collection,
+            };
+            await cacheUserData(signedInUserData);
+            sessionStorage.setItem('userRole', collection);
+            sessionStorage.setItem('userId', user.id);
+            unlockSession();
+            if (await offerBiometricSetup(collection)) {
                 setLoading(false);
                 return;
             }
-
-            const userData = await findUserDocument(user.uid, email);
-            if (userData) {
-                const { collection, docId } = userData;
-                const schoolId = userData.data?.schoolId || userData.data?.school_id;
-                if (isOnline && schoolId) {
-                    await AuditLogService.logAction(
-                        schoolId,
-                        {
-                            uid: user.uid,
-                            fullName: userData.data?.fullName || user.displayName || email,
-                            email,
-                            role: userData.data?.role || collection,
-                        },
-                        'LOGIN',
-                        { message: 'Successful sign-in' }
-                    );
-                }
-                if (isOnline) {
-                    try {
-                        await updateDoc(doc(db, collection, docId), { lastLogin: serverTimestamp() });
-                    } catch (error) {
-                        console.warn('Could not update last login timestamp:', error.code || error.message);
-                    }
-                }
-                await cacheUserData({
-                    uid: user.uid, email, collection,
-                    ...userData.data,
-                });
-                sessionStorage.setItem('userRole', collection);
-                sessionStorage.setItem('userId', docId);
-                unlockSession();
-                if (await offerBiometricSetup(collection)) {
-                    setLoading(false);
-                    return;
-                }
-                showMessage(`Welcome! Redirecting to dashboard...`, 'success');
-                setTimeout(() => navigateToDashboard(collection), 2000);
-            } else {
-                if (isOnline) {
-                    await setDoc(doc(db, 'users', user.uid), {
-                        uid: user.uid, email, role: 'user',
-                        fullName: user.displayName || 'User',
-                        emailVerified: true,
-                        lastLogin: serverTimestamp(),
-                        createdAt: serverTimestamp(),
-                        updatedAt: serverTimestamp(),
-                    });
-                }
-                await cacheUserData({
-                    uid: user.uid, email, role: 'user',
-                    fullName: user.displayName || 'User', collection: 'users',
-                });
-                sessionStorage.setItem('userRole', 'users');
-                sessionStorage.setItem('userId', user.uid);
-                unlockSession();
-                if (await offerBiometricSetup('users')) {
-                    setLoading(false);
-                    return;
-                }
-                showMessage('Welcome! Redirecting to dashboard...', 'success');
-                setTimeout(() => navigateToDashboard('users'), 2000);
-            }
+            showMessage('Welcome! Redirecting to dashboard...', 'success');
+            setTimeout(() => navigateToDashboard(collection), 1200);
         } catch (error) {
             console.error('Login failed:', {
                 code: error.code || 'unknown',
                 message: error.message || 'No error message provided',
             });
-            let errorMessage = 'Login failed. ';
-            switch (error.code) {
+            let errorMessage = 'Login failed. Please check your connection and try again.';
+            switch (error.code || error.name) {
+                case 'invalid_credentials':
+                case 'user_not_found':
                 case 'auth/invalid-credential':
                 case 'auth/wrong-password': errorMessage = 'Invalid email or password'; break;
                 case 'auth/user-not-found': errorMessage = 'No account found with this email'; break;
                 case 'auth/user-disabled': errorMessage = 'Account disabled. Contact support'; break;
+                case 'email_not_confirmed':
+                    errorMessage = 'Please verify your email address before signing in.';
+                    break;
+                case 'over_request_rate_limit':
                 case 'auth/too-many-requests': errorMessage = 'Too many attempts. Try again later'; break;
+                case 'TypeError':
                 case 'auth/network-request-failed': errorMessage = 'Network error. Check connection'; break;
-                case 'auth/operation-not-allowed':
-                    errorMessage = 'Email and password sign-in is not enabled. Contact support';
-                    break;
-                case 'auth/invalid-api-key':
-                case 'auth/api-key-not-valid':
-                    errorMessage = 'Sign-in is temporarily unavailable. Contact support';
-                    break;
-                case 'auth/unauthorized-domain':
-                    errorMessage = 'This app is not authorized to sign in. Contact support';
-                    break;
-                case 'permission-denied':
-                case 'firestore/permission-denied':
-                    errorMessage = 'Your account signed in, but its profile could not be accessed. Contact your school administrator';
-                    break;
-                default: errorMessage = 'Login failed. Please check your connection and try again';
+                default: break;
+            }
+            if (error.message === 'Supabase Auth is not configured for this app.') {
+                errorMessage = error.message;
+            } else if (error.message === 'No approved school membership exists for this account.') {
+                errorMessage = error.message;
             }
             showMessage(errorMessage, 'error');
         } finally {
@@ -1104,7 +1090,7 @@ export default function Login() {
 
     const handleLogout = async () => {
         try {
-            await auth.signOut();
+            await logout();
             setShowVerification(false);
             clearMessages();
             showMessage('Logged out successfully', 'info');
@@ -1469,7 +1455,7 @@ export default function Login() {
                                                         style={{ width: 'auto', marginTop: '3px' }}
                                                     />
                                                     <label htmlFor="termsAgreement" style={{ fontSize: '13px', color: '#666', cursor: 'pointer' }}>
-                                                        I agree to the <a href="#" style={{ color: 'var(--primary)' }}>Terms of Service</a> and <a href="#" style={{ color: 'var(--primary)' }}>Privacy Policy</a>. I understand that my school account will be in trial mode until subscription is activated.
+                                                        I agree to the <span style={{ color: 'var(--primary)' }}>Terms of Service</span> and <span style={{ color: 'var(--primary)' }}>Privacy Policy</span>. I understand that my school account will be in trial mode until subscription is activated.
                                                     </label>
                                                 </div>
                                             </div>

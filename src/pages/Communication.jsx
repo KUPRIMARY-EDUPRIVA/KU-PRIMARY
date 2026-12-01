@@ -486,33 +486,24 @@ export default function Communication() {
     };
 
     /**
-     * Send a single batch via the configured HTTP SMS gateway
-     * (the previous mobile-first behaviour).
+     * Send SMS through the server-side, school-selected provider.
      */
-    const sendBatchViaGateway = async (numbers, message, subject) => {
-        const endpoint = gatewayForm.apiUrl;
+    const sendBatchViaGateway = async (numbers, message) => {
         const options = {
             method: 'POST',
             headers: {
-                'Content-Type': 'application/json',
-                ...(gatewayForm.apiKey ? { Authorization: `Bearer ${gatewayForm.apiKey}` } : {})
+                'Content-Type': 'application/json'
             },
             body: JSON.stringify({
                 numbers,
-                phoneNumber: numbers[0],
                 message,
-                subject,
-                deviceId: gatewayForm.deviceId,
-                sender: gatewayForm.defaultSender,
-                priority: 'normal'
+                schoolId: userData?.schoolId || ''
             })
         };
-        if (!endpoint && currentUser) {
+        if (currentUser) {
             options.headers.Authorization = `Bearer ${await currentUser.getIdToken()}`;
         }
-        const res = endpoint
-            ? await fetch(endpoint, options)
-            : await fetchNetlifyFunction('send-sms', options);
+        const res = await fetchNetlifyFunction('send-sms', options);
         const result = await res.json().catch(() => ({ success: false }));
         return result;
     };
@@ -547,7 +538,7 @@ export default function Communication() {
                 if (usingModem) {
                     batchResult = await sendBatchViaModem(batch, message, subject);
                 } else {
-                    batchResult = await sendBatchViaGateway(batch, message, subject);
+                    batchResult = await sendBatchViaGateway(batch, message);
                 }
 
                 // Normalise: accept { results: [...] } or { sent, failed } or { success }

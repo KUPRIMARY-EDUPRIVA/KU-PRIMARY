@@ -637,28 +637,21 @@ export default function Communication() {
     };
 
     const sendBatchViaGateway = async (items) => {
-        const endpoint = gatewayConfig.apiUrl;
         const options = {
             method: 'POST',
             headers: {
-                'Content-Type': 'application/json',
-                ...(gatewayConfig.apiKey ? { Authorization: `Bearer ${gatewayConfig.apiKey}` } : {})
+                'Content-Type': 'application/json'
             },
             body: JSON.stringify({
                 numbers: items.map((i) => normalizePhone(i.phone)),
-                phoneNumber: normalizePhone(items[0]?.phone),
                 message: items[0]?.message || '',
-                subject: selectedTemplate?.name || 'School message',
-                deviceId: gatewayConfig.deviceId,
-                sender: gatewayConfig.defaultSender || school.name || ''
+                schoolId
             })
         };
-        if (!endpoint && currentUser) {
+        if (currentUser) {
             options.headers.Authorization = `Bearer ${await currentUser.getIdToken()}`;
         }
-        const res = endpoint
-            ? await fetch(endpoint, options)
-            : await fetchNetlifyFunction('send-sms', options);
+        const res = await fetchNetlifyFunction('send-sms', options);
         const data = await res.json().catch(() => ({}));
         if (Array.isArray(data.results)) {
             return items.map((item, i) => {

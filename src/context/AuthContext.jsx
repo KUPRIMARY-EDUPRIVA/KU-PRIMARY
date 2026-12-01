@@ -3,14 +3,15 @@ import React, {
     createContext, useState, useEffect, useContext, useCallback, useRef
 } from 'react';
 import { auth, db } from '../firebase';
-import { onAuthStateChanged, signOut, getIdTokenResult } from 'firebase/auth';
+import { onAuthStateChanged, signOut } from 'firebase/auth';
 import { App } from '@capacitor/app';
 import {
-    doc, getDoc, setDoc, updateDoc, serverTimestamp
+    doc, getDoc, updateDoc, serverTimestamp
 } from 'firebase/firestore';
 import { useSync } from './SyncContext';
 import { getBiometricLoginStatus, isDeviceBiometricAvailable } from '../services/deviceSecurity';
 import { AuditLogService } from '../services/auditService';
+import { chooseActiveMembership, getSupabaseClient } from '../services/supabaseAuth';
 
 const AuthContext = createContext();
 
@@ -46,35 +47,6 @@ async function fetchSchoolBranding(schoolId) {
     }
 }
 
-// ---------------------------------------------------------------------------
-// Profile hydration: read the user's profile document from users/teachers/students
-// so we can pick up fields that aren't part of the JWT — profileImageUrl,
-// phone, firstName, lastName, fullName, photoURL, etc.
-//
-// Returns { data, collection } where collection is the Firestore collection
-// name we found the doc in, or { data: null, collection: null } if none exists.
-// ---------------------------------------------------------------------------
-async function fetchUserProfileDoc(uid, isOnline) {
-    if (!uid) return { data: null, collection: null };
-
-    if (isOnline) {
-        for (const name of ['users', 'teachers', 'students']) {
-            try {
-                const snap = await getDoc(doc(db, name, uid));
-                if (snap.exists()) {
-                    return { data: snap.data(), collection: name };
-                }
-            } catch (e) {
-                // Silent — a missing doc or a permission error just means we
-                // skip to the next collection.
-                console.warn(`Profile lookup failed for ${name}/${uid}:`, e);
-            }
-        }
-    }
-
-    return { data: null, collection: null };
-}
-
 export function AuthProvider({ children }) {
     const [currentUser, setCurrentUser] = useState(null);
     const [userData, setUserData] = useState(null);
@@ -84,10 +56,19 @@ export function AuthProvider({ children }) {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
     const [sessionLocked, setSessionLocked] = useState(false);
+    const [supabaseSession, setSupabaseSession] = useState(null);
+    const [schoolMemberships, setSchoolMemberships] = useState([]);
+    const [activeMembership, setActiveMembership] = useState(null);
+    const [membershipLoading, setMembershipLoading] = useState(Boolean(
+        process.env.REACT_APP_SUPABASE_URL && process.env.REACT_APP_SUPABASE_ANON_KEY
+    ));
 
     const { isOnline, saveToIndexedDB, getFromIndexedDB, addToSyncQueue } = useSync();
 
     const mountedRef = useRef(true);
+    const activeMembershipRef = useRef(null);
+    const supabaseSessionRef = useRef(null);
+    const membershipsLoadedRef = useRef(false);
     useEffect(() => {
         mountedRef.current = true;
         return () => { mountedRef.current = false; };
@@ -114,13 +95,8 @@ export function AuthProvider({ children }) {
         }
     }, [getFromIndexedDB]);
 
-    // -----------------------------------------------------------------------
-    // Resolve user document
-    //  1. Custom claims (fast) + profile doc read for non-JWT fields
-    //  2. Firestore fallback (users → teachers → students)
-    //  3. Offline cache
-    //  4. Minimal shell
-    // -----------------------------------------------------------------------
+    // Resolve profile data from legacy documents/cache. Supabase memberships
+    // replace Firebase custom claims as the authority for school and role.
     const resolveUser = useCallback(async (user, email) => {
         const uid = user.uid;
 
@@ -138,71 +114,7 @@ export function AuthProvider({ children }) {
             }
         }
 
-        // ---- 1. Custom claims ----
-        let tokenClaims = {};
-        try {
-            const tokenResult = await getIdTokenResult(user);
-            tokenClaims = tokenResult.claims || {};
-        } catch (e) {
-            console.warn('getIdTokenResult failed:', e);
-        }
-
-        if (tokenClaims.role && tokenClaims.schoolId) {
-            const branding = await fetchSchoolBranding(tokenClaims.schoolId);
-
-            // One extra read to hydrate profile-only fields (photo, phone, names).
-            // Falls back to the IndexedDB cache when offline.
-            let profileData = null;
-            let profileCollection = 'claims';
-
-            const fetched = await fetchUserProfileDoc(uid, isOnline);
-            if (fetched.data) {
-                profileData = fetched.data;
-                profileCollection = fetched.collection;
-            } else {
-                const cached = await getCachedUserData(uid);
-                if (cached) {
-                    profileData = cached;
-                    profileCollection = cached.collection || 'claims';
-                }
-            }
-
-            return {
-                data: {
-                    uid,
-                    email: email || user.email || '',
-
-                    // Claims win for identity + scope
-                    role: tokenClaims.role,
-                    schoolId: tokenClaims.schoolId,
-                    level: tokenClaims.level || profileData?.level || '',
-                    classes: tokenClaims.classes || profileData?.classes || [],
-                    subjects: tokenClaims.subjects || profileData?.subjects || [],
-
-                    // Profile-doc fields — everything the JWT doesn't carry
-                    firstName: profileData?.firstName || '',
-                    lastName: profileData?.lastName || '',
-                    fullName:
-                        profileData?.fullName
-                        || user.displayName
-                        || email
-                        || '',
-                    phone: profileData?.phone || '',
-                    profileImageUrl: profileData?.profileImageUrl || '',
-                    photoURL: profileData?.photoURL || user.photoURL || '',
-
-                    // School branding
-                    ...(branding || {})
-                },
-                role: tokenClaims.role,
-                collection: profileCollection,
-                schoolId: tokenClaims.schoolId,
-                claims: tokenClaims,
-                source: 'claims+profile'
-            };
-        }
-
-        // ---- 2. Firestore fallback ----
+        // Legacy profile fallback; no Firebase Auth custom claims are trusted.
         if (isOnline) {
             const collections = ['users', 'teachers', 'students'];
             for (const name of collections) {
@@ -232,7 +144,7 @@ export function AuthProvider({ children }) {
                             role,
                             collection: name,
                             schoolId,
-                            claims: tokenClaims,
+                            claims: {},
                             source: 'firestore'
                         };
                     }
@@ -250,7 +162,7 @@ export function AuthProvider({ children }) {
                 role: cached.role || 'user',
                 collection: cached.collection || 'users',
                 schoolId: cached.schoolId || null,
-                claims: tokenClaims,
+                claims: {},
                 source: 'cache'
             };
         }
@@ -266,7 +178,7 @@ export function AuthProvider({ children }) {
             role: 'user',
             collection: 'users',
             schoolId: null,
-            claims: tokenClaims,
+            claims: {},
             source: 'fallback'
         };
     }, [getCachedUserData, isOnline]);
@@ -274,6 +186,7 @@ export function AuthProvider({ children }) {
     // ---- Auth state listener ----
     useEffect(() => {
         const unsub = onAuthStateChanged(auth, async (user) => {
+            if (supabaseSessionRef.current) return;
             if (!user) {
                 if (!mountedRef.current) return;
                 setCurrentUser(null);
@@ -304,26 +217,6 @@ export function AuthProvider({ children }) {
 
                 const resolved = await resolveUser(user, user.email);
 
-                // Backfill users doc only when we had to fall back to Firestore
-                if (
-                    isOnline
-                    && resolved.source === 'firestore'
-                    && (!resolved.claims.role || !resolved.claims.schoolId)
-                ) {
-                    try {
-                        await setDoc(doc(db, 'users', user.uid), {
-                            uid: user.uid,
-                            email: user.email || '',
-                            role: resolved.role,
-                            schoolId: resolved.schoolId,
-                            lastLogin: serverTimestamp(),
-                            updatedAt: serverTimestamp()
-                        }, { merge: true });
-                    } catch (e) {
-                        console.warn('User doc backfill failed (non-fatal):', e);
-                    }
-                }
-
                 await cacheUserData(user.uid, {
                     ...resolved.data,
                     role: resolved.role,
@@ -333,8 +226,19 @@ export function AuthProvider({ children }) {
 
                 if (!mountedRef.current) return;
                 setCurrentUser(user);
-                setUserData(resolved.data);
-                setUserRole(resolved.role);
+                const session = supabaseSessionRef.current;
+                const membership = activeMembershipRef.current;
+                const scopedData = session
+                    ? {
+                        ...resolved.data,
+                        role: membership?.role || null,
+                        schoolId: membership?.school_id || null,
+                        sourceProject: membership?.source_project || null,
+                        supabaseUserId: session.user.id,
+                    }
+                    : resolved.data;
+                setUserData(scopedData);
+                setUserRole(scopedData.role || null);
                 setUserCollection(resolved.collection);
                 setClaims(resolved.claims || {});
             } catch (e) {
@@ -347,7 +251,211 @@ export function AuthProvider({ children }) {
 
         return () => unsub();
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, []);
+    }, [cacheUserData, resolveUser]);
+
+    useEffect(() => {
+        let client;
+        try {
+            client = getSupabaseClient();
+        } catch (clientError) {
+            console.error('Supabase Auth configuration error:', clientError);
+            if (mountedRef.current) setError(clientError.message);
+            setMembershipLoading(false);
+            return undefined;
+        }
+        if (!client) {
+            setMembershipLoading(false);
+            return undefined;
+        }
+
+        let active = true;
+        const loadMemberships = async (session) => {
+            if (!session) {
+                membershipsLoadedRef.current = false;
+                activeMembershipRef.current = null;
+                setSchoolMemberships([]);
+                setActiveMembership(null);
+                setMembershipLoading(false);
+                setError(null);
+                return;
+            }
+            setMembershipLoading(true);
+            try {
+                const cacheKey = `supabase_memberships_${session.user.id}`;
+                let memberships;
+                if (isOnline) {
+                    const { data, error: membershipError } = await client
+                        .from('firebase_migration_user_tenant_memberships')
+                        .select('source_project, school_id, role')
+                        .eq('auth_user_id', session.user.id);
+                    if (membershipError) throw membershipError;
+                    if (!Array.isArray(data)) {
+                        throw new Error('Supabase returned an invalid membership list.');
+                    }
+                    memberships = data;
+                    await saveToIndexedDB(cacheKey, memberships);
+                } else {
+                    memberships = await getFromIndexedDB(cacheKey) || [];
+                }
+
+                if (!active || !mountedRef.current) return;
+                if (memberships.length === 0) {
+                    activeMembershipRef.current = null;
+                    setSchoolMemberships([]);
+                    setActiveMembership(null);
+                    setError('This Supabase account has no approved school membership.');
+                    if (isOnline) {
+                        const { error: signOutError } = await client.auth.signOut({ scope: 'local' });
+                        if (signOutError) throw signOutError;
+                    }
+                    return;
+                }
+
+                const selectedKey = `active_school_${session.user.id}`;
+                let preferred = null;
+                try {
+                    const stored = localStorage.getItem(selectedKey);
+                    preferred = stored ? JSON.parse(stored) : null;
+                } catch (storageError) {
+                    console.warn('Could not restore the selected school:', storageError);
+                }
+                const selected = chooseActiveMembership(memberships, preferred) || memberships[0];
+                activeMembershipRef.current = selected;
+                setSchoolMemberships(memberships);
+                setActiveMembership(selected);
+                if (
+                    selected
+                    && (
+                        preferred?.source_project !== selected.source_project
+                        || preferred?.school_id !== selected.school_id
+                    )
+                ) {
+                    try {
+                        localStorage.setItem(selectedKey, JSON.stringify({
+                            source_project: selected.source_project,
+                            school_id: selected.school_id,
+                        }));
+                    } catch (storageError) {
+                        console.warn('Could not save the selected school:', storageError);
+                    }
+                }
+                setError(null);
+            } catch (membershipError) {
+                console.error('Supabase membership load failed:', membershipError);
+                if (active && mountedRef.current) {
+                    activeMembershipRef.current = null;
+                    setSchoolMemberships([]);
+                    setActiveMembership(null);
+                    setError('Could not verify your Supabase school membership.');
+                }
+            } finally {
+                membershipsLoadedRef.current = true;
+                if (active && mountedRef.current) setMembershipLoading(false);
+            }
+        };
+
+        const { data: { subscription } } = client.auth.onAuthStateChange((_event, session) => {
+            const previousUserId = supabaseSessionRef.current?.user?.id;
+            const nextUserId = session?.user?.id;
+            if (previousUserId === nextUserId && membershipsLoadedRef.current) {
+                supabaseSessionRef.current = session;
+                if (mountedRef.current) setSupabaseSession(session);
+                return;
+            }
+            membershipsLoadedRef.current = false;
+            supabaseSessionRef.current = session;
+            activeMembershipRef.current = null;
+            setActiveMembership(null);
+            setSchoolMemberships([]);
+            setMembershipLoading(Boolean(session));
+            if (mountedRef.current) setSupabaseSession(session);
+            setTimeout(() => {
+                if (active) loadMemberships(session);
+            }, 0);
+        });
+        return () => {
+            active = false;
+            subscription.unsubscribe();
+        };
+    }, [getFromIndexedDB, isOnline, saveToIndexedDB]);
+
+    useEffect(() => {
+        if (!supabaseSession || membershipLoading || !activeMembership) return undefined;
+        let active = true;
+        const hydrateSupabaseUser = async () => {
+            const user = supabaseSession.user;
+            const cached = await getCachedUserData(user.id);
+            if (!active || !mountedRef.current) return;
+
+            const role = activeMembership.role;
+            const collection = role === 'teacher' ? 'teachers'
+                : role === 'student' ? 'students'
+                    : 'users';
+            const userDataFromSession = {
+                ...cached,
+                uid: user.id,
+                supabaseUserId: user.id,
+                email: user.email || cached?.email || '',
+                fullName: user.user_metadata?.full_name
+                    || user.user_metadata?.name
+                    || cached?.fullName
+                    || user.email
+                    || '',
+                role,
+                schoolId: activeMembership.school_id,
+                sourceProject: activeMembership.source_project,
+                collection,
+            };
+            const sessionUser = {
+                ...user,
+                uid: user.id,
+                getIdToken: async () => supabaseSession.access_token,
+            };
+
+            setCurrentUser(sessionUser);
+            setUserData(userDataFromSession);
+            setUserRole(role);
+            setUserCollection(collection);
+            setClaims({});
+            setSessionLocked(false);
+            setError(null);
+            setLoading(false);
+            await cacheUserData(user.id, userDataFromSession);
+        };
+        hydrateSupabaseUser().catch((hydrateError) => {
+            console.error('Supabase user bootstrap failed:', hydrateError);
+            if (active && mountedRef.current) setError('Could not load your Supabase account profile.');
+        });
+        return () => { active = false; };
+    }, [
+        activeMembership, cacheUserData, getCachedUserData, membershipLoading,
+        supabaseSession,
+    ]);
+
+    const setActiveSchool = useCallback((sourceProject, schoolId) => {
+        const selected = schoolMemberships.find((membership) =>
+            membership.source_project === sourceProject
+            && membership.school_id === schoolId
+        );
+        if (!selected) {
+            throw new Error('You do not have an approved membership in that school.');
+        }
+        activeMembershipRef.current = selected;
+        setActiveMembership(selected);
+        if (supabaseSession?.user?.id) {
+            try {
+                localStorage.setItem(
+                    `active_school_${supabaseSession.user.id}`,
+                    JSON.stringify({
+                        source_project: selected.source_project,
+                        school_id: selected.school_id,
+                    })
+                );
+            } catch (storageError) {
+                console.warn('Could not save the selected school:', storageError);
+            }
+        }
+    }, [schoolMemberships, supabaseSession?.user?.id]);
 
     useEffect(() => {
         if (!isDeviceBiometricAvailable()) return undefined;
@@ -450,7 +558,7 @@ export function AuthProvider({ children }) {
     // ---- Logout ----
     const logout = useCallback(async () => {
         try {
-            if (isOnline && currentUser) {
+            if (!supabaseSession && isOnline && currentUser) {
                 if (userData?.schoolId) {
                     await AuditLogService.logAction(
                         userData.schoolId,
@@ -471,26 +579,43 @@ export function AuthProvider({ children }) {
                 updateDoc(doc(db, collectionName, uid), { lastLogout: serverTimestamp() })
                     .catch((e) => console.warn('lastLogout update failed:', e));
             }
-            await signOut(auth);
+            const supabaseClient = getSupabaseClient();
+            if (supabaseSession && supabaseClient) {
+                const { error: supabaseSignOutError } = await supabaseClient.auth.signOut({ scope: 'local' });
+                if (supabaseSignOutError) throw supabaseSignOutError;
+            }
+            if (auth.currentUser) await signOut(auth);
             setCurrentUser(null);
             setUserData(null);
             setUserRole(null);
             setUserCollection(null);
             setClaims({});
             setSessionLocked(false);
+            setSupabaseSession(null);
+            supabaseSessionRef.current = null;
+            activeMembershipRef.current = null;
+            setSchoolMemberships([]);
+            setActiveMembership(null);
+            setMembershipLoading(false);
+            membershipsLoadedRef.current = false;
         } catch (e) {
             console.error('Logout error:', e);
             throw e;
         }
-    }, [currentUser, userCollection, userData, userRole, isOnline]);
+    }, [currentUser, userCollection, userData, userRole, isOnline, supabaseSession]);
 
     const value = {
         currentUser,
+        supabaseSession,
+        supabaseUserId: supabaseSession?.user?.id || null,
         userData,
         userRole,
         userCollection,
+        schoolMemberships,
+        activeMembership,
+        setActiveSchool,
         claims,
-        loading,
+        loading: loading || membershipLoading,
         error,
         isOnline,
         sessionLocked,
