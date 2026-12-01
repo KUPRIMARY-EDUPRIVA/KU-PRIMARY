@@ -1,28 +1,23 @@
 // src/pages/Attendance.jsx
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { isSchoolAdminRole, normalizeRole } from '../utils/roles';
-import { useSchool } from '../context/SchoolContext';
 import { useSync } from '../context/SyncContext';
-import { db } from '../firebase';
-import {
-    doc, getDoc, collection, query, where, getDocs, limit
-} from 'firebase/firestore';
 import Layout from '../components/Layout/Layout';
 import LoadingSpinner from '../components/Common/LoadingSpinner';
 import {
     getAttendanceRecord, saveAttendanceRecord, listAttendanceRecords,
-    getClassRoster, aggregateAttendance, buildQueuedSupabaseAttendance, todayISO,
-    startOfWeek, startOfMonth, endOfMonth,
+    getClassRoster, buildQueuedSupabaseAttendance, todayISO,
+    startOfWeek, startOfMonth, endOfMonth, listStudentAttendanceRecords,
 } from '../services/attendanceService';
-import { LEVEL_DISPLAY_NAMES } from '../utils/constants';
+import { LEVEL_CLASSES, LEVEL_DISPLAY_NAMES } from '../utils/constants';
 import { AuditLogService, AUDIT_ACTIONS } from '../services/auditService';
 import { fetchNetlifyFunction } from '../services/netlifyApi';
 import { savePdfBlob } from '../services/deviceSecurity';
 import {
-    getImportedSchool,
-    isSupabaseAdminReadEnabled,
+    getSupabaseAttendanceContext,
+    getSupabaseClassTeacherClasses,
+    listImportedStudents,
 } from '../services/supabaseSchoolData';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
@@ -84,16 +79,12 @@ function buildMonthlyBuckets(records) {
 }
 
 export default function Attendance() {
-    const navigate = useNavigate();
     const { currentUser, userData, userRole, supabaseSession } = useAuth();
-    const { getLevelClasses, configs } = useSchool();
     const { isOnline, addToSyncQueue } = useSync();
 
     const role = normalizeRole(userRole || userData?.role || 'teacher');
     const isStudent = role === 'student';
-    const supabaseAttendanceSource = isSupabaseAdminReadEnabled() && isSchoolAdminRole(role)
-        ? userData?.sourceProject
-        : undefined;
+    const supabaseAttendanceSource = userData?.sourceProject || null;
 
     // ---- Access resolution ------------------------------------------------
     const [loading, setLoading] = useState(true);
@@ -177,20 +168,15 @@ export default function Attendance() {
             try {
                 const schoolId = userData.schoolId;
                 if (!schoolId) throw new Error('School ID missing');
-
                 const admin = isSchoolAdminRole(role);
-                let data;
-                if (admin && supabaseAttendanceSource) {
-                    data = await getImportedSchool({
-                        sourceProject: supabaseAttendanceSource,
-                        schoolId,
-                    });
-                    if (!data) throw new Error('School not found in Supabase.');
-                } else {
-                    const snap = await getDoc(doc(db, 'schools', schoolId));
-                    if (!snap.exists()) throw new Error('School not found');
-                    data = { id: snap.id, ...snap.data() };
+                if (!supabaseAttendanceSource) {
+                    throw new Error('An active Supabase school membership is required.');
                 }
+                const data = await getSupabaseAttendanceContext({
+                    sourceProject: supabaseAttendanceSource,
+                    schoolId,
+                });
+                if (!data) throw new Error('School not found in Supabase.');
                 if (cancelled) return;
                 setSchoolData(data);
 
@@ -203,10 +189,12 @@ export default function Attendance() {
                     setActiveTab(admin ? 'reports' : 'take');
                 }
 
-                const classTeachers = data.classTeachers || {};
-                const mine = Object.entries(classTeachers)
-                    .filter(([, uid]) => uid && uid === currentUser.uid)
-                    .map(([cls]) => cls);
+                const mine = !admin && !isStudent
+                    ? await getSupabaseClassTeacherClasses({
+                        sourceProject: supabaseAttendanceSource,
+                        schoolId,
+                    })
+                    : [];
 
                 setAssignedClasses(mine);
 
@@ -226,7 +214,7 @@ export default function Attendance() {
 
         return () => { cancelled = true; };
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [currentUser?.uid, userData?.schoolId]);
+    }, [currentUser?.uid, userData?.schoolId, userData?.sourceProject]);
 
     /* =========================================================
        STUDENT: load own record + own attendance
@@ -235,26 +223,32 @@ export default function Attendance() {
         if (!isStudent) return;
         const schoolId = userData?.schoolId;
         const email = userData?.email;
-        if (!schoolId || !email) return;
+        if (!schoolId) return;
 
         let cancelled = false;
         (async () => {
             setMyLoading(true);
             try {
-                const snap = await getDocs(query(
-                    collection(db, 'students'),
-                    where('schoolId', '==', schoolId),
-                    where('email', '==', email),
-                    limit(1)
-                ));
+                if (!supabaseAttendanceSource) {
+                    throw new Error('An active Supabase school membership is required.');
+                }
+                const students = await listImportedStudents({
+                    sourceProject: supabaseAttendanceSource,
+                    schoolId,
+                });
                 if (cancelled) return;
-                if (snap.empty) {
+                if (students.length !== 1) {
                     showNotification('Your student record was not found. Please contact the school office.', 'error');
                     setMyStudent(null);
                     return;
                 }
-                const docData = snap.docs[0];
-                setMyStudent({ id: docData.id, ...docData.data() });
+                const student = students[0];
+                if (email && student.email && student.email.toLowerCase() !== email.toLowerCase()) {
+                    showNotification('Your student record does not match your signed-in account.', 'error');
+                    setMyStudent(null);
+                    return;
+                }
+                setMyStudent(student);
             } catch (e) {
                 console.error('Failed to load own student record:', e);
                 showNotification('Failed to load your attendance: ' + e.message, 'error');
@@ -264,16 +258,15 @@ export default function Attendance() {
         })();
         return () => { cancelled = true; };
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [isStudent, userData?.schoolId, userData?.email]);
+    }, [isStudent, userData?.schoolId, userData?.email, supabaseAttendanceSource]);
 
     const loadMyAttendance = useCallback(async () => {
         if (!isStudent || !myStudent || !schoolData?.id) return;
         setMyLoading(true);
         try {
             // Pull the class's records in the range, then filter down to this student.
-            const records = await listAttendanceRecords({
+            const records = await listStudentAttendanceRecords({
                 schoolId: schoolData.id,
-                cls: myStudent.class,
                 fromDate: myFrom,
                 toDate: myTo,
                 max: 500,
@@ -513,21 +506,11 @@ export default function Attendance() {
        ========================================================= */
     const findLevelForClass = useCallback((cls) => {
         if (!cls) return '';
-        for (const [level, list] of Object.entries(configs?.customClasses
-            ? configs.customClasses.reduce((acc, c) => {
-                (acc[c.level] = acc[c.level] || []).push(c.className);
-                return acc;
-              }, {})
-            : {}
-        )) {
-            if (list.includes(cls)) return level;
-        }
-        for (const lvl of ['pre-primary', 'lower-primary', 'upper-primary', 'junior-school', 'senior-school']) {
-            const list = getLevelClasses ? getLevelClasses(lvl) : [];
-            if (list.includes(cls)) return lvl;
-        }
-        return '';
-    }, [configs, getLevelClasses]);
+        const customClass = Array.isArray(schoolData?.customClasses)
+            ? schoolData.customClasses.find((item) => item?.className === cls)
+            : null;
+        return customClass?.level || '';
+    }, [schoolData?.customClasses]);
 
     const statusCounts = useMemo(() => {
         const counts = { present: 0, absent: 0, late: 0, excused: 0 };
@@ -599,7 +582,8 @@ export default function Attendance() {
         setSaving(true);
         try {
             const schoolId = schoolData.id;
-            const level = findLevelForClass(selectedClass);
+            const level = roster.find((student) => student.level)?.level
+                || findLevelForClass(selectedClass);
             const payloadEntries = roster.map((s) => ({
                 studentId: s.id,
                 admissionNumber: s.admissionNumber || s.studentId || '',
@@ -609,36 +593,25 @@ export default function Attendance() {
             }));
 
             if (!isOnline) {
-                if (supabaseAttendanceSource) {
-                    if (!supabaseSession?.user?.id) {
-                        throw new Error('Your Supabase session is unavailable. Reconnect and sign in before syncing attendance.');
-                    }
-                    const row = buildQueuedSupabaseAttendance({
-                        sourceProject: supabaseAttendanceSource,
-                        schoolId,
-                        cls: selectedClass,
-                        level,
-                        date: selectedDate,
-                        session: selectedSession,
-                        entries: payloadEntries,
-                        takenBy: currentUser.uid,
-                        takenByName: userData.fullName || '',
-                        schoolName: schoolData.name || '',
-                    });
-                    await addToSyncQueue('attendance', 'upsert', row, {
-                        backend: 'supabase',
-                        supabaseUserId: supabaseSession.user.id,
-                    });
-                } else {
-                    await addToSyncQueue('attendance', 'set', {
-                        schoolId, class: selectedClass, level,
-                        date: selectedDate, session: selectedSession,
-                        entries: payloadEntries,
-                        takenBy: currentUser.uid,
-                        takenByName: userData.fullName || '',
-                        schoolName: schoolData.name || '',
-                    });
+                if (!supabaseAttendanceSource || !supabaseSession?.user?.id) {
+                    throw new Error('Your Supabase session is unavailable. Reconnect and sign in before syncing attendance.');
                 }
+                const row = buildQueuedSupabaseAttendance({
+                    sourceProject: supabaseAttendanceSource,
+                    schoolId,
+                    cls: selectedClass,
+                    level,
+                    date: selectedDate,
+                    session: selectedSession,
+                    entries: payloadEntries,
+                    takenBy: currentUser.uid,
+                    takenByName: userData.fullName || '',
+                    schoolName: schoolData.name || '',
+                });
+                await addToSyncQueue('attendance', 'upsert', row, {
+                    backend: 'supabase',
+                    supabaseUserId: supabaseSession.user.id,
+                });
                 showNotification('Attendance queued offline', 'info');
             } else {
                 await saveAttendanceRecord({
@@ -722,6 +695,7 @@ export default function Attendance() {
 
         return {
             schoolId: schoolData.id,
+            sourceProject: supabaseAttendanceSource,
             cls,
             allClasses,
             level,
@@ -897,7 +871,10 @@ export default function Attendance() {
 
             const res = await fetchNetlifyFunction('generate-attendance-pdf', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: {
+                    'Content-Type': 'application/json',
+                    Authorization: `Bearer ${supabaseSession?.access_token || ''}`,
+                },
                 body: JSON.stringify(req),
                 responseType: 'blob',
             });
@@ -1285,7 +1262,7 @@ export default function Attendance() {
                             >
                                 <option value="">Select class</option>
                                 {(isAdmin
-                                    ? allClassesFromSchool(schoolData, getLevelClasses)
+                                    ? allClassesFromSchool(schoolData)
                                     : assignedClasses
                                 ).map((cls) => (
                                     <option key={cls} value={cls}>{cls}</option>
@@ -1474,7 +1451,7 @@ export default function Attendance() {
                             >
                                 <option value="" disabled={!isAdmin}>{isAdmin ? 'All classes' : 'Select class'}</option>
                                 {(isAdmin
-                                    ? allClassesFromSchool(schoolData, getLevelClasses)
+                                    ? allClassesFromSchool(schoolData)
                                     : assignedClasses
                                 ).map((cls) => (
                                     <option key={cls} value={cls}>{cls}</option>
@@ -1789,16 +1766,10 @@ export default function Attendance() {
 // ------------------------------------------------------------
 // Helpers
 // ------------------------------------------------------------
-function allClassesFromSchool(schoolData, getLevelClasses) {
+function allClassesFromSchool(schoolData) {
     const custom = Array.isArray(schoolData?.customClasses) ? schoolData.customClasses : [];
     if (schoolData?.useCustomClasses && custom.length > 0) {
         return custom.map((c) => c.className);
     }
-    const levels = ['pre-primary', 'lower-primary', 'upper-primary', 'junior-school', 'senior-school'];
-    const out = [];
-    levels.forEach((lvl) => {
-        const list = getLevelClasses ? getLevelClasses(lvl) : [];
-        list.forEach((c) => out.push(c));
-    });
-    return out;
+    return Object.values(LEVEL_CLASSES).flat();
 }

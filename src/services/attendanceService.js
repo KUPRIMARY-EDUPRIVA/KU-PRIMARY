@@ -1,28 +1,14 @@
 // src/services/attendanceService.js
-import {
-    collection, doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc,
-    query, where, orderBy, limit, serverTimestamp, writeBatch
-} from 'firebase/firestore';
 import { getCachedStudentRoster, saveStudentRoster } from './studentRosterService';
-import { db } from '../firebase';
+import { getSupabaseClient } from './supabaseAuth';
 import {
     attendanceRowFromRecord,
     getSupabaseAttendanceRecord,
     listSupabaseAttendanceRecords,
+    listSupabaseOwnAttendanceRecords,
     saveSupabaseAttendanceRecord,
 } from './supabaseAttendance';
 import { listImportedStudents } from './supabaseSchoolData';
-
-// ------------------------------------------------------------
-// Doc ID scheme:  {schoolId}_{class}_{YYYY-MM-DD}_{session}
-// `session` is 'morning' | 'afternoon' | 'full'
-// This keeps one record per class per day per session — clean
-// queries, no duplicates.
-// ------------------------------------------------------------
-const buildAttendanceDocId = (schoolId, cls, date, session) => {
-    const safeClass = String(cls).replace(/[/\s]+/g, '_');
-    return `${schoolId}__${safeClass}__${date}__${session}`;
-};
 
 const sanitizeClass = (cls) => String(cls || '').trim();
 
@@ -31,13 +17,9 @@ const sanitizeClass = (cls) => String(cls || '').trim();
 // ------------------------------------------------------------
 export async function getAttendanceRecord(schoolId, cls, date, session = 'full', sourceProject) {
     if (!schoolId || !cls || !date) return null;
-    const id = buildAttendanceDocId(schoolId, cls, date, session);
-    if (sourceProject) {
-        return getSupabaseAttendanceRecord({ sourceProject, schoolId, id });
-    }
-    const snap = await getDoc(doc(db, 'attendance', id));
-    if (!snap.exists()) return null;
-    return { id: snap.id, ...snap.data() };
+    if (!sourceProject) throw new Error('An active Supabase school membership is required.');
+    const id = `${schoolId}__${String(cls).replace(/[/\s]+/g, '_')}__${date}__${session}`;
+    return getSupabaseAttendanceRecord({ sourceProject, schoolId, id });
 }
 
 // ------------------------------------------------------------
@@ -51,53 +33,19 @@ export async function saveAttendanceRecord({
     if (!schoolId || !cls || !date || !Array.isArray(entries)) {
         throw new Error('saveAttendanceRecord: missing required fields');
     }
-
-    if (sourceProject) {
-        return saveSupabaseAttendanceRecord({
-            sourceProject,
-            schoolId,
-            cls,
-            level,
-            date,
-            session,
-            entries,
-            takenBy,
-            takenByName,
-            schoolName,
-        });
-    }
-
-    const id = buildAttendanceDocId(schoolId, cls, date, session);
-    const counts = entries.reduce((acc, e) => {
-        const key = e.status || 'present';
-        acc[key] = (acc[key] || 0) + 1;
-        return acc;
-    }, {});
-
-    const payload = {
+    if (!sourceProject) throw new Error('An active Supabase school membership is required.');
+    return saveSupabaseAttendanceRecord({
+        sourceProject,
         schoolId,
-        schoolName: schoolName || '',
-        class: cls,
-        level: level || '',
-        date,                 // YYYY-MM-DD
+        cls,
+        level,
+        date,
         session,
         entries,
-        counts,
         takenBy,
         takenByName,
-        updatedAt: serverTimestamp(),
-        updatedAtIso: new Date().toISOString(),
-    };
-
-    const ref = doc(db, 'attendance', id);
-    const existing = await getDoc(ref);
-
-    if (existing.exists()) {
-        await updateDoc(ref, payload);
-    } else {
-        await setDoc(ref, { ...payload, createdAt: serverTimestamp() });
-    }
-    return id;
+        schoolName,
+    });
 }
 
 // ------------------------------------------------------------
@@ -107,36 +55,51 @@ export async function listAttendanceRecords({
     schoolId, cls, fromDate, toDate, max = 500, sourceProject
 }) {
     if (!schoolId) return [];
-    if (sourceProject) {
-        return listSupabaseAttendanceRecords({
-            sourceProject,
-            schoolId,
-            cls,
-            fromDate,
-            toDate,
-            max,
-        });
-    }
-    const constraints = [
-        where('schoolId', '==', schoolId),
-    ];
-    if (cls) constraints.push(where('class', '==', cls));
-    if (fromDate) constraints.push(where('date', '>=', fromDate));
-    if (toDate) constraints.push(where('date', '<=', toDate));
-    constraints.push(orderBy('date', 'desc'));
-    constraints.push(limit(max));
-
-    const q = query(collection(db, 'attendance'), ...constraints);
-    const snap = await getDocs(q);
-    return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    if (!sourceProject) throw new Error('An active Supabase school membership is required.');
+    return listSupabaseAttendanceRecords({
+        sourceProject,
+        schoolId,
+        cls,
+        fromDate,
+        toDate,
+        max,
+    });
 }
 
 // ------------------------------------------------------------
 // Delete a record (admin-only, rarely used)
 // ------------------------------------------------------------
-export async function deleteAttendanceRecord(id) {
-    if (!id) return;
-    await deleteDoc(doc(db, 'attendance', id));
+export async function deleteAttendanceRecord({ id, sourceProject, schoolId }) {
+    if (!id || !sourceProject || !schoolId) {
+        throw new Error('Attendance deletion requires an ID and active school membership.');
+    }
+    const supabase = getSupabaseClient();
+    if (!supabase) throw new Error('Supabase is not configured for attendance.');
+    const { error } = await supabase
+        .from('edupriva_attendance')
+        .delete()
+        .eq('source_project', sourceProject)
+        .eq('school_id', schoolId)
+        .eq('firestore_id', id);
+    if (error) throw error;
+}
+
+export async function listStudentAttendanceRecords({
+    schoolId,
+    fromDate,
+    toDate,
+    max = 500,
+    sourceProject,
+}) {
+    if (!schoolId) return [];
+    if (!sourceProject) throw new Error('An active Supabase school membership is required.');
+    return listSupabaseOwnAttendanceRecords({
+        sourceProject,
+        schoolId,
+        fromDate,
+        toDate,
+        max,
+    });
 }
 
 // ------------------------------------------------------------
@@ -154,42 +117,17 @@ export async function getClassRoster(schoolId, cls, level, sourceProject) {
             .sort(compareStudents);
     }
 
-    if (sourceProject) {
-        if (!online) throw new Error('No saved student roster is available while offline.');
-        const students = await listImportedStudents({
-            sourceProject,
-            schoolId,
-            cls: sanitizeClass(cls),
-            level,
-        });
-        await saveStudentRoster(schoolId, students, {
-            assignedClasses: [sanitizeClass(cls)],
-        });
-        return students.sort(compareStudents);
-    }
-
-    if (cached) {
-        return cached
-            .filter((student) => !student.isDeleted && (!level || student.level === level))
-            .sort(compareStudents);
-    }
-
-    const constraints = [
-        where('schoolId', '==', schoolId),
-        where('class', '==', sanitizeClass(cls)),
-    ];
-    if (level) constraints.push(where('level', '==', level));
-
-    const q = query(collection(db, 'students'), ...constraints);
-    const snap = await getDocs(q);
-    const students = snap.docs
-        .map((d) => ({ id: d.id, ...d.data() }))
-        .filter((s) => !s.isDeleted);
+    if (!online) throw new Error('No saved student roster is available while offline.');
+    if (!sourceProject) throw new Error('An active Supabase school membership is required.');
+    const students = await listImportedStudents({
+        sourceProject,
+        schoolId,
+        cls: sanitizeClass(cls),
+        level,
+    });
     await saveStudentRoster(schoolId, students, {
         assignedClasses: [sanitizeClass(cls)],
     });
-
-    // Sort by admissionNumber then name
     students.sort(compareStudents);
     return students;
 }

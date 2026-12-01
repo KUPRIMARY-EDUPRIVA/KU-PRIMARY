@@ -1,6 +1,6 @@
 import { getSupabaseClient } from './supabaseAuth';
 
-const TABLE = 'firebase_migration_attendance';
+const TABLE = 'edupriva_attendance';
 
 export function attendanceRowFromRecord({
     sourceProject,
@@ -111,6 +111,32 @@ export async function listSupabaseAttendanceRecords({
         .map(mapAttendanceRow)
         .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')))
         .slice(0, max);
+}
+
+export async function listSupabaseOwnAttendanceRecords({
+    client,
+    sourceProject,
+    schoolId,
+    fromDate,
+    toDate,
+    max = 500,
+}) {
+    if (!sourceProject || !schoolId) throw new Error('Active school membership is required.');
+    if (!Number.isInteger(max) || max < 1 || max > 2000) {
+        throw new Error('Student attendance record limit must be between 1 and 2,000.');
+    }
+    const { data, error } = await requireClient(client).rpc('edupriva_my_attendance', {
+        p_source_project: sourceProject,
+        p_school_id: schoolId,
+        p_from_date: fromDate || null,
+        p_to_date: toDate || null,
+        p_limit: max,
+    });
+    if (error) throw error;
+    if (!Array.isArray(data)) {
+        throw new Error('Supabase returned an invalid student attendance list.');
+    }
+    return data.map(mapAttendanceRow);
 }
 
 export async function saveSupabaseAttendanceRecord({

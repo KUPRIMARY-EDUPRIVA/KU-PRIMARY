@@ -2,11 +2,11 @@
 
 ## Current status
 
-The reviewed Phase 4 schema/RLS and additive Phase 5A shared-tenant schema
-have been applied, but the application has **not** been cut over. The
-production app must continue using Firebase until Supabase Auth provisioning,
-profile/session hydration, each feature's data access, and offline behavior
-are migrated and validated together.
+The reviewed Phase 4 schema/RLS, Phase 5A shared-tenant schema, and reported
+Phase 5B dashboard policies have been applied. The app is **partially** cut
+over: staff login and selected dashboard reads use Supabase, while many pages,
+student login, registration, Firebase-backed functions, and offline replay
+still use Firebase.
 
 This repository is a **Create React App application wrapped with Capacitor**,
 not a Dart/Flutter application. There is no `pubspec.yaml` or Flutter
@@ -39,6 +39,16 @@ not a Dart/Flutter application. There is no `pubspec.yaml` or Flutter
   `migration/phase-5/admin-dashboard-read.sql` was manually applied in the
   Supabase SQL Editor; this Codespace could not independently verify the
   database state because direct Postgres connections time out.
+- Phase 6 adds `migration/phase-6/rename-supabase-tables.sql`, which renames
+  imported relations from `firebase_migration_*` to `edupriva_*` while
+  preserving data, RLS, grants, and helper behavior. The active Supabase
+  consumers have been updated to the clean names. Apply this SQL before
+  deploying/running those consumers; the Codespace cannot apply or verify it.
+- Phase 7 adds `migration/phase-7/attendance-role-access.sql`. It replaces
+  school-wide attendance membership access with class-teacher access,
+  student-self reads, and redacted student attendance results. Apply Phase 7
+  after Phase 6; the attendance page now uses these Supabase paths. Neither
+  migration has been applied or independently verified from this Codespace.
 
 ## Phase 4 relations still default-denied
 
@@ -47,17 +57,17 @@ client policy or authenticated table grant:
 
 | Relation | Why access is still denied |
 |---|---|
-| `firebase_migration_term_locks` | No confirmed production Firestore rule; keep denied until the intended lock-management roles and workflow are approved. |
-| `firebase_migration_sms_gateway` | Contains gateway credentials. Replace client configuration reads with a trusted server-side function; never expose the API key to the app. |
-| `firebase_migration_discipline_records` | Insert authorization depends on mapping the recorder's Firebase UID safely to the Supabase Auth UUID. |
-| `firebase_migration_school_inventory` | No explicit production Firestore rule; define and approve a replacement policy before enabling app access. |
-| `firebase_migration_student_transfers` | The request/list query and Firestore rule disagree about school scoping. Cross-school source/destination authorization and notifications need a reviewed model. |
-| `firebase_migration_student_transfer_schools` | Child access depends on resolving the transfer's cross-school authorization boundary. |
-| `firebase_migration_student_transfer_history` | Child access depends on resolving the transfer's cross-school authorization boundary. |
-| `firebase_migration_dorm_maintenance` | Existing same-school write behavior is broader than the proposed role grants; confirm the intended write roles. |
-| `firebase_migration_assignments` | No reviewed app policy for this relation has been approved. |
-| `firebase_migration_transport_payments` | Student self-read requires resolving Firebase UID versus student document-ID semantics; manager access also needs a reviewed policy. |
-| `firebase_migration_maintenance` | No reviewed app policy for this relation has been approved. |
+| `edupriva_term_locks` | No confirmed production rule; keep denied until the intended lock-management roles and workflow are approved. |
+| `edupriva_sms_gateway` | Contains gateway credentials. Replace client configuration reads with a trusted server-side function; never expose the API key to the app. |
+| `edupriva_discipline_records` | Insert authorization depends on mapping the recorder's source identity safely to the Supabase Auth UUID. |
+| `edupriva_school_inventory` | No explicit production rule; define and approve a replacement policy before enabling app access. |
+| `edupriva_student_transfers` | The request/list query and current policy disagree about school scoping. Cross-school source/destination authorization and notifications need a reviewed model. |
+| `edupriva_student_transfer_schools` | Child access depends on resolving the transfer's cross-school authorization boundary. |
+| `edupriva_student_transfer_history` | Child access depends on resolving the transfer's cross-school authorization boundary. |
+| `edupriva_dorm_maintenance` | Existing same-school write behavior is broader than the proposed role grants; confirm the intended write roles. |
+| `edupriva_assignments` | No reviewed app policy for this relation has been approved. |
+| `edupriva_transport_payments` | Student self-read requires resolving auth UUID versus student document-ID semantics; manager access also needs a reviewed policy. |
+| `edupriva_maintenance` | No reviewed app policy for this relation has been approved. |
 
 This list covers only the 11 Phase 4 relations intentionally excluded from
 the approved RLS grant set. It is **not** a complete list of all tables the
@@ -82,15 +92,12 @@ native-plugin use has been replaced and tested.
 
 ## Transitional Auth bridge
 
-The current branch adds a **staff/admin login shadow session**: after Firebase
-validates the login, the client signs into Supabase with the same credentials.
-It loads all self-readable memberships for the Supabase UUID and uses the
-selected membership for displayed school and role context. Firebase remains
-the app's primary identity for profile hydration and Firestore access. The
-Supabase UUID is exposed separately as `supabaseUserId`; it does not replace
-the Firebase UID. The optional `REACT_APP_AUTH_MIGRATION_SOURCE` variable is
-used only by the legacy-password fallback, not to constrain direct Supabase
-login.
+Staff/admin login and shared logout now use Supabase Auth directly. The context
+loads self-readable memberships for the Supabase UUID and uses the selected
+membership for role and school context. The app still has Firebase-backed
+student login, registration, password reset, several page data flows, and
+offline synchronization. The optional `REACT_APP_AUTH_MIGRATION_SOURCE`
+variable is only used by the legacy password migration fallback.
 
 Configure these public build variables:
 
@@ -101,8 +108,7 @@ REACT_APP_SUPABASE_ANON_KEY
 
 For legacy password migration only, `REACT_APP_AUTH_MIGRATION_SOURCE` and
 `AUTH_MIGRATION_SOURCE` can still pin the source. The service-role key and
-Firebase scrypt parameters remain server-only. Student login, account
-creation, biometric/offline entry, and most data repositories are not yet cut
+Firebase scrypt parameters remain server-only. Student login, account creation, and most data repositories are not yet cut
 over.
 
 `REACT_APP_SUPABASE_ADMIN_READ` now defaults to enabled when the public
@@ -115,7 +121,7 @@ production-ready attendance cutover.
 
 The root and `/mydashboard` paths render the same role-aware React dashboard.
 The teacher role calls `/.netlify/functions/teacher-dashboard-data`, which
-authenticates the existing Firebase session, resolves school provenance from
+validates the Supabase access token and school membership, resolves school provenance from
 the globally unique Supabase school row, and returns the caller's assigned
 class student count and exams (not student records). It reads through a server-only
 `SUPABASE_SERVICE_ROLE_KEY`; the key is never sent to the browser. The teacher
@@ -123,6 +129,16 @@ activity panel remains empty because activity events are not in the imported
 Phase 2 schema. Admin activity, notifications, and pending exam submissions
 also remain Firebase-backed until equivalent Supabase relations and access
 policies are available.
+
+The attendance page now reads school context through a restricted Supabase
+RPC, loads class-teacher assignments through a server-side membership mapping,
+and uses Supabase for attendance/roster reads and writes. Student attendance
+uses a redacting RPC so classmate entries and class-wide counts are not exposed.
+The attendance PDF Netlify Function now validates the Supabase session and
+school membership, restricts teachers to their assigned class, and reads
+attendance/rosters from Supabase. This client and function require both Phase 6
+and Phase 7 SQL to be applied first. Audit logging and unrelated app features
+remain Firebase-backed.
 
 ## SMS provider backend preparation
 
@@ -164,27 +180,30 @@ function authorization as part of the Auth cutover before removing Firebase.
 
 ## Remaining cutover work
 
-1. Verify the manually applied
+1. Apply `migration/phase-6/rename-supabase-tables.sql`, then verify the clean
+   `edupriva_*` names, helper functions, grants, and RLS policies before
+   deploying the updated consumers.
+2. Verify the manually applied
    `migration/phase-5/admin-dashboard-read.sql` using authenticated admin
    reads and cross-school denial before deploying the enabled dashboard path.
-2. Provision/link each source-specific identity through the trusted server
+3. Provision/link each source-specific identity through the trusted server
    flow. Resolve the source membership and profile for the authenticated
    Supabase UUID; do not infer school, role, or source from client-supplied
    values or email alone.
-3. Migrate one reachable feature at a time, including tenant-scoped query and
+4. Migrate one reachable feature at a time, including tenant-scoped query and
    write serializers, parent/child relations, authorization checks, and
    Realtime where currently used. Keep Firebase available until that feature
    passes parity and authorization tests.
-4. Replace Firestore offline replay with a durable Supabase-aware queue,
+5. Replace Firestore offline replay with a durable Supabase-aware queue,
    including conflict/idempotency handling and tests for reconnect/replay.
-5. Configure the React/Capacitor application with the public Supabase URL and
+6. Configure the React/Capacitor application with the public Supabase URL and
    anon key through the project's environment configuration. Never include a
    service-role key in the client or an APK.
-6. Add end-to-end tests for login, source membership/profile hydration,
+7. Add end-to-end tests for login, source membership/profile hydration,
    representative reads and writes, cross-school/source denial, and offline
    replay. Only then remove unused Firebase client dependencies and native
    configuration.
-7. Complete Phase 5 with a documented table mapping, approved access-policy
+8. Complete Phase 5 with a documented table mapping, approved access-policy
    mapping, data parity evidence for any future imports, rollback procedure,
    and manual follow-ups.
 

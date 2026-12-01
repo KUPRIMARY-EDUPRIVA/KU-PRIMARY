@@ -1,63 +1,43 @@
-import React, { useState, useEffect } from 'react';
+import React from 'react';
 
 export default function LoadingSpinner({ fullScreen = false, text = 'Loading...' }) {
-    const [progress, setProgress] = useState(0);
-
-    useEffect(() => {
-        const interval = setInterval(() => {
-            setProgress(prev => {
-                if (prev >= 100) {
-                    clearInterval(interval);
-                    return 100;
-                }
-                return prev + 2; // Increase progress by 2% every interval
-            });
-        }, 50);
-
-        return () => clearInterval(interval);
-    }, []);
-
-    const style = fullScreen ? {
-        position: 'fixed',
-        top: 0,
-        left: 0,
-        right: 0,
-        bottom: 0,
-        background: 'rgba(255,255,255,0.95)',
-        display: 'flex',
-        flexDirection: 'column',
-        justifyContent: 'center',
-        alignItems: 'center',
-        zIndex: 9999
-    } : {
-        display: 'flex',
-        flexDirection: 'column',
-        justifyContent: 'center',
-        alignItems: 'center',
-        padding: '40px',
-        width: '100%'
-    };
-
     return (
-        <div style={style}>
-            {/* Animated Logo */}
-            <div className="logo-container">
-                <img 
-                    src="/Logo.png" 
-                    alt="Logo" 
-                    className="animated-logo"
-                />
+        <div
+            className={`app-skeleton${fullScreen ? ' app-skeleton--fullscreen' : ''}`}
+            role="status"
+            aria-live="polite"
+            aria-busy="true"
+            aria-label={text}
+        >
+            <span className="app-skeleton__sr-only">{text}</span>
+            <div className="app-skeleton__content" aria-hidden="true">
+                <div className="app-skeleton__heading">
+                    <div className="app-skeleton__block app-skeleton__title" />
+                    <div className="app-skeleton__block app-skeleton__subtitle" />
+                </div>
+                <div className="app-skeleton__stats">
+                    {[0, 1, 2, 3].map((item) => (
+                        <div className="app-skeleton__card" key={item}>
+                            <div className="app-skeleton__block app-skeleton__label" />
+                            <div className="app-skeleton__block app-skeleton__value" />
+                        </div>
+                    ))}
+                </div>
+                <div className="app-skeleton__panel">
+                    <div className="app-skeleton__block app-skeleton__section-title" />
+                    <div className="app-skeleton__block app-skeleton__section-line" />
+                    <div className="app-skeleton__table">
+                        {[0, 1, 2, 3, 4].map((item) => (
+                            <div className="app-skeleton__row" key={item}>
+                                <span className="app-skeleton__block" />
+                                <span className="app-skeleton__block" />
+                                <span className="app-skeleton__block" />
+                            </div>
+                        ))}
+                    </div>
+                </div>
             </div>
-
-            {/* Loading Bar */}
-            <div className="loading-bar-container">
-                <div 
-                    className="loading-bar-fill" 
-                    style={{ width: `${progress}%` }}
-                ></div>
-            </div>
-            
-            {text && <div className="loading-text">{text}</div>}
+            {text && <span className="app-skeleton__message">{text}</span>}
         </div>
     );
 }

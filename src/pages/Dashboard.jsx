@@ -1,27 +1,21 @@
 // src/pages/Dashboard.jsx
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useSync } from '../context/SyncContext';
-import { db } from '../firebase';
-import { getCachedStudentRoster } from '../services/studentRosterService';
 import { isSchoolAdminRole, normalizeRole } from '../utils/roles';
-import {
-    collection, query, where, getDocs, onSnapshot, doc, orderBy, limit, getDoc,
-    getCountFromServer
-} from 'firebase/firestore';
 import Layout from '../components/Layout/Layout';
 import LoadingSpinner from '../components/Common/LoadingSpinner';
-import { getMemory, setMemory } from '../services/cache';
 import { fetchNetlifyFunction } from '../services/netlifyApi';
 import {
     countImportedRecords,
     getImportedSchool,
-    isSupabaseAdminReadEnabled,
+    getSupabaseAttendanceContext,
     listImportedRecords,
+    listImportedStudents,
 } from '../services/supabaseSchoolData';
 import {
-    listAttendanceRecords,
+    listStudentAttendanceRecords,
     startOfMonth as attStartOfMonth,
     todayISO as attTodayISO,
 } from '../services/attendanceService';
@@ -76,26 +70,6 @@ const parseDashboardDate = (value) => {
     const date = new Date(value);
     return Number.isNaN(date.getTime()) ? null : date;
 };
-const dashboardCountRequests = new Map();
-
-async function getDashboardCount(cacheKey, countQuery) {
-    const cached = getMemory(cacheKey);
-    if (cached !== null && cached !== undefined) return cached;
-    if (dashboardCountRequests.has(cacheKey)) return dashboardCountRequests.get(cacheKey);
-
-    const request = getCountFromServer(countQuery)
-        .then((snapshot) => snapshot.data().count)
-        .then((count) => {
-            setMemory(cacheKey, count, 10 * 60 * 1000);
-            return count;
-        });
-    dashboardCountRequests.set(cacheKey, request);
-    try {
-        return await request;
-    } finally {
-        if (dashboardCountRequests.get(cacheKey) === request) dashboardCountRequests.delete(cacheKey);
-    }
-}
 
 // ============================================
 // MOTIVATIONAL MESSAGES
@@ -275,7 +249,7 @@ export default function Dashboard() {
         totalStudents: 0,
         totalTeachers: 0,
         activeExams: 0,
-        pendingSubmissions: 0,
+        pendingSubmissions: null,
         resultsPublished: '0%',
         subscriptionStatus: 'inactive',
         storageUsage: '0 MB',
@@ -284,7 +258,6 @@ export default function Dashboard() {
     const [statsLoading, setStatsLoading] = useState(true);
     const [activities, setActivities] = useState([]);
     const [notifications, setNotifications] = useState([]);
-    const [notificationBadge, setNotificationBadge] = useState(0);
     const [schoolData, setSchoolData] = useState(null);
     const [usingCachedData, setUsingCachedData] = useState(false);
     const [motivationalMessage, setMotivationalMessage] = useState('');
@@ -294,7 +267,6 @@ export default function Dashboard() {
     const [teacherData, setTeacherData] = useState(null);
     const [studentData, setStudentData] = useState(null);
     const [myExams, setMyExams] = useState([]);
-    const [myScores, setMyScores] = useState([]);
     const [upcomingExams, setUpcomingExams] = useState([]);
     const [recentResults, setRecentResults] = useState([]);
 
@@ -306,10 +278,6 @@ export default function Dashboard() {
     const [feeBalance, setFeeBalance] = useState(null);
     const [feeBalanceLoading, setFeeBalanceLoading] = useState(false);
 
-    // ---- Refs ----
-    const statsTimeout = useRef(null);
-    const realtimeListeners = useRef([]);
-
     // ==================================================
     // BOOTSTRAP
     // ==================================================
@@ -318,16 +286,10 @@ export default function Dashboard() {
             loadSchoolData();
             loadRoleSpecificData();
             loadDashboardData();
-            setupRealtimeListeners();
             updateMotivationalMessage();
         }
 
-        return () => {
-            realtimeListeners.current.forEach(unsubscribe => {
-                try { unsubscribe(); } catch (e) { console.warn('Error unsubscribing:', e); }
-            });
-            if (statsTimeout.current) clearTimeout(statsTimeout.current);
-        };
+        return undefined;
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [currentUser, userData, isOnline, userRole]);
 
@@ -424,43 +386,28 @@ export default function Dashboard() {
     // ---- Student ----
     const loadStudentData = async (schoolId) => {
         try {
-            let student = null;
-            const cachedStudents = await getFromIndexedDB('students');
-            if (cachedStudents) {
-                student = cachedStudents.find(s =>
-                    s.email === currentUser?.email && s.schoolId === schoolId
-                );
-            }
-
+            const sourceProject = userData?.sourceProject;
+            const studentCacheKey = `dashboard_student:${sourceProject}:${schoolId}:${currentUser?.uid}`;
+            let student = await getFromIndexedDB(studentCacheKey);
             if (isOnline) {
-                const q = query(
-                    collection(db, 'students'),
-                    where('email', '==', currentUser?.email),
-                    where('schoolId', '==', schoolId)
-                );
-                const snapshot = await getDocs(q);
-                if (!snapshot.empty) {
-                    const docData = snapshot.docs[0];
-                    student = { id: docData.id, ...docData.data() };
-                    const allStudents = cachedStudents || [];
-                    const index = allStudents.findIndex(s => s.email === currentUser?.email);
-                    if (index >= 0) allStudents[index] = student;
-                    else allStudents.push(student);
-                    await saveToIndexedDB('students', allStudents);
+                if (!sourceProject) throw new Error('Supabase school membership is required for student dashboard data.');
+                const students = await listImportedStudents({ sourceProject, schoolId });
+                if (students.length !== 1) {
+                    throw new Error('Supabase did not return exactly one student record for this account.');
                 }
+                [student] = students;
+                await saveToIndexedDB(studentCacheKey, student);
             }
 
-            if (student) {
-                setStudentData(student);
-                await loadStudentExamsAndScores(schoolId, student);
-
-                // Load new metrics in parallel
-                await Promise.all([
-                    loadStudentAttendanceStats(schoolId, student),
-                    loadStudentAverageScore(schoolId, student),
-                    loadStudentFeeBalance(schoolId, student),
-                ]);
+            if (!student) {
+                throw new Error('No saved student record is available while offline.');
             }
+            setStudentData(student);
+            await Promise.all([
+                loadStudentExamsAndScores(schoolId, student),
+                loadStudentAttendanceStats(schoolId, student),
+                loadStudentFeeBalance(student),
+            ]);
         } catch (error) {
             console.error('Error loading student data:', error);
         }
@@ -468,45 +415,56 @@ export default function Dashboard() {
 
     const loadStudentExamsAndScores = async (schoolId, student) => {
         try {
+            const sourceProject = userData?.sourceProject;
+            if (!sourceProject) throw new Error('Supabase school membership is required for student results.');
+            const examCacheKey = `dashboard_student_exams:${sourceProject}:${schoolId}:${student.id}`;
+            const scoresCacheKey = `dashboard_student_scores:${sourceProject}:${schoolId}:${student.id}`;
+            let exams = [];
+            let scores = [];
+
+            if (isOnline) {
+                [exams, scores] = await Promise.all([
+                    listImportedRecords({
+                        sourceProject,
+                        schoolId,
+                        collectionName: 'exams',
+                    }),
+                    listImportedRecords({
+                        sourceProject,
+                        schoolId,
+                        collectionName: 'student_scores',
+                        max: 20000,
+                    }),
+                ]);
+                exams = exams.filter((exam) =>
+                    (student.class && exam.class === student.class)
+                    || (student.level && exam.level === student.level)
+                );
+                await Promise.all([
+                    saveToIndexedDB(examCacheKey, exams),
+                    saveToIndexedDB(scoresCacheKey, scores),
+                ]);
+            } else {
+                [exams, scores] = await Promise.all([
+                    getFromIndexedDB(examCacheKey),
+                    getFromIndexedDB(scoresCacheKey),
+                ]);
+                exams = Array.isArray(exams) ? exams : [];
+                scores = Array.isArray(scores) ? scores : [];
+            }
+
             const studentClass = student.class;
             const studentLevel = student.level;
             if (!studentClass && !studentLevel) return;
-
-            let examQuery;
-            if (studentClass) {
-                examQuery = query(
-                    collection(db, 'exams'),
-                    where('schoolId', '==', schoolId),
-                    where('class', '==', studentClass)
-                );
-            } else if (studentLevel) {
-                examQuery = query(
-                    collection(db, 'exams'),
-                    where('schoolId', '==', schoolId),
-                    where('level', '==', studentLevel)
-                );
-            }
-
-            const examSnapshot = await getDocs(examQuery);
-            const exams = examSnapshot.docs.map(d => ({
-                id: d.id,
-                ...d.data(),
-                startDate: d.data().startDate?.toDate?.() || new Date(),
-                endDate: d.data().endDate?.toDate?.() || new Date()
+            exams = exams.map((exam) => ({
+                ...exam,
+                startDate: parseDashboardDate(exam.startDate) || new Date(),
+                endDate: parseDashboardDate(exam.endDate) || new Date(),
             }));
 
             const now = new Date();
             const upcoming = exams.filter(e => new Date(e.startDate) > now);
             setUpcomingExams(upcoming);
-
-            const scoresQuery = query(
-                collection(db, 'student_scores'),
-                where('schoolId', '==', schoolId),
-                where('studentId', '==', student.id || student.studentId)
-            );
-            const scoresSnapshot = await getDocs(scoresQuery);
-            const scores = scoresSnapshot.docs.map(d => ({ id: d.id, ...d.data() }));
-            setMyScores(scores);
 
             const recent = scores.filter(s => s.status === 'published' || s.status === 'graded');
             setRecentResults(recent.slice(0, 5));
@@ -522,8 +480,7 @@ export default function Dashboard() {
                     : '0%'
             }));
 
-            await saveToIndexedDB('student_exams', exams);
-            await saveToIndexedDB('student_scores', scores);
+            await loadStudentAverageScore(scores);
         } catch (error) {
             console.error('Error loading student exams and scores:', error);
         }
@@ -536,19 +493,19 @@ export default function Dashboard() {
             const termStart = schoolData?.termStart || attStartOfMonth();
             const toDate = attTodayISO();
 
-            const records = await listAttendanceRecords({
+            const records = await listStudentAttendanceRecords({
                 schoolId,
-                cls: student.class,
                 fromDate: termStart,
                 toDate,
                 max: 500,
+                sourceProject: userData?.sourceProject,
             });
 
             const totals = { sessions: 0, present: 0, absent: 0, late: 0, excused: 0, marks: 0 };
             (records || []).forEach((rec) => {
                 totals.sessions += 1;
                 const entries = Array.isArray(rec.entries) ? rec.entries : [];
-                const mine = entries.find((e) => e.studentId === student.id);
+                const mine = entries[0];
                 if (!mine) return;
                 totals.marks += 1;
                 const s = mine.status || 'present';
@@ -569,20 +526,14 @@ export default function Dashboard() {
     };
 
     // ---- NEW: Student average score ----
-    const loadStudentAverageScore = async (schoolId, student) => {
+    const loadStudentAverageScore = async (scores = []) => {
         try {
-            const scoresSnap = await getDocs(query(
-                collection(db, 'student_scores'),
-                where('schoolId', '==', schoolId),
-                where('studentId', '==', student.id)
-            ));
-            if (scoresSnap.empty) {
+            if (scores.length === 0) {
                 setAverageScore(null);
                 setAverageScoreGrade(null);
                 return;
             }
 
-            const scores = scoresSnap.docs.map((d) => d.data());
             const published = scores.filter(s => s.status === 'published' || s.status === 'graded');
             const pool = published.length ? published : scores;
             if (pool.length === 0) {
@@ -617,20 +568,10 @@ export default function Dashboard() {
     };
 
     // ---- NEW: Student fee balance via Netlify function ----
-    const loadStudentFeeBalance = async (schoolId, student) => {
+    const loadStudentFeeBalance = async (student) => {
         setFeeBalanceLoading(true);
         try {
-            const res = await fetchNetlifyFunction('get-student-balance', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    schoolId,
-                    admissionNumber: student.admissionNumber || student.studentId || '',
-                }),
-            });
-            if (!res.ok) throw new Error(`HTTP ${res.status}`);
-            const data = await res.json();
-            setFeeBalance(Number(data.balance) || 0);
+            setFeeBalance(Number(student.feeBalance) || 0);
         } catch (e) {
             console.warn('Fee balance load failed:', e);
             setFeeBalance(null);
@@ -646,8 +587,10 @@ export default function Dashboard() {
         try {
             const schoolId = userData?.schoolId;
             if (!schoolId) return;
-
-            let schoolData = await getFromIndexedDB('school_data', schoolId);
+            const sourceProject = userData?.sourceProject;
+            if (!sourceProject) throw new Error('Supabase school membership is required.');
+            const cacheKey = `school_data:${sourceProject}:${schoolId}`;
+            let schoolData = await getFromIndexedDB(cacheKey);
 
             if (schoolData) {
                 setSchoolData(schoolData);
@@ -657,34 +600,17 @@ export default function Dashboard() {
                 }));
             }
 
-            if (
-                isOnline
-                && isSchoolAdmin
-                && userData?.sourceProject
-                && isSupabaseAdminReadEnabled()
-            ) {
-                const data = await getImportedSchool({
-                    sourceProject: userData.sourceProject,
-                    schoolId,
-                });
+            if (isOnline) {
+                const data = isSchoolAdmin
+                    ? await getImportedSchool({ sourceProject, schoolId })
+                    : await getSupabaseAttendanceContext({ sourceProject, schoolId });
                 if (!data) throw new Error('School not found in Supabase.');
                 setSchoolData(data);
                 setStats(prev => ({
                     ...prev,
                     subscriptionStatus: data.subscriptionStatus || 'inactive'
                 }));
-                await saveToIndexedDB('school_data', { id: schoolId, ...data });
-            } else if (isOnline) {
-                const schoolDoc = await getDoc(doc(db, 'schools', schoolId));
-                if (schoolDoc.exists()) {
-                    const data = schoolDoc.data();
-                    setSchoolData(data);
-                    setStats(prev => ({
-                        ...prev,
-                        subscriptionStatus: data.subscriptionStatus || 'inactive'
-                    }));
-                    await saveToIndexedDB('school_data', { id: schoolId, ...data });
-                }
+                await saveToIndexedDB(cacheKey, { id: schoolId, ...data });
             }
         } catch (error) {
             console.error('Error loading school data:', error);
@@ -715,7 +641,9 @@ export default function Dashboard() {
                 return;
             }
 
-            const cachedStats = await getFromIndexedDB('stats_cache', 'dashboard_stats');
+            const sourceProject = userData?.sourceProject || 'unscoped';
+            const statsCacheKey = `dashboard_stats:${sourceProject}:${schoolId}`;
+            const cachedStats = await getFromIndexedDB(statsCacheKey);
             if (cachedStats) {
                 setStats(cachedStats);
                 setUsingCachedData(true);
@@ -728,9 +656,7 @@ export default function Dashboard() {
                 setUsingCachedData(false);
                 updateBadges();
 
-                await saveToIndexedDB('stats_cache', {
-                    id: 'dashboard_stats',
-                    type: 'dashboard_stats',
+                await saveToIndexedDB(statsCacheKey, {
                     ...statsData,
                     lastUpdated: new Date().toISOString()
                 });
@@ -755,14 +681,12 @@ export default function Dashboard() {
                     studentsCount,
                     teachersCount,
                     activeExamsCount,
-                    pendingSubmissionsCount,
                     resultsPublished,
                     storageUsed
                 ] = await Promise.all([
                     getCollectionCount('students', schoolId),
                     getCollectionCount('teachers', schoolId),
                     getActiveExamsCount(schoolId),
-                    getPendingSubmissionsCount(schoolId),
                     getResultsPublishedPercentage(schoolId),
                     getStorageUsage(schoolId)
                 ]);
@@ -771,7 +695,7 @@ export default function Dashboard() {
                     totalStudents: studentsCount,
                     totalTeachers: teachersCount,
                     activeExams: activeExamsCount,
-                    pendingSubmissions: pendingSubmissionsCount,
+                    pendingSubmissions: null,
                     resultsPublished,
                     subscriptionStatus,
                     storageUsage: storageUsed,
@@ -794,7 +718,7 @@ export default function Dashboard() {
         totalStudents: 0,
         totalTeachers: 0,
         activeExams: 0,
-        pendingSubmissions: 0,
+        pendingSubmissions: null,
         resultsPublished: '0%',
         subscriptionStatus: 'inactive',
         storageUsage: '0 MB',
@@ -802,177 +726,61 @@ export default function Dashboard() {
     });
 
     const getCollectionCount = async (collectionName, schoolId) => {
-        if (
-            isSchoolAdmin
-            && userData?.sourceProject
-            && isSupabaseAdminReadEnabled()
-            && ['students', 'teachers', 'exams', 'student_scores'].includes(collectionName)
-        ) {
-            return countImportedRecords({
-                sourceProject: userData.sourceProject,
-                schoolId,
-                collectionName,
-            });
-        }
-        try {
-            if (collectionName === 'students') {
-                const cached = await getCachedStudentRoster(schoolId);
-                if (cached) return cached.length;
-                return getDashboardCount(
-                    `dashboard-count:${schoolId}:students`,
-                    query(collection(db, 'students'), where('schoolId', '==', schoolId))
-                );
-            }
-            const q = query(collection(db, collectionName), where('schoolId', '==', schoolId));
-            return getDashboardCount(`dashboard-count:${schoolId}:${collectionName}`, q);
-        } catch (error) {
-            console.error(`Error getting ${collectionName} count:`, error);
-            const cached = await getFromIndexedDB(collectionName);
-            return cached ? cached.filter(item => item.schoolId === schoolId).length : 0;
-        }
+        if (!userData?.sourceProject) throw new Error('Supabase school membership is required.');
+        return countImportedRecords({
+            sourceProject: userData.sourceProject,
+            schoolId,
+            collectionName,
+        });
     };
 
     const getActiveExamsCount = async (schoolId) => {
-        try {
-            if (
-                isSchoolAdmin
-                && userData?.sourceProject
-                && isSupabaseAdminReadEnabled()
-            ) {
-                const exams = await listImportedRecords({
-                    sourceProject: userData.sourceProject,
-                    schoolId,
-                    collectionName: 'exams',
-                });
-                const now = new Date();
-                return exams.filter((exam) => {
-                    const endDate = parseDashboardDate(exam.endDate);
-                    return exam.status === 'active'
-                        && endDate
-                        && endDate >= now;
-                }).length;
-            }
-            const today = new Date();
-            const q = query(
-                collection(db, 'exams'),
-                where('schoolId', '==', schoolId),
-                where('status', '==', 'active'),
-                where('endDate', '>=', today)
-            );
-            return await getDashboardCount(`dashboard-count:${schoolId}:active-exams`, q);
-        } catch (error) {
-            console.error('Error getting active exams:', error);
-            return 0;
-        }
-    };
-
-    const getPendingSubmissionsCount = async (schoolId) => {
-        try {
-            const q = query(
-                collection(db, 'exam_submissions'),
-                where('schoolId', '==', schoolId),
-                where('status', '==', 'pending')
-            );
-            return await getDashboardCount(`dashboard-count:${schoolId}:pending-submissions`, q);
-        } catch (error) {
-            console.error('Error getting pending submissions:', error);
-            return 0;
-        }
+        if (!userData?.sourceProject) throw new Error('Supabase school membership is required.');
+        const exams = await listImportedRecords({
+            sourceProject: userData.sourceProject,
+            schoolId,
+            collectionName: 'exams',
+        });
+        const now = new Date();
+        return exams.filter((exam) => {
+            const endDate = parseDashboardDate(exam.endDate);
+            return exam.status === 'active' && endDate && endDate >= now;
+        }).length;
     };
 
     const getResultsPublishedPercentage = async (schoolId) => {
-        try {
-            if (
-                isSchoolAdmin
-                && userData?.sourceProject
-                && isSupabaseAdminReadEnabled()
-            ) {
-                const exams = await listImportedRecords({
-                    sourceProject: userData.sourceProject,
-                    schoolId,
-                    collectionName: 'exams',
-                });
-                const publishedCount = exams.filter((exam) => exam.resultsPublished === true).length;
-                return exams.length > 0
-                    ? `${Math.round((publishedCount / exams.length) * 100)}%`
-                    : '0%';
-            }
-            const [publishedCount, totalCount] = await Promise.all([
-                getDashboardCount(
-                    `dashboard-count:${schoolId}:published-exams`,
-                    query(collection(db, 'exams'), where('schoolId', '==', schoolId), where('resultsPublished', '==', true))
-                ),
-                getDashboardCount(
-                    `dashboard-count:${schoolId}:exams`,
-                    query(collection(db, 'exams'), where('schoolId', '==', schoolId))
-                )
-            ]);
-            return totalCount > 0 ? `${Math.round((publishedCount / totalCount) * 100)}%` : '0%';
-        } catch (error) {
-            console.error('Error getting results published:', error);
-            return '0%';
-        }
+        if (!userData?.sourceProject) throw new Error('Supabase school membership is required.');
+        const exams = await listImportedRecords({
+            sourceProject: userData.sourceProject,
+            schoolId,
+            collectionName: 'exams',
+        });
+        const publishedCount = exams.filter((exam) => exam.resultsPublished === true).length;
+        return exams.length > 0
+            ? `${Math.round((publishedCount / exams.length) * 100)}%`
+            : '0%';
     };
 
     const getStorageUsage = async (schoolId) => {
-        try {
-            if (
-                isSchoolAdmin
-                && userData?.sourceProject
-                && isSupabaseAdminReadEnabled()
-            ) {
-                const [studentCount, teacherCount, examCount, scoreCount] = await Promise.all([
-                    getCollectionCount('students', schoolId),
-                    getCollectionCount('teachers', schoolId),
-                    getCollectionCount('exams', schoolId),
-                    getCollectionCount('student_scores', schoolId),
-                ]);
-                const estimatedMB = Math.max(
-                    1,
-                    Math.round(((studentCount + teacherCount + examCount + scoreCount) * 0.2) + 2),
-                );
-                return estimatedMB >= 1024
-                    ? `${(estimatedMB / 1024).toFixed(1)} GB`
-                    : `${estimatedMB} MB`;
-            }
-            const cachedStudents = await getCachedStudentRoster(schoolId);
-            const [studentCount, teacherCount, examCount, scoreCount] = await Promise.all([
-                cachedStudents
-                    ? Promise.resolve(cachedStudents.length)
-                    : getDashboardCount(
-                        `dashboard-count:${schoolId}:students`,
-                        query(collection(db, 'students'), where('schoolId', '==', schoolId))
-                    ),
-                getDashboardCount(
-                    `dashboard-count:${schoolId}:teachers`,
-                    query(collection(db, 'teachers'), where('schoolId', '==', schoolId))
-                ),
-                getDashboardCount(
-                    `dashboard-count:${schoolId}:exams`,
-                    query(collection(db, 'exams'), where('schoolId', '==', schoolId))
-                ),
-                getDashboardCount(
-                    `dashboard-count:${schoolId}:scores`,
-                    query(collection(db, 'student_scores'), where('schoolId', '==', schoolId))
-                )
-            ]);
-
-            const totalDocs = studentCount + teacherCount + examCount + scoreCount;
-            const estimatedMB = Math.max(1, Math.round((totalDocs * 0.2) + 2));
-            return estimatedMB >= 1024
-                ? `${(estimatedMB / 1024).toFixed(1)} GB`
-                : `${estimatedMB} MB`;
-        } catch (error) {
-            console.error('Error calculating storage usage:', error);
-            const cachedStats = await getFromIndexedDB('stats_cache', 'dashboard_stats');
-            if (cachedStats && cachedStats.storageUsage) return cachedStats.storageUsage;
-            return '0 MB';
-        }
+        const [studentCount, teacherCount, examCount, scoreCount] = await Promise.all([
+            getCollectionCount('students', schoolId),
+            getCollectionCount('teachers', schoolId),
+            getCollectionCount('exams', schoolId),
+            getCollectionCount('student_scores', schoolId),
+        ]);
+        const estimatedMB = Math.max(
+            1,
+            Math.round(((studentCount + teacherCount + examCount + scoreCount) * 0.2) + 2),
+        );
+        return estimatedMB >= 1024
+            ? `${(estimatedMB / 1024).toFixed(1)} GB`
+            : `${estimatedMB} MB`;
     };
 
     const loadCachedStats = async () => {
         try {
-            const cachedStats = await getFromIndexedDB('stats_cache', 'dashboard_stats');
+            const cacheKey = `dashboard_stats:${userData?.sourceProject || 'unscoped'}:${userData?.schoolId || 'unknown'}`;
+            const cachedStats = await getFromIndexedDB(cacheKey);
             if (cachedStats) {
                 setStats(cachedStats);
                 setUsingCachedData(true);
@@ -997,207 +805,18 @@ export default function Dashboard() {
     // NOTIFICATIONS / ACTIVITIES
     // ==================================================
     const updateNotificationCount = (count) => {
-        setNotificationBadge(count);
         window.dispatchEvent(new CustomEvent('notificationUpdate', {
             detail: { count, notifications }
         }));
     };
 
-    const loadRecentActivities = async (schoolId) => {
-        try {
-            if (userRole === 'teacher') {
-                setActivities([]);
-                return;
-            }
-            const cachedActivities = await getFromIndexedDB('activities');
-            if (cachedActivities && cachedActivities.length > 0) {
-                setActivities(cachedActivities.slice(0, 5));
-            }
-
-            if (isOnline) {
-                const q = query(
-                    collection(db, 'activities'),
-                    where('schoolId', '==', schoolId),
-                    orderBy('timestamp', 'desc'),
-                    limit(5)
-                );
-                const snapshot = await getDocs(q);
-                const activitiesData = snapshot.docs.map(d => ({
-                    id: d.id,
-                    ...d.data(),
-                    timestamp: d.data().timestamp?.toDate?.() || new Date()
-                }));
-                setActivities(activitiesData);
-                await saveToIndexedDB('activities', activitiesData);
-            }
-        } catch (error) {
-            console.error('Error loading activities:', error);
-        }
+    const loadRecentActivities = async () => {
+        setActivities([]);
     };
 
-    const loadNotifications = async (schoolId) => {
-        try {
-            const cachedNotifications = await getFromIndexedDB('notifications');
-            if (cachedNotifications && cachedNotifications.length > 0) {
-                const unread = cachedNotifications.filter(n => !n.read);
-                setNotifications(cachedNotifications);
-                updateNotificationCount(unread.length);
-            }
-
-            if (isOnline) {
-                const q = query(
-                    collection(db, 'notifications'),
-                    where('schoolId', '==', schoolId),
-                    where('read', '==', false),
-                    orderBy('createdAt', 'desc'),
-                    limit(10)
-                );
-                const snapshot = await getDocs(q);
-                const notificationsData = snapshot.docs.map(d => ({
-                    id: d.id,
-                    ...d.data(),
-                    createdAt: d.data().createdAt?.toDate?.() || new Date(),
-                    time: formatTimeAgo(d.data().createdAt?.toDate?.() || new Date())
-                }));
-                setNotifications(notificationsData);
-                updateNotificationCount(notificationsData.length);
-                await saveToIndexedDB('notifications', notificationsData);
-            }
-        } catch (error) {
-            console.error('Error loading notifications:', error);
-        }
-    };
-
-    // ==================================================
-    // REALTIME LISTENERS
-    // ==================================================
-    const setupRealtimeListeners = () => {
-        const schoolId = userData?.schoolId;
-        if (!schoolId || !isOnline) return;
-
-        realtimeListeners.current.forEach(unsubscribe => {
-            try { unsubscribe(); } catch (e) { console.warn('Error unsubscribing:', e); }
-        });
-        realtimeListeners.current = [];
-
-        if (isSchoolAdmin && !(
-            userData?.sourceProject && isSupabaseAdminReadEnabled()
-        )) {
-            const teachersListener = onSnapshot(
-                query(collection(db, 'teachers'), where('schoolId', '==', schoolId)),
-                async (snapshot) => {
-                    const count = snapshot.size;
-                    setStats(prev => ({ ...prev, totalTeachers: count }));
-                    updateBadges();
-                    const teachersData = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
-                    await saveToIndexedDB('teachers', teachersData);
-                },
-                (error) => console.error('Teachers listener error:', error)
-            );
-            realtimeListeners.current.push(() => teachersListener());
-        }
-
-        const activitiesListener = onSnapshot(
-            query(collection(db, 'activities'), where('schoolId', '==', schoolId), orderBy('timestamp', 'desc'), limit(5)),
-            async (snapshot) => {
-                const activitiesData = snapshot.docs.map(d => ({
-                    id: d.id,
-                    ...d.data(),
-                    timestamp: d.data().timestamp?.toDate?.() || new Date()
-                }));
-                setActivities(activitiesData);
-                await saveToIndexedDB('activities', activitiesData);
-            },
-            (error) => console.error('Activities listener error:', error)
-        );
-        realtimeListeners.current.push(() => activitiesListener());
-
-        const notificationsListener = onSnapshot(
-            query(collection(db, 'notifications'), where('schoolId', '==', schoolId), where('read', '==', false), orderBy('createdAt', 'desc'), limit(10)),
-            async (snapshot) => {
-                const notificationsData = snapshot.docs.map(d => ({
-                    id: d.id,
-                    ...d.data(),
-                    createdAt: d.data().createdAt?.toDate?.() || new Date(),
-                    time: formatTimeAgo(d.data().createdAt?.toDate?.() || new Date())
-                }));
-                setNotifications(notificationsData);
-                updateNotificationCount(notificationsData.length);
-                await saveToIndexedDB('notifications', notificationsData);
-            },
-            (error) => console.error('Notifications listener error:', error)
-        );
-        realtimeListeners.current.push(() => notificationsListener());
-
-        if (userRole === 'teacher' && teacherData) {
-            const teacherClasses = teacherData.classes || [];
-            const teacherLevels = teacherData.level ? [teacherData.level] : (teacherData.levels || []);
-
-            if (teacherClasses.length > 0 || teacherLevels.length > 0) {
-                const submissionsListener = onSnapshot(
-                    query(collection(db, 'exam_submissions'), where('schoolId', '==', schoolId), where('status', '==', 'pending')),
-                    (snapshot) => {
-                        const pendingSubs = snapshot.docs.filter(d => {
-                            const data = d.data();
-                            return teacherClasses.includes(data.class) || teacherLevels.includes(data.level);
-                        });
-                        setStats(prev => ({ ...prev, pendingSubmissions: pendingSubs.length }));
-                    },
-                    (error) => console.error('Submissions listener error:', error)
-                );
-                realtimeListeners.current.push(() => submissionsListener());
-            }
-        }
-
-        if (userRole === 'student' && studentData) {
-            const scoresListener = onSnapshot(
-                query(
-                    collection(db, 'student_scores'),
-                    where('schoolId', '==', schoolId),
-                    where('studentId', '==', studentData.id || studentData.studentId)
-                ),
-                async (snapshot) => {
-                    const scores = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
-                    setMyScores(scores);
-                    const published = scores.filter(s => s.status === 'published' || s.status === 'graded');
-                    setRecentResults(published.slice(0, 5));
-
-                    // Recompute average from the live set
-                    const pool = published.length ? published : scores;
-                    if (pool.length > 0) {
-                        const latestType = pool[0].assessmentType || 'Assessment 1';
-                        const sameType = pool.filter(s => (s.assessmentType || 'Assessment 1') === latestType);
-                        const values = sameType
-                            .map(s => (s.computedPercentage != null ? Number(s.computedPercentage) : Number(s.score)))
-                            .filter(v => Number.isFinite(v));
-                        if (values.length > 0) {
-                            const avg = Math.round(values.reduce((a, b) => a + b, 0) / values.length);
-                            setAverageScore(avg);
-                            setAverageScoreGrade(getCBCGrade(avg));
-                        }
-                    }
-
-                    await saveToIndexedDB('student_scores', scores);
-                },
-                (error) => console.error('Scores listener error:', error)
-            );
-            realtimeListeners.current.push(() => scoresListener());
-
-            // Live attendance updates for this student's class
-            const attendanceListener = onSnapshot(
-                query(
-                    collection(db, 'attendance'),
-                    where('schoolId', '==', schoolId),
-                    where('class', '==', studentData.class || '')
-                ),
-                () => {
-                    // Re-fetch aggregated stats to keep the math consistent
-                    loadStudentAttendanceStats(schoolId, studentData).catch(() => {});
-                },
-                (error) => console.error('Attendance listener error:', error)
-            );
-            realtimeListeners.current.push(() => attendanceListener());
-        }
+    const loadNotifications = async () => {
+        setNotifications([]);
+        updateNotificationCount(0);
     };
 
     // ==================================================
@@ -1315,7 +934,7 @@ export default function Dashboard() {
                             <div className="stat-title">Pending Submissions</div>
                             <div className="stat-icon submissions"><i className="fas fa-tasks"></i></div>
                         </div>
-                        <div className="stat-value">{stats.pendingSubmissions}</div>
+                        <div className="stat-value">{stats.pendingSubmissions ?? '—'}</div>
                         <div className="stat-footer">
                             <div className="stat-change positive">
                                 <i className="fas fa-arrow-up"></i>
@@ -1388,7 +1007,7 @@ export default function Dashboard() {
                             <div className="stat-title">Pending Submissions</div>
                             <div className="stat-icon submissions"><i className="fas fa-tasks"></i></div>
                         </div>
-                        <div className="stat-value">{stats.pendingSubmissions}</div>
+                        <div className="stat-value">{stats.pendingSubmissions ?? '—'}</div>
                         <div className="stat-footer">
                             <div className="stat-change positive">
                                 <i className="fas fa-arrow-up"></i>
@@ -2009,11 +1628,13 @@ export default function Dashboard() {
                             borderRadius: '12px',
                             fontSize: '12px'
                         }}>
-                            {stats.pendingSubmissions || 0}
+                            {stats.pendingSubmissions ?? '—'}
                         </span>
                     </div>
                     <div style={{ textAlign: 'center', padding: '40px 20px', color: 'var(--gray)' }}>
-                        {stats.pendingSubmissions > 0 ? (
+                        {stats.pendingSubmissions === null || stats.pendingSubmissions === undefined ? (
+                            <p>Submission counts are not yet available through Supabase.</p>
+                        ) : stats.pendingSubmissions > 0 ? (
                             <>
                                 <i className="fas fa-tasks" style={{ fontSize: '36px', display: 'block', marginBottom: '15px', color: 'var(--warning)' }}></i>
                                 <p style={{ fontSize: '16px', fontWeight: '500', color: 'var(--secondary)' }}>

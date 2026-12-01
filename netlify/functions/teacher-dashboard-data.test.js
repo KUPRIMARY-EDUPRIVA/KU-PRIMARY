@@ -30,7 +30,7 @@ test("teacher dashboard authentication verifies the Supabase session and loads i
   assert.equal(actor.memberships[0].school_id, "school-1");
   assert.match(calls[0].url, /\/auth\/v1\/user$/);
   assert.equal(calls[0].options.headers.Authorization, "Bearer supabase-access-token");
-  assert.match(calls[1].url, /firebase_migration_user_tenant_memberships/);
+  assert.match(calls[1].url, /edupriva_user_tenant_memberships/);
   assert.match(calls[1].url, /auth_user_id=eq\.supabase-user/);
 });
 

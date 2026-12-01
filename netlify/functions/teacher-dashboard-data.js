@@ -83,7 +83,7 @@ async function authenticateSupabaseUser(event, { env = process.env, fetchImpl = 
   }
 
   const membershipEndpoint = new URL(
-    "/rest/v1/firebase_migration_user_tenant_memberships",
+    "/rest/v1/edupriva_user_tenant_memberships",
     baseUrl,
   );
   membershipEndpoint.searchParams.set("select", "source_project,school_id,role");
@@ -168,7 +168,7 @@ function schoolRowToDocument(row) {
 
 async function fetchPage({ table, sourceProject, schoolId, offset, env, fetchImpl }) {
   const { baseUrl, serviceRoleKey } = getSupabaseConfig(env);
-  const endpoint = new URL(`/rest/v1/firebase_migration_${table}`, baseUrl);
+  const endpoint = new URL(`/rest/v1/edupriva_${table}`, baseUrl);
   endpoint.searchParams.set("select", "firestore_id,school_id,document");
   if (sourceProject) endpoint.searchParams.set("source_project", `eq.${sourceProject}`);
   endpoint.searchParams.set("school_id", `eq.${schoolId}`);
@@ -304,7 +304,7 @@ async function loadTeacherDashboard({ actor, schoolId, sourceProject, env, fetch
     });
   }
   const { baseUrl, serviceRoleKey } = getSupabaseConfig(env);
-  const schoolEndpoint = new URL("/rest/v1/firebase_migration_schools", baseUrl);
+  const schoolEndpoint = new URL("/rest/v1/edupriva_schools", baseUrl);
   schoolEndpoint.searchParams.set("select", "source_project,school_id,firestore_id,document");
   schoolEndpoint.searchParams.set("source_project", `eq.${sourceProject}`);
   schoolEndpoint.searchParams.set("school_id", `eq.${schoolId}`);

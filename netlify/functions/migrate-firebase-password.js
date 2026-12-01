@@ -148,7 +148,7 @@ async function fetchJson(url, options) {
 
 async function rateAllowed(config, bucketKey, limit) {
   const data = await fetchJson(
-    `${config.supabaseUrl}/rest/v1/rpc/firebase_migration_check_auth_rate_limit`,
+    `${config.supabaseUrl}/rest/v1/rpc/edupriva_check_auth_rate_limit`,
     {
       method: "POST",
       headers: apiHeaders(config.serviceRoleKey),
@@ -174,7 +174,7 @@ async function findUser(config, email) {
     limit: "1",
   });
   const users = await fetchJson(
-    `${config.supabaseUrl}/rest/v1/firebase_migration_auth_user_map?${query}`,
+    `${config.supabaseUrl}/rest/v1/edupriva_auth_user_map?${query}`,
     { headers: apiHeaders(config.serviceRoleKey) },
   );
   return Array.isArray(users) && users.length === 1 ? users[0] : null;
@@ -188,7 +188,7 @@ async function findCredentials(config, firebaseUid) {
     limit: "1",
   });
   const rows = await fetchJson(
-    `${config.supabaseUrl}/rest/v1/firebase_migration_auth_credentials?${query}`,
+    `${config.supabaseUrl}/rest/v1/edupriva_auth_credentials?${query}`,
     { headers: apiHeaders(config.serviceRoleKey) },
   );
   return Array.isArray(rows) && rows.length === 1 ? rows[0] : null;
@@ -202,7 +202,7 @@ async function hasOtherSourceMapping(config, user) {
     limit: "1",
   });
   const rows = await fetchJson(
-    `${config.supabaseUrl}/rest/v1/firebase_migration_auth_user_map?${query}`,
+    `${config.supabaseUrl}/rest/v1/edupriva_auth_user_map?${query}`,
     { headers: apiHeaders(config.serviceRoleKey) },
   );
   if (!Array.isArray(rows)) {
@@ -228,7 +228,7 @@ async function markPasswordMigrated(config, user) {
     auth_user_id: `eq.${user.auth_user_id}`,
   });
   const updated = await fetchJson(
-    `${config.supabaseUrl}/rest/v1/firebase_migration_auth_user_map?${query}`,
+    `${config.supabaseUrl}/rest/v1/edupriva_auth_user_map?${query}`,
     {
       method: "PATCH",
       headers: apiHeaders(config.serviceRoleKey, { Prefer: "return=representation" }),

@@ -36,7 +36,7 @@ test('uses an existing Supabase password and validates the source membership', a
 
     expect(linked.user.id).toBe('auth-uuid');
     expect(linked.memberships[0].school_id).toBe('school-1');
-    expect(client.from).toHaveBeenCalledWith('firebase_migration_user_tenant_memberships');
+    expect(client.from).toHaveBeenCalledWith('edupriva_user_tenant_memberships');
     expect(client.eqUser).toHaveBeenCalledWith('auth_user_id', 'auth-uuid');
     expect(client.signInWithPassword).toHaveBeenCalledTimes(1);
 });
@@ -98,15 +98,24 @@ test('does not migrate after unrelated Supabase Auth errors', async () => {
         signInResults: [{ data: { user: null, session: null }, error: { code: 'network_error' } }],
     });
     const migratePassword = jest.fn();
+    const logError = jest.spyOn(console, 'error').mockImplementation(() => {});
 
-    await expect(authenticateWithSupabase({
-        client,
-        email: 'teacher@example.test',
-        password: 'password',
-        sourceProject: 'ku',
-        migratePassword,
-    })).rejects.toMatchObject({ code: 'network_error' });
-    expect(migratePassword).not.toHaveBeenCalled();
+    try {
+        await expect(authenticateWithSupabase({
+            client,
+            email: 'teacher@example.test',
+            password: 'password',
+            sourceProject: 'ku',
+            migratePassword,
+        })).rejects.toMatchObject({ code: 'network_error' });
+        expect(migratePassword).not.toHaveBeenCalled();
+        expect(logError).toHaveBeenCalledWith(
+            '[Supabase Auth] signInWithPassword returned an error',
+            { code: 'network_error', status: undefined },
+        );
+    } finally {
+        logError.mockRestore();
+    }
 });
 
 test('signs out locally when the UUID has no membership in the selected source', async () => {

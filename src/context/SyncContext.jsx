@@ -128,7 +128,7 @@ export function SyncProvider({ children }) {
             if (sessionData.session?.user?.id !== item.supabaseUserId) return false;
 
             const { error } = await supabase
-                .from('firebase_migration_attendance')
+                .from('edupriva_attendance')
                 .upsert(data, { onConflict: 'source_project,firestore_id' });
             if (error) throw error;
             return true;

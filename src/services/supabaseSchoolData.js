@@ -1,11 +1,11 @@
 import { getSupabaseClient } from './supabaseAuth';
 
 const TABLES = {
-    exams: 'firebase_migration_exams',
-    schools: 'firebase_migration_schools',
-    student_scores: 'firebase_migration_student_scores',
-    students: 'firebase_migration_students',
-    teachers: 'firebase_migration_teachers',
+    exams: 'edupriva_exams',
+    schools: 'edupriva_schools',
+    student_scores: 'edupriva_student_scores',
+    students: 'edupriva_students',
+    teachers: 'edupriva_teachers',
 };
 const PAGE_SIZE = 500;
 
@@ -46,6 +46,32 @@ export async function getImportedSchool({ client, sourceProject, schoolId }) {
     return data
         ? { ...mapDocument(data), id: data.school_id, firestoreId: data.firestore_id }
         : null;
+}
+
+export async function getSupabaseAttendanceContext({ client, sourceProject, schoolId }) {
+    if (!sourceProject || !schoolId) throw new Error('Active school membership is required.');
+    const { data, error } = await getClient(client).rpc('edupriva_attendance_context', {
+        p_source_project: sourceProject,
+        p_school_id: schoolId,
+    });
+    if (error) throw error;
+    if (data !== null && (typeof data !== 'object' || Array.isArray(data))) {
+        throw new Error('Supabase returned an invalid attendance school context.');
+    }
+    return data;
+}
+
+export async function getSupabaseClassTeacherClasses({ client, sourceProject, schoolId }) {
+    if (!sourceProject || !schoolId) throw new Error('Active school membership is required.');
+    const { data, error } = await getClient(client).rpc('edupriva_my_class_teacher_classes', {
+        p_source_project: sourceProject,
+        p_school_id: schoolId,
+    });
+    if (error) throw error;
+    if (!Array.isArray(data) || data.some((className) => typeof className !== 'string')) {
+        throw new Error('Supabase returned an invalid class-teacher assignment list.');
+    }
+    return data;
 }
 
 export async function countImportedRecords({

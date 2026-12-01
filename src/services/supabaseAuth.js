@@ -51,7 +51,25 @@ export async function authenticateWithSupabase({
     sourceProject = legacyMigrationSource,
     migratePassword = migrateLegacyPassword,
 }) {
-    const attempt = () => supabase.auth.signInWithPassword({ email, password });
+    const attempt = async () => {
+        let result;
+        try {
+            result = await supabase.auth.signInWithPassword({ email, password });
+        } catch (error) {
+            console.error('[Supabase Auth] signInWithPassword threw', {
+                code: error?.code,
+                status: error?.status,
+            });
+            throw error;
+        }
+        if (result.error) {
+            console.error('[Supabase Auth] signInWithPassword returned an error', {
+                code: result.error.code,
+                status: result.error.status,
+            });
+        }
+        return result;
+    };
     let result = await attempt();
     if (result.error) {
         if (!['invalid_credentials', 'user_not_found'].includes(result.error.code)) {
@@ -70,7 +88,7 @@ export async function authenticateWithSupabase({
     }
 
     const membershipResult = await supabase
-        .from('firebase_migration_user_tenant_memberships')
+        .from('edupriva_user_tenant_memberships')
         .select('source_project, school_id, role')
         .eq('auth_user_id', authUserId);
     if (membershipResult.error) {

@@ -11,7 +11,9 @@ import {
 import { useSync } from './SyncContext';
 import { getBiometricLoginStatus, isDeviceBiometricAvailable } from '../services/deviceSecurity';
 import { AuditLogService } from '../services/auditService';
-import { chooseActiveMembership, getSupabaseClient } from '../services/supabaseAuth';
+import {
+    authenticateWithSupabase, chooseActiveMembership, getSupabaseClient
+} from '../services/supabaseAuth';
 
 const AuthContext = createContext();
 
@@ -285,7 +287,7 @@ export function AuthProvider({ children }) {
                 let memberships;
                 if (isOnline) {
                     const { data, error: membershipError } = await client
-                        .from('firebase_migration_user_tenant_memberships')
+                        .from('edupriva_user_tenant_memberships')
                         .select('source_project, school_id, role')
                         .eq('auth_user_id', session.user.id);
                     if (membershipError) throw membershipError;
@@ -457,6 +459,56 @@ export function AuthProvider({ children }) {
         }
     }, [schoolMemberships, supabaseSession?.user?.id]);
 
+    const login = useCallback(async (email, password) => {
+        if (!isOnline) {
+            throw new Error('Connect to the internet for your first sign-in.');
+        }
+        const client = getSupabaseClient();
+        if (!client) throw new Error('Supabase Auth is not configured for this app.');
+
+        const linked = await authenticateWithSupabase({
+            client,
+            email: String(email || '').trim().toLowerCase(),
+            password,
+        });
+        const preferred = (() => {
+            try {
+                return JSON.parse(localStorage.getItem(`active_school_${linked.user.id}`) || 'null');
+            } catch (storageError) {
+                console.warn('Could not restore the selected school:', storageError);
+                return null;
+            }
+        })();
+        const selected = chooseActiveMembership(linked.memberships, preferred)
+            || linked.memberships[0];
+        if (!selected) {
+            await client.auth.signOut({ scope: 'local' });
+            throw new Error('No approved school membership exists for this account.');
+        }
+
+        try {
+            localStorage.setItem(
+                `active_school_${linked.user.id}`,
+                JSON.stringify({
+                    source_project: selected.source_project,
+                    school_id: selected.school_id,
+                })
+            );
+        } catch (storageError) {
+            console.warn('Could not save the selected school:', storageError);
+        }
+
+        supabaseSessionRef.current = linked.session;
+        activeMembershipRef.current = selected;
+        membershipsLoadedRef.current = true;
+        setSupabaseSession(linked.session);
+        setSchoolMemberships(linked.memberships);
+        setActiveMembership(selected);
+        setMembershipLoading(false);
+        setError(null);
+        return { status: 'linked', ...linked, activeMembership: selected };
+    }, [isOnline]);
+
     useEffect(() => {
         if (!isDeviceBiometricAvailable()) return undefined;
         let active = true;
@@ -580,7 +632,7 @@ export function AuthProvider({ children }) {
                     .catch((e) => console.warn('lastLogout update failed:', e));
             }
             const supabaseClient = getSupabaseClient();
-            if (supabaseSession && supabaseClient) {
+            if (supabaseClient) {
                 const { error: supabaseSignOutError } = await supabaseClient.auth.signOut({ scope: 'local' });
                 if (supabaseSignOutError) throw supabaseSignOutError;
             }
@@ -620,6 +672,7 @@ export function AuthProvider({ children }) {
         isOnline,
         sessionLocked,
         unlockSession,
+        login,
         logout,
         updateUserData
     };

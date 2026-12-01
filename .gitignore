@@ -10,3 +10,6 @@ android/capacitor-cordova-android-plugins/
 *.keystore
 /SIGNED APPS/
 /.migration/
+
+# Local Netlify folder
+.netlify

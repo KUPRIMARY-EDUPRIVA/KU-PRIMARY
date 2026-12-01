@@ -38,6 +38,14 @@
   SECRETS_SCAN_OMIT_KEYS  = "GMAIL_USER,GMAIL_APP_PASSWORD,TEACHER_WELCOME_FROM,TEACHER_WELCOME_REPLY_TO"
 
 # ============================================================
+# Local development
+# ============================================================
+[dev]
+  command = "npm run dev"
+  targetPort = 3000
+  port = 8888
+
+# ============================================================
 # Scheduled functions
 # ============================================================
 # Netlify scheduled functions: the block name must EXACTLY match the

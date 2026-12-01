@@ -14,7 +14,6 @@ import {
 } from 'firebase/firestore';
 import { useSync } from '../../context/SyncContext';
 import { AuditLogService } from '../../services/auditService';
-import { chooseActiveMembership, signInToSupabase } from '../../services/supabaseAuth';
 import {
     authenticateWithBiometrics, getBiometricLoginStatus, isDeviceBiometricAvailable,
     enableBiometricUnlock,
@@ -188,7 +187,10 @@ function StudentPasswordChangeModal({ onDone, onCancel }) {
 
 export default function Login() {
     const navigate = useNavigate();
-    const { currentUser, userRole, userCollection, unlockSession, logout } = useAuth();
+    const {
+        currentUser, userRole, userCollection, unlockSession, logout,
+        login: signIn,
+    } = useAuth();
     const { isOnline, saveToIndexedDB, getFromIndexedDB } = useSync();
 
     const auth = getAuth();
@@ -691,33 +693,13 @@ export default function Login() {
             if (auth.currentUser) {
                 await signOut(auth);
             }
-            const result = await signInToSupabase(email, password);
+            const result = await signIn(email, password);
             if (result.status !== 'linked' || !result.user || !result.session) {
                 throw new Error('Supabase Auth is not configured for this app.');
             }
-
-            const preferred = (() => {
-                try {
-                    return JSON.parse(localStorage.getItem(`active_school_${result.user.id}`) || 'null');
-                } catch {
-                    return null;
-                }
-            })();
-            const membership = chooseActiveMembership(result.memberships, preferred)
-                || result.memberships[0];
+            const membership = result.activeMembership;
             if (!membership) {
                 throw new Error('No approved school membership exists for this account.');
-            }
-            try {
-                localStorage.setItem(
-                    `active_school_${result.user.id}`,
-                    JSON.stringify({
-                        source_project: membership.source_project,
-                        school_id: membership.school_id,
-                    })
-                );
-            } catch (storageError) {
-                console.warn('Could not save the selected school:', storageError);
             }
 
             const role = membership.role;
