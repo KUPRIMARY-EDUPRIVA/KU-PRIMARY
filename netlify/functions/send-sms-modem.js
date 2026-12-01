@@ -1,19 +1,19 @@
 const { withCors } = require('./_lib/cors');
+const { authorizeSchoolSms } = require('./_lib/platformBilling');
+const { requireAuth, errorResponse } = require('./_lib/chatbotAuth');
+const { getSchoolSmsProvider } = require('./_lib/smsProviderSettings');
 // netlify/functions/send-sms-modem.js
 // Server-side bridge for USB / GSM modems.
 //
-// Env vars expected on the Netlify site:
-//   SMS_MODEM_PORT   e.g. /dev/ttyUSB0 (Linux) or COM3 (Windows)
-//   SMS_MODEM_BAUD   e.g. 9600
-//   SMS_MODEM_PIN    optional SIM PIN
-//
-// This stub returns a well-formed shape so the front-end can be developed
-// in parallel. Replace `sendThroughModem()` with serialport + AT-command code.
+// Netlify functions cannot access a modem plugged into a user's desktop.
+// A local modem gateway is required before this transport can send messages.
 
 const SMS_MODEM_PORT = process.env.SMS_MODEM_PORT || '';
-const SMS_MODEM_BAUD = parseInt(process.env.SMS_MODEM_BAUD || '9600', 10);
 
 const ALLOWED_ORIGIN = process.env.ALLOWED_ORIGIN || '*';
+const SMS_ROLES = new Set([
+    'admin', 'school-admin', 'user', 'principal', 'finance', 'headteacher', 'deputy-headteacher'
+]);
 
 const json = (statusCode, body) => ({
     statusCode,
@@ -25,26 +25,47 @@ const json = (statusCode, body) => ({
     body: JSON.stringify(body)
 });
 
-// ------------------------------------------------------------
-// Replace this with real serialport code.
-// ------------------------------------------------------------
 async function getModemStatus() {
     if (!SMS_MODEM_PORT) {
         return { connected: false, port: '', signal: 0, error: 'SMS_MODEM_PORT not set' };
     }
-    // TODO: open serial port, send "AT+CSQ" and read signal.
     return {
-        connected: true,           // assume reachable if the port is configured
+        connected: false,
         port: SMS_MODEM_PORT,
-        signal: 80
+        signal: 0,
+        error: 'The Netlify modem transport is not implemented. Connect a supported local modem gateway.'
     };
 }
 
-async function sendThroughModem(number, message) {
-    // TODO: open serial port, switch to TEXT mode (AT+CMGF=1),
-    // send AT+CMGS="<number>", write message, terminate with 0x1A.
-    // For now, simulate success.
-    return { success: true };
+async function sendThroughModem() {
+    throw new Error('The Netlify modem transport is not implemented. No SMS was sent.');
+}
+
+async function authorizeLocalModem(event, schoolId, dependencies = {}) {
+    const authorize = dependencies.authorizeSchoolSms || authorizeSchoolSms;
+    const authenticate = dependencies.requireAuth || requireAuth;
+    const getProvider = dependencies.getSchoolSmsProvider || getSchoolSmsProvider;
+    let actor;
+    try {
+        actor = await authorize(event, { schoolId });
+    } catch (error) {
+        if (error.statusCode !== 401) throw error;
+        actor = await authenticate(event);
+    }
+
+    const role = String(actor.role || '').trim().toLowerCase().replace(/[\s_]+/g, '-');
+    if (actor.schoolId !== schoolId || !SMS_ROLES.has(role)) {
+        throw Object.assign(new Error('You are not authorized to use this school modem.'), {
+            statusCode: 403
+        });
+    }
+
+    const provider = await getProvider({ schoolId });
+    if (provider !== 'local_sim') {
+        throw Object.assign(new Error('This school is not configured for local SIM or modem SMS.'), {
+            statusCode: 409
+        });
+    }
 }
 
 exports.handler = async (event) => {
@@ -66,6 +87,14 @@ exports.handler = async (event) => {
     catch { return json(400, { error: 'Invalid JSON' }); }
 
     const action = payload.action || 'send';
+    const schoolId = typeof payload.schoolId === 'string' ? payload.schoolId.trim() : '';
+    if (!schoolId) return json(400, { error: 'schoolId is required' });
+    try {
+        await authorizeLocalModem(event, schoolId);
+    } catch (error) {
+        console.error('send-sms-modem authorization failed:', error.message);
+        return errorResponse(error);
+    }
 
     if (action === 'status') {
         try {
@@ -107,3 +136,4 @@ exports.handler = async (event) => {
 };
 
 exports.handler = withCors(exports.handler);
+exports._test = { authorizeLocalModem };

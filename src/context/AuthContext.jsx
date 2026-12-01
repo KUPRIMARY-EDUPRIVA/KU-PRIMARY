@@ -66,7 +66,9 @@ export function AuthProvider({ children }) {
         process.env.REACT_APP_SUPABASE_URL && process.env.REACT_APP_SUPABASE_ANON_KEY
     ));
 
-    const { isOnline, saveToIndexedDB, getFromIndexedDB, addToSyncQueue } = useSync();
+    const {
+        isOnline, saveToIndexedDB, getFromIndexedDB, addToSyncQueue, clearGreeting,
+    } = useSync();
 
     const mountedRef = useRef(true);
     const activeMembershipRef = useRef(null);
@@ -634,6 +636,7 @@ export function AuthProvider({ children }) {
                 if (supabaseSignOutError) throw supabaseSignOutError;
             }
             if (auth.currentUser) await signOut(auth);
+            await clearGreeting();
             setCurrentUser(null);
             setUserData(null);
             setUserRole(null);
@@ -651,7 +654,7 @@ export function AuthProvider({ children }) {
             console.error('Logout error:', e);
             throw e;
         }
-    }, [currentUser, userCollection, userData, userRole, isOnline, supabaseSession]);
+    }, [currentUser, userCollection, userData, userRole, isOnline, supabaseSession, clearGreeting]);
 
     const value = {
         currentUser,

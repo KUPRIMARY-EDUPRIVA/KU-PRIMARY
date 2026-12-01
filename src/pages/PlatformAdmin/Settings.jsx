@@ -1,155 +1,214 @@
-// src/pages/PlatformAdmin/Settings.jsx
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import Layout from '../../components/Layout/Layout';
 import LoadingSpinner from '../../components/Common/LoadingSpinner';
+import { getLegalDocuments, saveLegalDocument } from '../../services/legalDocuments';
+import { showAppNotice } from '../../utils/appNotice';
+
+const DOCUMENT_TYPES = [
+    { type: 'terms', label: 'Terms and Conditions' },
+    { type: 'privacy', label: 'Privacy Notice' },
+];
 
 export default function PlatformSettings() {
-    const { userData, currentUser } = useAuth();
-    const [loading, setLoading] = useState(false);
-    const [settings, setSettings] = useState({
-        systemName: 'EDUPRIVA',
-        systemEmail: 'admin@edupriva.com',
-        maintenanceMode: false,
-        allowRegistration: true,
-        defaultSubscriptionDays: 30
-    });
+    const { currentUser } = useAuth();
+    const [documents, setDocuments] = useState({});
+    const [activeType, setActiveType] = useState('terms');
+    const [loading, setLoading] = useState(true);
+    const [saving, setSaving] = useState(false);
+    const [error, setError] = useState('');
 
-    const handleSave = async (e) => {
-        e.preventDefault();
-        setLoading(true);
+    useEffect(() => {
+        let active = true;
+        getLegalDocuments()
+            .then((rows) => {
+                if (!active) return;
+                setDocuments(Object.fromEntries(rows.map((row) => [row.document_type, row])));
+                setError('');
+            })
+            .catch((loadError) => {
+                if (!active) return;
+                setError(loadError.message || 'Could not load legal documents.');
+            })
+            .finally(() => {
+                if (active) setLoading(false);
+            });
+        return () => { active = false; };
+    }, []);
+
+    const activeDocument = documents[activeType] || {
+        title: DOCUMENT_TYPES.find(({ type }) => type === activeType)?.label || '',
+        content: '',
+    };
+
+    const updateDocument = (field, value) => {
+        setDocuments((current) => ({
+            ...current,
+            [activeType]: { ...activeDocument, [field]: value },
+        }));
+    };
+
+    const handleSave = async (event) => {
+        event.preventDefault();
+        setSaving(true);
         try {
-            // Save settings logic here
-            // This would typically save to Firestore
-            console.log('Settings saved:', settings);
-            alert('Settings saved successfully!');
-        } catch (error) {
-            console.error('Error saving settings:', error);
-            alert('Failed to save settings');
+            const saved = await saveLegalDocument({
+                documentType: activeType,
+                title: activeDocument.title,
+                content: activeDocument.content,
+                userId: currentUser?.uid,
+            });
+            setDocuments((current) => ({ ...current, [activeType]: saved }));
+            showAppNotice(`${saved.title} saved and published.`, 'success');
+        } catch (saveError) {
+            console.error('Platform legal document save failed:', saveError);
+            showAppNotice(saveError.message || 'Could not save this document.', 'error');
         } finally {
-            setLoading(false);
+            setSaving(false);
         }
     };
 
-    if (loading) {
-        return <LoadingSpinner fullScreen text="Loading settings..." />;
-    }
+    if (loading) return <LoadingSpinner fullScreen text="Loading platform settings..." />;
 
     return (
-        <Layout title="Platform Settings">
-            <div style={{ padding: '20px' }}>
-                <div style={{
-                    background: 'white',
-                    borderRadius: '12px',
-                    padding: '25px',
+        <Layout title="Platform Legal Documents">
+            <main style={{ maxWidth: 1050, margin: '0 auto', padding: '12px 0 36px' }}>
+                <section style={{
+                    background: '#fff',
+                    borderRadius: 16,
+                    padding: 'clamp(18px, 4vw, 30px)',
                     boxShadow: 'var(--shadow)',
-                    maxWidth: '800px',
-                    margin: '0 auto'
                 }}>
-                    <h2 style={{ marginBottom: '20px', color: 'var(--secondary)' }}>
-                        <i className="fas fa-cog"></i> Platform Settings
-                    </h2>
-                    
-                    <form onSubmit={handleSave}>
-                        <div style={{ marginBottom: '20px' }}>
-                            <label style={{ display: 'block', fontWeight: '600', marginBottom: '5px' }}>
-                                System Name
-                            </label>
-                            <input
-                                type="text"
-                                value={settings.systemName}
-                                onChange={(e) => setSettings({...settings, systemName: e.target.value})}
-                                style={{
-                                    width: '100%',
-                                    padding: '10px 15px',
-                                    border: '2px solid var(--border)',
-                                    borderRadius: '8px',
-                                    fontSize: '14px'
-                                }}
-                            />
-                        </div>
+                    <h1 style={{ margin: 0, color: '#172554', fontSize: 24 }}>
+                        Login Terms & Privacy Content
+                    </h1>
+                    <p style={{ color: '#667085', lineHeight: 1.6 }}>
+                        Edit the public documents linked from the login and registration screens. Text is stored as plain text and published immediately after saving.
+                    </p>
 
-                        <div style={{ marginBottom: '20px' }}>
-                            <label style={{ display: 'block', fontWeight: '600', marginBottom: '5px' }}>
-                                System Email
-                            </label>
-                            <input
-                                type="email"
-                                value={settings.systemEmail}
-                                onChange={(e) => setSettings({...settings, systemEmail: e.target.value})}
-                                style={{
-                                    width: '100%',
-                                    padding: '10px 15px',
-                                    border: '2px solid var(--border)',
-                                    borderRadius: '8px',
-                                    fontSize: '14px'
-                                }}
-                            />
+                    {error && (
+                        <div role="alert" style={{
+                            background: '#fff1f0',
+                            border: '1px solid #fecdca',
+                            borderRadius: 9,
+                            color: '#b42318',
+                            padding: 14,
+                            marginBottom: 16,
+                        }}>
+                            {error}
+                            {error.includes('Phase 9') && (
+                                <p style={{ marginBottom: 0 }}>
+                                    Apply <code>migration/phase-9/platform-sms-quota-and-legal-documents.sql</code> in Supabase first.
+                                </p>
+                            )}
                         </div>
+                    )}
 
-                        <div style={{ marginBottom: '20px' }}>
-                            <label style={{ display: 'block', fontWeight: '600', marginBottom: '5px' }}>
-                                Default Trial Days
-                            </label>
-                            <input
-                                type="number"
-                                value={settings.defaultSubscriptionDays}
-                                onChange={(e) => setSettings({...settings, defaultSubscriptionDays: parseInt(e.target.value)})}
-                                style={{
-                                    width: '100%',
-                                    padding: '10px 15px',
-                                    border: '2px solid var(--border)',
-                                    borderRadius: '8px',
-                                    fontSize: '14px'
-                                }}
-                            />
-                        </div>
+                    {!error && (
+                        <>
+                            <div role="tablist" aria-label="Legal document type" style={{
+                                display: 'flex',
+                                gap: 10,
+                                flexWrap: 'wrap',
+                                margin: '20px 0',
+                            }}>
+                                {DOCUMENT_TYPES.map(({ type, label }) => (
+                                    <button
+                                        key={type}
+                                        type="button"
+                                        role="tab"
+                                        aria-selected={activeType === type}
+                                        onClick={() => setActiveType(type)}
+                                        style={{
+                                            border: activeType === type ? '1px solid #14b8a6' : '1px solid #d0d5dd',
+                                            borderRadius: 999,
+                                            padding: '10px 16px',
+                                            background: activeType === type ? '#ecfdf9' : '#fff',
+                                            color: '#0f3b4a',
+                                            fontWeight: 700,
+                                            cursor: 'pointer',
+                                        }}
+                                    >
+                                        {label}
+                                    </button>
+                                ))}
+                            </div>
 
-                        <div style={{ marginBottom: '20px' }}>
-                            <label style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer' }}>
-                                <input
-                                    type="checkbox"
-                                    checked={settings.maintenanceMode}
-                                    onChange={(e) => setSettings({...settings, maintenanceMode: e.target.checked})}
-                                    style={{ width: '18px', height: '18px' }}
-                                />
-                                <span style={{ fontWeight: '600' }}>Maintenance Mode</span>
-                            </label>
-                        </div>
+                            <form onSubmit={handleSave}>
+                                <label style={{ display: 'block', marginBottom: 16, fontWeight: 700, color: '#344054' }}>
+                                    Document title
+                                    <input
+                                        required
+                                        maxLength={160}
+                                        value={activeDocument.title}
+                                        onChange={(event) => updateDocument('title', event.target.value)}
+                                        style={{
+                                            display: 'block',
+                                            width: '100%',
+                                            boxSizing: 'border-box',
+                                            marginTop: 6,
+                                            padding: 12,
+                                            border: '1px solid #d0d5dd',
+                                            borderRadius: 8,
+                                            font: 'inherit',
+                                        }}
+                                    />
+                                </label>
+                                <label style={{ display: 'block', marginBottom: 8, fontWeight: 700, color: '#344054' }}>
+                                    Document content
+                                    <textarea
+                                        required
+                                        maxLength={50000}
+                                        rows={18}
+                                        value={activeDocument.content}
+                                        onChange={(event) => updateDocument('content', event.target.value)}
+                                        style={{
+                                            display: 'block',
+                                            width: '100%',
+                                            boxSizing: 'border-box',
+                                            marginTop: 6,
+                                            padding: 12,
+                                            border: '1px solid #d0d5dd',
+                                            borderRadius: 8,
+                                            font: 'inherit',
+                                            lineHeight: 1.6,
+                                            resize: 'vertical',
+                                        }}
+                                    />
+                                </label>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', color: '#667085', fontSize: 12 }}>
+                                    <span>{activeDocument.content.length.toLocaleString('en-KE')} / 50,000 characters</span>
+                                    <span>
+                                        {activeDocument.updated_at
+                                            ? `Last saved ${new Date(activeDocument.updated_at).toLocaleString('en-KE')}`
+                                            : 'Starter draft'}
+                                    </span>
+                                </div>
+                                <button
+                                    type="submit"
+                                    disabled={saving}
+                                    style={{
+                                        marginTop: 18,
+                                        border: 0,
+                                        borderRadius: 8,
+                                        padding: '12px 18px',
+                                        background: '#0f766e',
+                                        color: '#fff',
+                                        fontWeight: 700,
+                                        cursor: saving ? 'wait' : 'pointer',
+                                    }}
+                                >
+                                    {saving ? 'Saving…' : 'Save and publish'}
+                                </button>
+                            </form>
 
-                        <div style={{ marginBottom: '20px' }}>
-                            <label style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer' }}>
-                                <input
-                                    type="checkbox"
-                                    checked={settings.allowRegistration}
-                                    onChange={(e) => setSettings({...settings, allowRegistration: e.target.checked})}
-                                    style={{ width: '18px', height: '18px' }}
-                                />
-                                <span style={{ fontWeight: '600' }}>Allow New School Registration</span>
-                            </label>
-                        </div>
-
-                        <button
-                            type="submit"
-                            style={{
-                                padding: '12px 24px',
-                                background: 'var(--primary)',
-                                color: 'white',
-                                border: 'none',
-                                borderRadius: '8px',
-                                fontSize: '16px',
-                                fontWeight: '600',
-                                cursor: 'pointer',
-                                transition: 'all 0.3s'
-                            }}
-                            onMouseEnter={(e) => e.currentTarget.style.background = 'var(--primary-dark)'}
-                            onMouseLeave={(e) => e.currentTarget.style.background = 'var(--primary)'}
-                        >
-                            <i className="fas fa-save"></i> Save Settings
-                        </button>
-                    </form>
-                </div>
-            </div>
+                            <p style={{ margin: '18px 0 0', color: '#8a4b08', fontSize: 13, lineHeight: 1.5 }}>
+                                The initial database text is a draft. Have the terms and privacy notice reviewed and completed before relying on them as legal documents.
+                            </p>
+                        </>
+                    )}
+                </section>
+            </main>
         </Layout>
     );
 }

@@ -3,10 +3,8 @@
 // Merged Communications page:
 //   • Parent / student messages  (personalized with {{studentName}}, {{feeBalance}}, …)
 //   • Teacher messages           (personalized with {{teacherName}}, {{teacherSubject}}, …)
-//   • Transport routing:
-//       - Android app  → native SIM bridge (deviceSms.js)
-//       - Mobile web   → HTTP SMS gateway (sms_gateway config)
-//       - Desktop web  → USB / GSM modem (POST /api/send-sms-modem)
+//   • Cloud providers → authenticated Netlify functions
+//   • Local SIM       → Android Capacitor plugin or Electron serial-port bridge
 //
 // Flow: audience toggle → recipients → compose → preview → send
 //
@@ -37,13 +35,18 @@ import './Communications.css';
 const MAX_RECIPIENTS_PER_CAMPAIGN = 100;
 
 const SMS_BATCH_SIZE = 30;
-const SMS_PART_LENGTH = 160;
 
 // Transport used to physically dispatch each SMS.
 const TRANSPORT = {
     NATIVE: 'android-native',   // Android WebView bridge (device SIM)
     GATEWAY: 'http-gateway',    // Remote HTTP SMS gateway
     MODEM: 'usb-modem'          // Server-side USB / GSM modem
+};
+
+const SMS_PROVIDER_LABELS = {
+    africastalking: "Africa's Talking",
+    celcom: 'Celcom',
+    local_sim: 'Local SIM / modem'
 };
 
 /* ============================================================
@@ -144,6 +147,9 @@ const formatTimestamp = (timestamp) => {
 
 const detectEnvironment = () => {
     if (isDeviceSmsAvailable()) return TRANSPORT.NATIVE;
+    if (typeof window !== 'undefined' && window.eduprivaDesktop?.isDesktop) {
+        return TRANSPORT.MODEM;
+    }
     if (typeof navigator === 'undefined') return TRANSPORT.MODEM;
     const ua = navigator.userAgent || '';
     const isMobileUA = /Android|iPhone|iPad|iPod|Mobile|Windows Phone|BlackBerry|Opera Mini/i.test(ua);
@@ -184,12 +190,11 @@ export default function Communication() {
     const [modemStatus, setModemStatus] = useState({
         available: false, port: '', signal: 0, checked: false
     });
+    const [modemPorts, setModemPorts] = useState([]);
+    const [selectedModemPort, setSelectedModemPort] = useState('');
 
-    /* ---------- Transport: HTTP gateway ---------- */
-    const [gatewayStatus, setGatewayStatus] = useState('disconnected');
-    const [gatewayConfig, setGatewayConfig] = useState({
-        apiUrl: '', apiKey: '', deviceId: '', defaultSender: ''
-    });
+    /* ---------- Transport: configured school provider ---------- */
+    const [smsProvider, setSmsProvider] = useState('');
 
     /* ---------- Send state ---------- */
     const [sending, setSending] = useState(false);
@@ -232,10 +237,27 @@ export default function Communication() {
         setLoading(true);
         setLoadError('');
         try {
+            const providerHeaders = {};
+            if (currentUser) {
+                providerHeaders.Authorization = `Bearer ${await currentUser.getIdToken()}`;
+            }
+            const providerResponse = await fetchNetlifyFunction(
+                `sms-provider-settings?schoolId=${encodeURIComponent(schoolId)}`,
+                { headers: providerHeaders }
+            );
+            const providerResult = await providerResponse.json().catch(() => ({}));
+            if (
+                !providerResponse.ok
+                || providerResult.success !== true
+                || !SMS_PROVIDER_LABELS[providerResult.provider]
+            ) {
+                throw new Error(providerResult.error || 'Unable to load the school SMS provider setting.');
+            }
+
             const [
                 schoolSnap, loadedStudents, teacherSnap,
                 balanceSnap, scoreSnap, historySnap,
-                templateSnap, gatewaySnap
+                templateSnap
             ] = await Promise.all([
                 getDoc(doc(db, 'schools', schoolId)),
                 loadStudentRoster(schoolId),
@@ -243,9 +265,9 @@ export default function Communication() {
                 getDocs(query(collection(db, 'student_balances'), where('schoolId', '==', schoolId))),
                 getDocs(query(collection(db, 'student_scores'), where('schoolId', '==', schoolId))),
                 getDocs(query(collection(db, 'sms_history'), where('schoolId', '==', schoolId))),
-                getDocs(query(collection(db, 'sms_templates'), where('schoolId', '==', schoolId))),
-                getDoc(doc(db, 'sms_gateway', schoolId)).catch(() => null)
+                getDocs(query(collection(db, 'sms_templates'), where('schoolId', '==', schoolId)))
             ]);
+            setSmsProvider(providerResult.provider);
 
             const schoolData = schoolSnap.exists() ? schoolSnap.data() : {};
             const activeStudents = loadedStudents
@@ -287,48 +309,44 @@ export default function Communication() {
                 .map((item) => ({ id: item.id, ...item.data() }))
                 .sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''))));
 
-            if (gatewaySnap && gatewaySnap.exists()) {
-                const g = gatewaySnap.data();
-                setGatewayStatus(g.status || (g.apiUrl ? 'connected' : 'disconnected'));
-                setGatewayConfig({
-                    apiUrl: g.apiUrl || '',
-                    apiKey: g.apiKey || '',
-                    deviceId: g.deviceId || '',
-                    defaultSender: g.defaultSender || ''
-                });
-            }
         } catch (error) {
             console.error('[Communications] load failed:', error);
             setLoadError(error?.message || 'Unable to load school communication data.');
         } finally {
             setLoading(false);
         }
-    }, [schoolId, isAdmin, userData]);
+    }, [schoolId, isAdmin, userData, currentUser]);
 
     useEffect(() => { loadData(); }, [loadData]);
 
     /* Modem status check (desktop only) */
     useEffect(() => {
-        if (detectedTransport.current !== TRANSPORT.MODEM) return;
+        if (smsProvider !== 'local_sim' || detectedTransport.current !== TRANSPORT.MODEM) return;
         checkModemStatus();
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, []);
+    }, [smsProvider]);
 
     const checkModemStatus = async () => {
         try {
-            const res = await fetchNetlifyFunction('send-sms-modem', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ action: 'status' })
-            });
-            const data = await res.json().catch(() => ({}));
+            const desktop = window.eduprivaDesktop;
+            if (!desktop?.isDesktop) throw new Error('Desktop modem access is unavailable in this client.');
+            const ports = await desktop.listModems();
+            const availablePorts = Array.isArray(ports) ? ports : [];
+            setModemPorts(availablePorts);
+            setSelectedModemPort((current) => (
+                availablePorts.some((port) => port.path === current)
+                    ? current
+                    : availablePorts[0]?.path || ''
+            ));
             setModemStatus({
-                available: !!data.connected,
-                port: data.port || '',
-                signal: data.signal || 0,
+                available: availablePorts.length > 0,
+                port: availablePorts[0]?.path || '',
+                signal: 0,
                 checked: true
             });
         } catch {
+            setModemPorts([]);
+            setSelectedModemPort('');
             setModemStatus({ available: false, port: '', signal: 0, checked: true });
         }
     };
@@ -436,6 +454,9 @@ export default function Communication() {
         : selectedStudentIds.length;
 
     const selectedSim = sims.find((sim) => String(sim.subscriptionId) === selectedSimId);
+    const activeTransport = smsProvider === 'local_sim'
+        ? detectedTransport.current
+        : TRANSPORT.GATEWAY;
 
     /* ============================================================
        SIM detection
@@ -610,30 +631,24 @@ export default function Communication() {
     };
 
     const sendBatchViaModem = async (items) => {
-        const res = await fetchNetlifyFunction('send-sms-modem', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                action: 'send',
-                numbers: items.map((i) => normalizePhone(i.phone)),
-                message: items[0]?.message || '',
-                schoolId,
-                sender: gatewayConfig.defaultSender || school.name || ''
-            })
-        });
-        if (!res.ok) {
-            const text = await res.text().catch(() => '');
-            throw new Error(`Modem endpoint ${res.status}: ${text || 'unknown'}`);
+        const desktop = window.eduprivaDesktop;
+        if (!desktop?.isDesktop || !selectedModemPort) {
+            throw new Error('Select an available local modem before sending.');
         }
-        const data = await res.json().catch(() => ({}));
-        // data.results: [{ number, success, error? }] — merge by index.
-        if (Array.isArray(data.results)) {
-            return items.map((item, i) => {
-                const r = data.results[i] || {};
-                return { ...item, success: r.success !== false, error: r.error };
-            });
+        const results = [];
+        for (const item of items) {
+            try {
+                const result = await desktop.sendSms({
+                    portPath: selectedModemPort,
+                    phoneNumber: normalizePhone(item.phone),
+                    message: item.message
+                });
+                results.push({ ...item, success: result?.submitted === true });
+            } catch (error) {
+                results.push({ ...item, success: false, error: error.message });
+            }
         }
-        return items.map((item) => ({ ...item, success: data.success !== false }));
+        return results;
     };
 
     const sendBatchViaGateway = async (items) => {
@@ -643,8 +658,10 @@ export default function Communication() {
                 'Content-Type': 'application/json'
             },
             body: JSON.stringify({
-                numbers: items.map((i) => normalizePhone(i.phone)),
-                message: items[0]?.message || '',
+                messages: items.map((item) => ({
+                    number: normalizePhone(item.phone),
+                    message: item.message
+                })),
                 schoolId
             })
         };
@@ -663,7 +680,7 @@ export default function Communication() {
     };
 
     const dispatchBatch = async (items) => {
-        switch (detectedTransport.current) {
+        switch (activeTransport) {
             case TRANSPORT.NATIVE:  return sendBatchViaNative(items);
             case TRANSPORT.MODEM:   return sendBatchViaModem(items);
             case TRANSPORT.GATEWAY:
@@ -676,9 +693,12 @@ export default function Communication() {
        ============================================================ */
 
     const handleSend = async () => {
-        const transport = detectedTransport.current;
+        const transport = activeTransport;
 
         /* Validation */
+        if (!SMS_PROVIDER_LABELS[smsProvider]) {
+            return notify('The school SMS provider setting is unavailable. Contact the Platform Super Admin.', 'error');
+        }
         if (!selectedCount) {
             return notify(`Select at least one ${recipientKind === 'teachers' ? 'teacher' : 'student'}.`, 'error');
         }
@@ -693,8 +713,8 @@ export default function Communication() {
         if (transport === TRANSPORT.MODEM && !modemStatus.available) {
             return notify('Modem not detected. Connect a USB / GSM modem and refresh.', 'error');
         }
-        if (transport === TRANSPORT.GATEWAY && gatewayStatus !== 'connected') {
-            return notify('SMS gateway is not connected. Check the gateway settings.', 'error');
+        if (smsProvider === 'local_sim' && transport === TRANSPORT.GATEWAY) {
+            return notify('Local SIM SMS requires the EduPriva Android app or a desktop computer with a connected GSM modem.', 'error');
         }
 
         /* Build recipient list */
@@ -719,7 +739,7 @@ export default function Communication() {
             ? `this Android device's SIM (${selectedSim?.displayName || 'SIM'})`
             : transport === TRANSPORT.MODEM
                 ? `the attached modem${modemStatus.port ? ` (${modemStatus.port})` : ''}`
-                : 'the SMS gateway';
+                : 'the school SMS service';
         if (!window.confirm(
             `Send ${recipients.length} personalized SMS message(s) via ${transportLabel}? SMS charges may apply.`
         )) return;
@@ -788,6 +808,7 @@ export default function Communication() {
                 createdBy: currentUser?.uid || '',
                 createdByName: userData?.fullName || userData?.firstName || currentUser?.email || 'School admin',
                 transport,
+                provider: smsProvider,
                 recipientKind,
                 simName: transport === TRANSPORT.NATIVE ? (selectedSim?.displayName || '') : '',
                 simSlot: transport === TRANSPORT.NATIVE ? (selectedSim?.slotIndex ?? null) : null,
@@ -852,7 +873,7 @@ export default function Communication() {
         );
     }
 
-    const transport = detectedTransport.current;
+    const transport = activeTransport;
 
     /* ============================================================
        Render — new order: toggle → recipients → compose → preview → send
@@ -871,7 +892,7 @@ export default function Communication() {
                             <i className={`fas ${transport === TRANSPORT.NATIVE ? 'fa-mobile-alt' : transport === TRANSPORT.MODEM ? 'fa-plug' : 'fa-globe'}`} aria-hidden="true" />
                             {transport === TRANSPORT.NATIVE ? 'Android device SIM'
                                 : transport === TRANSPORT.MODEM ? 'USB / GSM modem'
-                                : 'HTTP SMS gateway'}
+                                : 'SMS service'}
                         </span>
                         <button type="button" className="btn btn-outline" onClick={loadData}>
                             <i className="fas fa-sync-alt" aria-hidden="true" /> Refresh
@@ -1120,19 +1141,32 @@ export default function Communication() {
 
                                 {transport === TRANSPORT.MODEM && (
                                     <label>
-                                        Modem status
+                                        Desktop modem
                                         <div className="communications-sim-select">
-                                            <span className={`communications-env-badge ${modemStatus.available ? 'gateway' : 'modem'}`}>
-                                                <i className={`fas ${modemStatus.available ? 'fa-check-circle' : 'fa-times-circle'}`} aria-hidden="true" />
-                                                {modemStatus.available
-                                                    ? `Connected${modemStatus.port ? ` (${modemStatus.port})` : ''}`
-                                                    : 'Not detected'}
-                                            </span>
+                                            <select
+                                                value={selectedModemPort}
+                                                onChange={(event) => {
+                                                    setSelectedModemPort(event.target.value);
+                                                    setModemStatus((status) => ({
+                                                        ...status,
+                                                        port: event.target.value
+                                                    }));
+                                                }}
+                                                disabled={!modemPorts.length}
+                                            >
+                                                {!modemPorts.length && <option value="">No modem ports detected</option>}
+                                                {modemPorts.map((port) => (
+                                                    <option key={port.path} value={port.path}>
+                                                        {port.path}{port.manufacturer ? ` — ${port.manufacturer}` : ''}
+                                                    </option>
+                                                ))}
+                                            </select>
                                             <button type="button" className="btn btn-outline"
                                                 onClick={checkModemStatus}>
                                                 <i className="fas fa-sync" aria-hidden="true" /> Refresh
                                             </button>
                                         </div>
+                                        <small>SMS is sent directly through the selected modem on this desktop.</small>
                                     </label>
                                 )}
 
@@ -1314,7 +1348,14 @@ export default function Communication() {
                                     </button>
                                     <button type="button" className="btn btn-primary"
                                         onClick={handleSend}
-                                        disabled={sending || !selectedCount}>
+                                        disabled={
+                                            sending
+                                            || !selectedCount
+                                            || (smsProvider === 'local_sim' && transport === TRANSPORT.GATEWAY)
+                                            || (smsProvider === 'local_sim' && transport === TRANSPORT.NATIVE && !selectedSim)
+                                            || (smsProvider === 'local_sim' && transport === TRANSPORT.MODEM
+                                                && (!modemStatus.available || !selectedModemPort))
+                                        }>
                                         <i className={`fas ${sending ? 'fa-spinner fa-spin' : 'fa-paper-plane'}`} aria-hidden="true" />
                                         {sending ? 'Sending…' : `Send SMS${selectedCount ? ` (${selectedCount})` : ''}`}
                                     </button>
@@ -1328,10 +1369,10 @@ export default function Communication() {
                                     <span>No USB / GSM modem detected on this machine. Connect the modem and refresh.</span>
                                 </div>
                             )}
-                            {transport === TRANSPORT.GATEWAY && gatewayStatus !== 'connected' && (
+                            {smsProvider === 'local_sim' && transport === TRANSPORT.GATEWAY && (
                                 <div className="communications-alert warning" style={{ marginTop: 12 }}>
                                     <i className="fas fa-exclamation-triangle" aria-hidden="true" />
-                                    <span>SMS gateway is not connected. Check the gateway settings in Firestore (<code>sms_gateway/{schoolId}</code>).</span>
+                                    <span>Local SIM SMS requires the EduPriva Android app or a desktop computer with a connected GSM modem.</span>
                                 </div>
                             )}
                         </section>

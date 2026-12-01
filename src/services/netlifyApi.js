@@ -1,10 +1,7 @@
 // src/services/netlifyApi.js
 import { Capacitor, CapacitorHttp } from '@capacitor/core';
 
-const NETLIFY_FUNCTIONS_ORIGIN = (
-    process.env.REACT_APP_NETLIFY_FUNCTIONS_URL
-    || `${window.location.origin}/.netlify/functions`
-).replace(/\/+$/, '');
+const NETLIFY_FUNCTIONS_ORIGIN = 'https://main.edupriva.top/.netlify/functions';
 
 const FUNCTION_ALIASES = {
     '/api/': '',
@@ -13,13 +10,18 @@ const FUNCTION_ALIASES = {
 
 export function netlifyFunctionUrl(path) {
     const input = String(path || '').trim();
+    const queryIndex = input.indexOf('?');
+    const functionPath = queryIndex < 0 ? input : input.slice(0, queryIndex);
+    const queryString = queryIndex < 0 ? '' : input.slice(queryIndex + 1);
     const prefix = Object.keys(FUNCTION_ALIASES)
-        .find((candidate) => input.startsWith(candidate));
-    const functionName = prefix ? input.slice(prefix.length) : input.replace(/^\/+/, '');
+        .find((candidate) => functionPath.startsWith(candidate));
+    const functionName = prefix
+        ? functionPath.slice(prefix.length)
+        : functionPath.replace(/^\/+/, '');
     if (!/^[a-z0-9][a-z0-9-]*$/i.test(functionName)) {
         throw new Error(`Invalid Netlify function name: ${input}`);
     }
-    return `${NETLIFY_FUNCTIONS_ORIGIN}/${functionName}`;
+    return `${NETLIFY_FUNCTIONS_ORIGIN}/${functionName}${queryString ? `?${queryString}` : ''}`;
 }
 
 export function fetchNetlifyFunction(path, options) {

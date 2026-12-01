@@ -8,6 +8,10 @@ function providerError(message, statusCode = 502) {
   return Object.assign(new Error(message), { statusCode });
 }
 
+function uncertainProviderError(message) {
+  return Object.assign(providerError(message), { smsDeliveryUncertain: true });
+}
+
 function normalizePhone(value) {
   const digits = String(value || "").replace(/\D/g, "");
   if (digits.startsWith("254")) return digits;
@@ -36,18 +40,32 @@ function validateMessage(message) {
   return value;
 }
 
+function validateDeliveries(numbers, message, deliveries) {
+  if (Array.isArray(deliveries)) {
+    if (deliveries.length < 1 || deliveries.length > 30) {
+      throw Object.assign(new Error("Provide 1 to 30 SMS deliveries."), { statusCode: 400 });
+    }
+    return deliveries.map((delivery) => ({
+      number: validateNumbers([delivery?.number ?? delivery?.phoneNumber])[0],
+      message: validateMessage(delivery?.message),
+    }));
+  }
+  const text = validateMessage(message);
+  return validateNumbers(numbers).map((number) => ({ number, message: text }));
+}
+
 async function readJsonResponse(response) {
   try {
     return await response.json();
   } catch {
-    throw providerError("SMS provider returned an invalid response.");
+    throw uncertainProviderError("SMS provider returned an invalid response.");
   }
 }
 
-function celcomResultRows(data, numbers) {
+function celcomResultRows(data, deliveries) {
   const responses = Array.isArray(data?.responses) ? data.responses : [];
   const remaining = [...responses];
-  return numbers.map((number, index) => {
+  return deliveries.map(({ number }, index) => {
     const numberIndex = remaining.findIndex(
       (item) => normalizePhone(item?.mobile) === number,
     );
@@ -64,12 +82,17 @@ function celcomResultRows(data, numbers) {
   });
 }
 
-async function sendWithCelcom({ numbers, message, env = process.env, fetchImpl = fetch }) {
+async function sendWithCelcom({
+  numbers,
+  message,
+  deliveries: requestedDeliveries,
+  env = process.env,
+  fetchImpl = fetch,
+}) {
   if (!env.CELCOM_SMS_API_KEY || !env.CELCOM_SMS_PARTNER_ID || !env.CELCOM_SMS_SHORTCODE) {
     throw providerError("Celcom SMS is not configured on the server.", 503);
   }
-  const recipients = validateNumbers(numbers);
-  const text = validateMessage(message);
+  const deliveries = validateDeliveries(numbers, message, requestedDeliveries);
   const apiUrl = env.CELCOM_SMS_API_URL || CELCOM_DEFAULT_URL;
   let endpoint;
   try {
@@ -87,8 +110,8 @@ async function sendWithCelcom({ numbers, message, env = process.env, fetchImpl =
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        count: recipients.length,
-        smslist: recipients.map((mobile, index) => ({
+        count: deliveries.length,
+        smslist: deliveries.map(({ number: mobile, message: text }, index) => ({
           partnerID: env.CELCOM_SMS_PARTNER_ID,
           apikey: env.CELCOM_SMS_API_KEY,
           pass_type: "plain",
@@ -101,14 +124,14 @@ async function sendWithCelcom({ numbers, message, env = process.env, fetchImpl =
       signal: AbortSignal.timeout(15000),
     });
   } catch {
-    throw providerError("Could not reach Celcom SMS.");
+    throw uncertainProviderError("Could not reach Celcom SMS.");
   }
 
   const data = await readJsonResponse(response);
   if (!response.ok) {
     throw providerError(`Celcom SMS request failed with HTTP ${response.status}.`);
   }
-  const results = celcomResultRows(data, recipients);
+  const results = celcomResultRows(data, deliveries);
   return {
     success: results.some((result) => result.success),
     results,
@@ -118,12 +141,42 @@ async function sendWithCelcom({ numbers, message, env = process.env, fetchImpl =
   };
 }
 
-async function sendWithAfricaTalking({ numbers, message, env = process.env, fetchImpl = fetch }) {
+async function sendWithAfricaTalking({
+  numbers,
+  message,
+  deliveries: requestedDeliveries,
+  env = process.env,
+  fetchImpl = fetch,
+}) {
   if (!env.AT_API_KEY || !env.AT_USERNAME) {
     throw providerError("Africa's Talking SMS is not configured on the server.", 503);
   }
-  const recipients = validateNumbers(numbers);
-  const text = validateMessage(message);
+  const deliveries = validateDeliveries(numbers, message, requestedDeliveries);
+  if (new Set(deliveries.map((delivery) => delivery.message)).size > 1) {
+    const results = [];
+    for (const delivery of deliveries) {
+      const individual = await sendWithAfricaTalking({
+        numbers: [delivery.number],
+        message: delivery.message,
+        env,
+        fetchImpl,
+      });
+      results.push(individual.results[0] || {
+        number: delivery.number,
+        success: false,
+        error: "Africa's Talking did not return a recipient result.",
+      });
+    }
+    return {
+      success: results.some((result) => result.success),
+      results,
+      error: results.every((result) => !result.success)
+        ? "Africa's Talking did not accept any messages."
+        : undefined,
+    };
+  }
+  const recipients = deliveries.map((delivery) => delivery.number);
+  const text = deliveries[0].message;
   let response;
   try {
     response = await fetchImpl(AFRICAS_TALKING_URL, {
@@ -141,7 +194,7 @@ async function sendWithAfricaTalking({ numbers, message, env = process.env, fetc
       signal: AbortSignal.timeout(15000),
     });
   } catch {
-    throw providerError("Could not reach Africa's Talking SMS.");
+    throw uncertainProviderError("Could not reach Africa's Talking SMS.");
   }
 
   const data = await readJsonResponse(response);

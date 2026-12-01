@@ -67,7 +67,7 @@ function planFor(kind, tier) {
 
 function callbackUrl(env = process.env) {
   const configured = env.MPESA_PLATFORM_CALLBACK_URL;
-  const baseUrl = env.URL || env.DEPLOY_PRIME_URL || "https://kupri.netlify.app";
+  const baseUrl = env.URL || env.DEPLOY_PRIME_URL || "https://main.edupriva.top";
   const value = configured || `${baseUrl.replace(/\/+$/, "")}/.netlify/functions/platform-mpesa-callback`;
   let parsed;
   try {

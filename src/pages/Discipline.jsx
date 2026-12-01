@@ -186,18 +186,39 @@ export default function Discipline() {
         setNotice('');
         try {
             const message = `Dear parent/guardian, please contact ${userData?.schoolName || 'the school'} regarding a matter involving ${record.studentName}. Kindly speak with the school administration.`;
-            if (isDeviceSmsAvailable()) {
+            const token = await currentUser.getIdToken();
+            const providerResponse = await fetchNetlifyFunction(
+                `sms-provider-settings?schoolId=${encodeURIComponent(schoolId)}`,
+                { headers: { Authorization: `Bearer ${token}` } }
+            );
+            const providerResult = await providerResponse.json().catch(() => ({}));
+            if (!providerResponse.ok || providerResult.success !== true) {
+                throw new Error(providerResult.error || 'Could not load the school SMS provider.');
+            }
+
+            if (providerResult.provider === 'local_sim' && isDeviceSmsAvailable()) {
                 await requestSmsPermissions();
                 await sendDeviceSms({ phoneNumber: record.parentPhone, message, subscriptionId: -1 });
+            } else if (providerResult.provider === 'local_sim' && window.eduprivaDesktop?.isDesktop) {
+                const ports = await window.eduprivaDesktop.listModems();
+                if (!Array.isArray(ports) || ports.length === 0) {
+                    throw new Error('No desktop modem is available. Connect a modem and try again.');
+                }
+                await window.eduprivaDesktop.sendSms({
+                    portPath: ports[0].path,
+                    phoneNumber: record.parentPhone,
+                    message,
+                });
+            } else if (providerResult.provider === 'local_sim') {
+                throw new Error('Local SIM SMS requires the EduPriva Android app or desktop client.');
             } else {
-                const token = await currentUser.getIdToken();
                 const response = await fetchNetlifyFunction('send-sms', {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
                         Authorization: `Bearer ${token}`,
                     },
-                    body: JSON.stringify({ phoneNumber: record.parentPhone, message }),
+                    body: JSON.stringify({ schoolId, phoneNumber: record.parentPhone, message }),
                 });
                 const result = await response.json();
                 if (!response.ok || !result.success) {

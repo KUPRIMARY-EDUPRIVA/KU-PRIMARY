@@ -29,6 +29,7 @@ const lazyWithRetry = (importFn) =>
 
 // Lazy load pages
 const Login = lazyWithRetry(() => import('./components/Auth/Login'));
+const LegalDocument = lazyWithRetry(() => import('./pages/LegalDocument'));
 const Dashboard = lazyWithRetry(() => import('./pages/Dashboard'));
 const Students = lazyWithRetry(() => import('./pages/Students'));
 const StudentPromotion = lazyWithRetry(() => import('./pages/StudentPromotion'));
@@ -131,6 +132,8 @@ function AppRoutes() {
             <Routes>
                 {/* Public */}
                 <Route path="/login" element={<Login />} />
+                <Route path="/terms" element={<LegalDocument documentType="terms" />} />
+                <Route path="/privacy" element={<LegalDocument documentType="privacy" />} />
 
                 {/* Admin routes */}
                 <Route path="/" element={<AuthWrapper><Dashboard /></AuthWrapper>} />

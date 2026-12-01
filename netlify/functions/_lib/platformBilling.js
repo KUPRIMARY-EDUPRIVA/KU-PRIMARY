@@ -5,6 +5,15 @@ const SCHOOL_BILLING_ROLES = new Set([
   "principal",
   "headteacher",
 ]);
+const SCHOOL_SMS_ROLES = new Set([
+  "admin",
+  "school-admin",
+  "user",
+  "principal",
+  "finance",
+  "headteacher",
+  "deputy-headteacher",
+]);
 
 function getSupabaseConfig(env = process.env) {
   let baseUrl;
@@ -144,6 +153,115 @@ async function authorizeSchoolBilling(event, {
   return { ...config, user, platformAdmin, schoolMembership, fetchImpl };
 }
 
+async function authorizeSchoolSms(event, {
+  schoolId,
+  env = process.env,
+  fetchImpl = fetch,
+} = {}) {
+  if (typeof schoolId !== "string" || !schoolId.trim()) {
+    throw Object.assign(new Error("A school ID is required."), { statusCode: 400 });
+  }
+  const token = bearerToken(event);
+  if (!token) {
+    throw Object.assign(new Error("A valid Supabase access token is required."), { statusCode: 401 });
+  }
+  const config = getSupabaseConfig(env);
+  let user;
+  try {
+    user = await fetchJson(new URL("/auth/v1/user", config.baseUrl), {
+      ...config,
+      token,
+      fetchImpl,
+    });
+  } catch (error) {
+    if (error.upstreamStatus === 401) error.statusCode = 401;
+    throw error;
+  }
+  if (!user?.id) {
+    throw Object.assign(new Error("Supabase returned an invalid user session."), { statusCode: 401 });
+  }
+
+  const url = tableUrl("edupriva_user_tenant_memberships", config.baseUrl, {
+    select: "source_project,school_id,role",
+    auth_user_id: `eq.${user.id}`,
+    school_id: `eq.${schoolId}`,
+  });
+  const memberships = await fetchJson(url, { ...config, fetchImpl });
+  if (!Array.isArray(memberships)) {
+    throw Object.assign(new Error("Supabase returned invalid school membership data."), {
+      statusCode: 502,
+    });
+  }
+  const membership = memberships.find((row) =>
+    row.school_id === schoolId
+    && SCHOOL_SMS_ROLES.has(
+      String(row.role || "").trim().toLowerCase().replace(/[\s_]+/g, "-")
+    )
+  );
+  if (!membership || !["ku", "kiwanja"].includes(membership.source_project)) {
+    throw Object.assign(new Error("You are not authorized to send SMS for this school."), {
+      statusCode: 403,
+    });
+  }
+  return {
+    ...config,
+    user,
+    schoolId,
+    role: membership.role,
+    sourceProject: membership.source_project,
+    fetchImpl,
+  };
+}
+
+async function authorizePlatformAdmin(event, {
+  env = process.env,
+  fetchImpl = fetch,
+} = {}) {
+  const token = bearerToken(event);
+  if (!token) {
+    throw Object.assign(new Error("A valid Supabase access token is required."), { statusCode: 401 });
+  }
+  const config = getSupabaseConfig(env);
+  let user;
+  try {
+    user = await fetchJson(new URL("/auth/v1/user", config.baseUrl), {
+      ...config,
+      token,
+      fetchImpl,
+    });
+  } catch (error) {
+    if (error.upstreamStatus === 401) error.statusCode = 401;
+    throw error;
+  }
+  if (!user?.id) {
+    throw Object.assign(new Error("Supabase returned an invalid user session."), { statusCode: 401 });
+  }
+
+  const url = tableUrl("edupriva_platform_admin_memberships", config.baseUrl, {
+    select: "source_project",
+    auth_user_id: `eq.${user.id}`,
+  });
+  const memberships = await fetchJson(url, { ...config, fetchImpl });
+  if (!Array.isArray(memberships)) {
+    throw Object.assign(new Error("Supabase returned invalid platform administrator data."), {
+      statusCode: 502,
+    });
+  }
+  if (memberships.length === 0) {
+    throw Object.assign(new Error("Only the Platform Super Admin can change SMS providers."), {
+      statusCode: 403,
+    });
+  }
+  return {
+    ...config,
+    user,
+    memberships,
+    uid: user.id,
+    role: "super-admin",
+    fetchImpl,
+  };
+}
+
 function tableUrl(table, baseUrl, filters = {}) {
   const url = new URL(`/rest/v1/${table}`, baseUrl);
   for (const [key, value] of Object.entries(filters)) {
@@ -155,6 +273,8 @@ function tableUrl(table, baseUrl, filters = {}) {
 module.exports = {
   SCHOOL_BILLING_ROLES,
   authorizeSchoolBilling,
+  authorizePlatformAdmin,
+  authorizeSchoolSms,
   bearerToken,
   fetchJson,
   getSupabaseConfig,

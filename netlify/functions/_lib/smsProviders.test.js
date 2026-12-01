@@ -73,3 +73,34 @@ test("Africa's Talking uses server credentials and returns recipient-level resul
   assert.equal(result.results[0].success, true);
   assert.equal(result.results[0].messageId, "at-1");
 });
+
+test("Africa's Talking sends different personalized messages as separate recipient requests", async () => {
+  const requests = [];
+  const result = await sendWithAfricaTalking({
+    deliveries: [
+      { number: "254712345678", message: "Hello Ada" },
+      { number: "254722345678", message: "Hello Ben" },
+    ],
+    env: { AT_API_KEY: "test-key", AT_USERNAME: "edupriva" },
+    fetchImpl: async (url, options) => {
+      requests.push({ url, options });
+      return {
+        ok: true,
+        json: async () => ({
+          SMSMessageData: {
+            Recipients: [{ statusCode: 101, messageId: `message-${requests.length}` }],
+          },
+        }),
+      };
+    },
+  });
+
+  assert.equal(requests.length, 2);
+  assert.equal(new URLSearchParams(requests[0].options.body).get("message"), "Hello Ada");
+  assert.equal(new URLSearchParams(requests[1].options.body).get("message"), "Hello Ben");
+  assert.deepEqual(result.results.map((entry) => entry.number), [
+    "254712345678",
+    "254722345678",
+  ]);
+  assert.ok(result.results.every((entry) => entry.success));
+});

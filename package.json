@@ -2,6 +2,8 @@
   "name": "toplink-edu-react",
   "version": "1.0.0",
   "private": true,
+  "description": "EduPriva school management platform and desktop client",
+  "author": "EduPriva Technologies",
   "dependencies": {
     "@capacitor/android": "^7.6.9",
     "@capacitor/app": "^7.1.2",
@@ -40,7 +42,40 @@
     "lint": "eslint src",
     "test": "react-scripts test",
     "eject": "react-scripts eject",
-    "netlify-build": "npm run build"
+    "netlify-build": "npm run build",
+    "electron:dev": "node scripts/electron-dev.js",
+    "electron:build": "npm run build && electron-builder"
+  },
+  "build": {
+    "extends": null,
+    "npmRebuild": false,
+    "appId": "com.edupriva.school",
+    "productName": "EduPriva",
+    "directories": {
+      "app": "electron",
+      "output": "desktop-dist"
+    },
+    "files": [
+      "main.cjs",
+      "preload.cjs",
+      "modem.cjs",
+      "package.json"
+    ],
+    "asarUnpack": [
+      "**/*.node"
+    ],
+    "win": {
+      "target": "nsis"
+    },
+    "linux": {
+      "target": "AppImage",
+      "icon": "electron/icons",
+      "category": "Education",
+      "syncDesktopName": true
+    },
+    "mac": {
+      "target": "dmg"
+    }
   },
   "eslintConfig": {
     "extends": [
@@ -63,9 +98,12 @@
     "@capacitor/assets": "^3.0.5",
     "@capacitor/cli": "^7.6.9",
     "@types/react": "^18.2.14",
-    "@types/react-dom": "^18.2.6"
+    "@types/react-dom": "^18.2.6",
+    "electron": "^45.5.0",
+    "electron-builder": "^26.18.0"
   },
   "allowScripts": {
-    "sharp@0.32.6": true
+    "sharp@0.32.6": true,
+    "@serialport/bindings-cpp@13.0.0": true
   }
 }

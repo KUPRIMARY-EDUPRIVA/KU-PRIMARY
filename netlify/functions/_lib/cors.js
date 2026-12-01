@@ -1,6 +1,7 @@
 const ALLOWED_ORIGINS = new Set([
     'https://localhost',
     'capacitor://localhost',
+    'https://main.edupriva.top',
     'https://kupri.netlify.app',
     'https://kiwanjapri.netlify.app',
     'http://localhost:3000',

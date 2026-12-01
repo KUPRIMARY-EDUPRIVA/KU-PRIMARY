@@ -4,6 +4,8 @@ const CORE_ASSETS = [
     '/',
     '/index.html',
     '/Logo.png',
+    '/ep-logo.png',
+    '/edupriva-building.png',
     '/manifest.json',
     '/asset-manifest.json',
     '/icons/icon-192.webp'

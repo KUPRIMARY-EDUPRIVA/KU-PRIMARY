@@ -20,16 +20,19 @@ for (let index = 0; index < args.length; index += 1) {
 const initialCapacitorConfig = JSON.parse(
     fs.readFileSync(path.join(root, 'capacitor.config.json'), 'utf8')
 );
-options['firebase-config'] ||= 'google-services.json';
+options['firebase-config'] ||= 'android/app/google-services.json';
 options['app-name'] ||= initialCapacitorConfig.appName;
 options['package-id'] ||= initialCapacitorConfig.appId;
 options['signing-properties'] ||= 'SIGNED APPS/signing.properties';
-options['functions-origin'] ||= process.env.REACT_APP_NETLIFY_FUNCTIONS_ORIGIN
-    || `https://${initialCapacitorConfig.server?.allowNavigation?.[0] || 'kiwanjapri.netlify.app'}`;
-options.output ||= 'Reads.apk';
+options.output ||= 'SIGNED APPS/DEC V1/EduPriva.apk';
+options['bundle-output'] ||= options.output.replace(/\.apk$/i, '.aab');
 const outputPath = path.resolve(root, options.output);
+const bundleOutputPath = path.resolve(root, options['bundle-output']);
 if (!outputPath.startsWith(`${root}${path.sep}`) || !outputPath.toLowerCase().endsWith('.apk')) {
     throw new Error('--output must be an APK path within the repository.');
+}
+if (!bundleOutputPath.startsWith(`${root}${path.sep}`) || !bundleOutputPath.toLowerCase().endsWith('.aab')) {
+    throw new Error('--bundle-output must be an Android App Bundle path within the repository.');
 }
 
 const firebasePath = path.resolve(root, options['firebase-config']);
@@ -40,13 +43,7 @@ const signingPropertiesPath = path.resolve(root, options['signing-properties']);
 if (!signingPropertiesPath.startsWith(`${root}${path.sep}`) || !fs.existsSync(signingPropertiesPath)) {
     throw new Error(`Signing properties not found within the repository: ${options['signing-properties']}`);
 }
-const functionsUrl = new URL(options['functions-origin']);
-if (functionsUrl.protocol !== 'https:' && functionsUrl.hostname !== 'localhost') {
-    throw new Error('Netlify Functions origin must use HTTPS.');
-}
-const functionsOrigin = `${functionsUrl.origin}${functionsUrl.pathname.replace(/\/+$/, '')}`
-    .replace(/\/(?:\.netlify\/)?functions$/i, '');
-const functionsBase = `${functionsOrigin}/.netlify/functions`;
+const functionsBase = 'https://main.edupriva.top/.netlify/functions';
 
 const configPath = path.join(root, 'capacitor.config.json');
 const androidGoogleServicesPath = path.join(root, 'android/app/google-services.json');
@@ -163,7 +160,9 @@ function build() {
     fs.writeFileSync(configPath, `${JSON.stringify(capacitorConfig, null, 2)}\n`);
     setAndroidAppLabel(options['app-name']);
     setAndroidPackageId(packageId);
-    fs.copyFileSync(firebasePath, androidGoogleServicesPath);
+    if (path.resolve(firebasePath) !== path.resolve(androidGoogleServicesPath)) {
+        fs.copyFileSync(firebasePath, androidGoogleServicesPath);
+    }
 
     const java21 = '/usr/local/sdkman/candidates/java/21.0.12+1-ms';
     const env = {
@@ -179,7 +178,7 @@ function build() {
         REACT_APP_FIREBASE_STORAGE_BUCKET: project.storage_bucket,
         REACT_APP_FIREBASE_MESSAGING_SENDER_ID: project.project_number,
         REACT_APP_FIREBASE_APP_ID: firebaseAppId,
-        REACT_APP_NETLIFY_FUNCTIONS_ORIGIN: functionsBase,
+        REACT_APP_NETLIFY_FUNCTIONS_URL: functionsBase,
     };
 
     run('npx', [
@@ -208,13 +207,18 @@ function build() {
 
     run('npm', ['run', 'build'], root, env);
     run('npx', ['cap', 'sync', 'android'], root, env);
-    run('./gradlew', ['assembleRelease'], path.join(root, 'android'), env);
+    run('./gradlew', ['assembleRelease', 'bundleRelease'], path.join(root, 'android'), env);
 
     const apkPath = path.join(root, 'android/app/build/outputs/apk/release/app-release.apk');
+    const bundlePath = path.join(root, 'android/app/build/outputs/bundle/release/app-release.aab');
     if (!fs.existsSync(apkPath)) throw new Error(`Release APK was not produced at ${apkPath}`);
+    if (!fs.existsSync(bundlePath)) throw new Error(`Release App Bundle was not produced at ${bundlePath}`);
     fs.mkdirSync(path.dirname(outputPath), { recursive: true });
     fs.copyFileSync(apkPath, outputPath);
+    fs.mkdirSync(path.dirname(bundleOutputPath), { recursive: true });
+    fs.copyFileSync(bundlePath, bundleOutputPath);
     console.log(`Signed APK copied to ${outputPath}`);
+    console.log(`Signed Android App Bundle copied to ${bundleOutputPath}`);
 }
 
 try {

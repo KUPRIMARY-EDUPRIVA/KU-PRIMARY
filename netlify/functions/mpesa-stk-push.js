@@ -255,7 +255,7 @@ exports.handler = async (event) => {
             || process.env.MPESA_CALLBACK_URL
             || (process.env.URL
                 ? `${process.env.URL}/.netlify/functions/mpesa-callback`
-                : 'https://kupri.netlify.app/.netlify/functions/mpesa-callback');
+                : 'https://main.edupriva.top/.netlify/functions/mpesa-callback');
 
         const rawSchoolName = (schoolName || 'School').trim();
         const schoolFirstName = rawSchoolName.split(/\s+/)[0] || 'School';

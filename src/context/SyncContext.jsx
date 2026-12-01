@@ -72,6 +72,14 @@ export function SyncProvider({ children }) {
         await idb.delete(STORE_KV, key);
     }, [ensureDB]);
 
+    const clearGreeting = useCallback(async () => {
+        try {
+            await deleteFromIndexedDB('last_user_greeting');
+        } catch (error) {
+            console.warn('Could not clear the cached login greeting:', error);
+        }
+    }, [deleteFromIndexedDB]);
+
     // ------- Queue length tracking -------
     const refreshPendingCount = useCallback(async () => {
         try {
@@ -265,6 +273,7 @@ export function SyncProvider({ children }) {
         saveToIndexedDB,
         getFromIndexedDB,
         deleteFromIndexedDB,
+        clearGreeting,
         addToSyncQueue,
         processSyncQueue,
         // Kept for backwards compat; safe no-ops
