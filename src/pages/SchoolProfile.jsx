@@ -403,7 +403,7 @@ function BrandingImageModal({
         for (let y = 0; y < cssH; y += tile) {
             for (let x = 0; x < cssW; x += tile) {
                 const on = ((x / tile) + (y / tile)) % 2 === 0;
-                ctx.fillStyle = on ? '#f2f3f6' : '#e5e7ee';
+                ctx.fillStyle = on ? 'var(--surface-subtle)' : 'var(--surface-subtle)';
                 ctx.fillRect(x, y, tile, tile);
             }
         }
@@ -421,18 +421,18 @@ function BrandingImageModal({
             const cw = cropRect.w * fitScale;
             const ch = cropRect.h * fitScale;
             ctx.save();
-            ctx.fillStyle = 'rgba(15,23,42,0.55)';
+            ctx.fillStyle = 'color-mix(in srgb, var(--brand-dark) 55%, transparent)';
             ctx.beginPath();
             ctx.rect(0, 0, cssW, cssH);
             ctx.rect(cx, cy, cw, ch);
             ctx.fill('evenodd');
             ctx.restore();
-            ctx.strokeStyle = '#4f8ef7';
+            ctx.strokeStyle = 'var(--brand-primary)';
             ctx.lineWidth = 2;
             ctx.strokeRect(cx, cy, cw, ch);
 
             const hs = 8;
-            ctx.fillStyle = '#4f8ef7';
+            ctx.fillStyle = 'var(--brand-primary)';
             [[cx, cy], [cx + cw, cy], [cx, cy + ch], [cx + cw, cy + ch]].forEach(([hx, hy]) => {
                 ctx.fillRect(hx - hs / 2, hy - hs / 2, hs, hs);
             });
@@ -573,7 +573,7 @@ function BrandingImageModal({
                         gap: 12,
                         padding: 12,
                         marginBottom: 12,
-                        background: '#f8fafc',
+                        background: 'var(--surface)',
                         borderRadius: 10,
                         border: '1px solid var(--border)',
                     }}
@@ -665,7 +665,7 @@ function BrandingImageModal({
                                 display: 'flex',
                                 alignItems: 'center',
                                 justifyContent: 'center',
-                                background: 'rgba(255,255,255,0.7)',
+                                background: 'color-mix(in srgb, var(--surface) 70%, transparent)',
                                 fontWeight: 600,
                                 color: 'var(--secondary)',
                             }}
@@ -681,8 +681,8 @@ function BrandingImageModal({
                             marginTop: 10,
                             padding: 10,
                             borderRadius: 8,
-                            background: '#fee',
-                            color: '#a11',
+                            background: 'var(--surface-subtle)',
+                            color: 'var(--danger)',
                             fontSize: 13,
                         }}
                     >
@@ -1584,9 +1584,9 @@ export default function SchoolProfile() {
                 {isReadOnly && (
                     <div
                         className="fee-info-box"
-                        style={{ background: '#e8f5e9', borderLeftColor: '#2e7d32' }}
+                        style={{ background: 'var(--surface-subtle)', borderLeftColor: 'var(--success)' }}
                     >
-                        <h4 style={{ color: '#1b5e20' }}>
+                        <h4 style={{ color: 'var(--success)' }}>
                             <i className="fas fa-check-circle"></i> Credentials Configured
                         </h4>
                         <ul>
@@ -1650,9 +1650,9 @@ export default function SchoolProfile() {
                 {isReplacing && (
                     <div
                         style={{
-                            background: '#fff3cd',
-                            color: '#856404',
-                            borderLeft: '4px solid #f39c12',
+                            background: 'var(--surface-subtle)',
+                            color: 'var(--warning)',
+                            borderLeft: '4px solid var(--border)',
                             borderRadius: 8,
                             padding: '12px 16px',
                             fontSize: 13,
@@ -1695,7 +1695,7 @@ export default function SchoolProfile() {
                                         border: selected
                                             ? '2px solid var(--primary)'
                                             : '2px solid var(--border)',
-                                        background: selected ? '#eef2ff' : 'white',
+                                        background: selected ? 'var(--surface-subtle)' : 'white',
                                         color: selected ? 'var(--primary)' : 'var(--secondary)',
                                         cursor: isEditable ? 'pointer' : 'not-allowed',
                                         opacity: isEditable ? 1 : 0.6,
@@ -1923,8 +1923,8 @@ export default function SchoolProfile() {
                         style={{
                             marginTop: 15,
                             padding: 12,
-                            background: '#fff3cd',
-                            color: '#856404',
+                            background: 'var(--surface-subtle)',
+                            color: 'var(--warning)',
                             borderRadius: 8,
                             fontSize: 13,
                         }}
@@ -2167,7 +2167,7 @@ export default function SchoolProfile() {
                                             alignItems: 'center',
                                             justifyContent: 'center',
                                             overflow: 'hidden',
-                                            background: '#fafbfc',
+                                            background: 'var(--surface)',
                                             flexShrink: 0,
                                         }}
                                     >
@@ -2184,7 +2184,7 @@ export default function SchoolProfile() {
                                         ) : (
                                             <i
                                                 className="fas fa-stamp"
-                                                style={{ fontSize: 32, color: '#ccc' }}
+                                                style={{ fontSize: 32, color: 'var(--surface-muted)' }}
                                             />
                                         )}
                                     </div>
@@ -2237,7 +2237,7 @@ export default function SchoolProfile() {
                                             alignItems: 'center',
                                             justifyContent: 'center',
                                             overflow: 'hidden',
-                                            background: '#fafbfc',
+                                            background: 'var(--surface)',
                                             flexShrink: 0,
                                         }}
                                     >
@@ -2254,7 +2254,7 @@ export default function SchoolProfile() {
                                         ) : (
                                             <i
                                                 className="fas fa-signature"
-                                                style={{ fontSize: 32, color: '#ccc' }}
+                                                style={{ fontSize: 32, color: 'var(--surface-muted)' }}
                                             />
                                         )}
                                     </div>
@@ -2447,7 +2447,7 @@ export default function SchoolProfile() {
                                                                     fontWeight: 600,
                                                                     padding: '2px 8px',
                                                                     borderRadius: 8,
-                                                                    background: '#eef2ff',
+                                                                    background: 'var(--surface-subtle)',
                                                                     color: 'var(--primary)',
                                                                 }}
                                                             >
@@ -2622,7 +2622,7 @@ export default function SchoolProfile() {
                             style={{
                                 marginTop: '25px',
                                 padding: '20px',
-                                background: '#f8fafc',
+                                background: 'var(--surface)',
                                 borderRadius: '12px',
                                 border: '1px solid var(--border)',
                             }}
@@ -2823,7 +2823,7 @@ export default function SchoolProfile() {
                                                             style={{
                                                                 border: 'none',
                                                                 background: 'transparent',
-                                                                color: '#e74c3c',
+                                                                color: 'var(--danger)',
                                                                 cursor: 'pointer',
                                                                 padding: '0 4px',
                                                             }}
@@ -2856,7 +2856,7 @@ export default function SchoolProfile() {
                             style={{
                                 marginTop: '25px',
                                 padding: '20px',
-                                background: '#f8fafc',
+                                background: 'var(--surface)',
                                 borderRadius: '12px',
                                 border: '1px solid var(--border)',
                             }}
@@ -3030,7 +3030,7 @@ export default function SchoolProfile() {
                                                             style={{
                                                                 border: 'none',
                                                                 background: 'transparent',
-                                                                color: '#e74c3c',
+                                                                color: 'var(--danger)',
                                                                 cursor: 'pointer',
                                                                 padding: '0 4px',
                                                             }}
@@ -3274,16 +3274,16 @@ export default function SchoolProfile() {
 }
 
 const disabledFieldStyle = {
-    background: '#f0f0f0',
-    color: '#888',
+    background: 'var(--surface-subtle)',
+    color: 'var(--text-muted)',
     cursor: 'not-allowed',
-    borderColor: '#ddd',
+    borderColor: 'var(--border)',
 };
 
 const spinnerStyle = {
     width: 20,
     height: 20,
-    border: '2px solid rgba(255,255,255,0.3)',
+    border: '2px solid color-mix(in srgb, var(--surface) 30%, transparent)',
     borderTopColor: 'white',
     borderRadius: '50%',
     animation: 'spin 1s linear infinite',
@@ -3297,8 +3297,8 @@ const checkRowStyle = {
 };
 
 const cachedBannerStyle = {
-    background: '#d1ecf1',
-    color: '#0c5460',
+    background: 'var(--surface-subtle)',
+    color: 'var(--brand-primary)',
     padding: '8px 16px',
     borderRadius: 8,
     marginBottom: 20,
@@ -3306,7 +3306,7 @@ const cachedBannerStyle = {
     alignItems: 'center',
     gap: 10,
     fontSize: 13,
-    border: '1px solid #bee5eb',
+    border: '1px solid var(--border)',
 };
 
 const styles = `
@@ -3318,9 +3318,9 @@ const styles = `
     .profile-avatar .upload-btn:hover { background:var(--primary-dark); transform:scale(1.1); }
     .profile-info .school-id { font-size:14px; color:var(--gray); }
     .profile-info .school-status { display:inline-block; padding:4px 16px; border-radius:20px; font-size:13px; font-weight:600; margin-top:8px; }
-    .profile-info .school-status.active { background:#d4edda; color:#155724; }
-    .profile-info .school-status.inactive { background:#f8d7da; color:#721c24; }
-    .profile-info .school-status.pending { background:#fff3cd; color:#856404; }
+    .profile-info .school-status.active { background:var(--surface-subtle); color:var(--success); }
+    .profile-info .school-status.inactive { background:var(--surface-subtle); color:var(--danger); }
+    .profile-info .school-status.pending { background:var(--surface-subtle); color:var(--warning); }
     .tabs { display:flex; gap:5px; border-bottom:2px solid var(--border); margin-bottom:25px; flex-wrap:wrap; }
     .tab { padding:12px 24px; border:none; background:transparent; color:var(--gray); font-weight:600; cursor:pointer; transition:all 0.3s; font-size:14px; border-bottom:3px solid transparent; margin-bottom:-2px; }
     .tab:hover { color:var(--secondary); }
@@ -3346,7 +3346,7 @@ const styles = `
     .admin-card .admin-actions button { padding:5px 10px; border:none; border-radius:6px; cursor:pointer; font-size:12px; transition:all 0.3s; }
     .admin-card .admin-actions .edit-admin { background:var(--primary); color:white; }
     .admin-card .admin-actions .remove-admin { background:var(--danger); color:white; }
-    .modal-overlay { position:fixed; top:0; left:0; right:0; bottom:0; background:rgba(0,0,0,0.5); z-index:1000; display:none; align-items:center; justify-content:center; padding:20px; backdrop-filter:blur(4px); }
+    .modal-overlay { position:fixed; top:0; left:0; right:0; bottom:0; background:color-mix(in srgb, var(--text) 50%, transparent); z-index:1000; display:none; align-items:center; justify-content:center; padding:20px; backdrop-filter:blur(4px); }
     .modal-overlay.active { display:flex; }
     .modal { background:white; border-radius:16px; max-width:500px; width:100%; max-height:90vh; overflow-y:auto; padding:30px; animation:slideUp 0.3s ease; }
     .modal-header { display:flex; justify-content:space-between; align-items:center; margin-bottom:25px; }
@@ -3354,10 +3354,10 @@ const styles = `
     .modal-close { width:40px; height:40px; border:none; border-radius:50%; background:var(--light); cursor:pointer; font-size:18px; transition:all 0.3s; }
     .modal-close:hover { background:var(--border); }
     .modal-footer { display:flex; gap:10px; justify-content:flex-end; margin-top:25px; padding-top:20px; border-top:1px solid var(--border); }
-    .custom-notification { position:fixed; top:20px; right:20px; padding:15px 20px; border-radius:8px; box-shadow:0 5px 15px rgba(0,0,0,0.2); z-index:10000; display:flex; align-items:center; gap:10px; animation:slideIn 0.3s ease; max-width:400px; color:white; font-size:14px; }
+    .custom-notification { position:fixed; top:20px; right:20px; padding:15px 20px; border-radius:8px; box-shadow:0 5px 15px color-mix(in srgb, var(--text) 20%, transparent); z-index:10000; display:flex; align-items:center; gap:10px; animation:slideIn 0.3s ease; max-width:400px; color:white; font-size:14px; }
     .finance-settings-header { margin-bottom:25px; }
     .finance-settings-header h3 { display:flex; align-items:center; gap:10px; }
-    .fee-info-box { background:#e8f0fe; border-radius:12px; padding:20px; margin:20px 0; border-left:4px solid var(--primary); }
+    .fee-info-box { background:var(--surface-subtle); border-radius:12px; padding:20px; margin:20px 0; border-left:4px solid var(--primary); }
     .fee-info-box h4 { color:var(--primary); margin-bottom:10px; font-size:15px; }
     .fee-info-box ul { list-style:none; padding:0; margin:0; }
     .fee-info-box ul li { padding:6px 0; font-size:14px; color:var(--secondary); display:flex; align-items:center; gap:10px; }

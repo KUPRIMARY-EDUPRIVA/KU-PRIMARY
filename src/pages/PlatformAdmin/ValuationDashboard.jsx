@@ -54,20 +54,20 @@ const ownershipPercent = (value) => value === null || value === undefined || val
 function MetricCard({ label, value, detail, icon }) {
     return (
         <div style={{
-            background: '#fff',
+            background: 'var(--surface)',
             borderRadius: 12,
             padding: 18,
             boxShadow: 'var(--shadow)',
             minWidth: 0,
         }}>
-            <div style={{ color: '#667085', fontSize: 12, textTransform: 'uppercase', fontWeight: 700 }}>
-                <i className={`fas ${icon}`} style={{ color: '#3949ab', marginRight: 7 }} />
+            <div style={{ color: 'var(--text-secondary)', fontSize: 12, textTransform: 'uppercase', fontWeight: 700 }}>
+                <i className={`fas ${icon}`} style={{ color: 'var(--brand-primary)', marginRight: 7 }} />
                 {label}
             </div>
-            <div style={{ color: '#172554', fontSize: 24, fontWeight: 750, marginTop: 9, overflowWrap: 'anywhere' }}>
+            <div style={{ color: 'var(--brand-dark)', fontSize: 24, fontWeight: 750, marginTop: 9, overflowWrap: 'anywhere' }}>
                 {value}
             </div>
-            {detail && <div style={{ color: '#667085', fontSize: 12, marginTop: 6 }}>{detail}</div>}
+            {detail && <div style={{ color: 'var(--text-secondary)', fontSize: 12, marginTop: 6 }}>{detail}</div>}
         </div>
     );
 }
@@ -92,7 +92,7 @@ function NumberField({ name, label, value, onChange, suffix }) {
         : name.includes('percent') ? 100
             : name === 'dcf_forecast_years' ? 20 : undefined;
     return (
-        <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#344054' }}>
+        <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)' }}>
             {label}
             <div style={{ position: 'relative', marginTop: 6 }}>
                 <input
@@ -106,7 +106,7 @@ function NumberField({ name, label, value, onChange, suffix }) {
                     style={{
                         width: '100%',
                         boxSizing: 'border-box',
-                        border: '1px solid #d0d5dd',
+                        border: '1px solid var(--border)',
                         borderRadius: 8,
                         padding: '10px 12px',
                         paddingRight: suffix ? 48 : 12,
@@ -119,7 +119,7 @@ function NumberField({ name, label, value, onChange, suffix }) {
                         right: 12,
                         top: '50%',
                         transform: 'translateY(-50%)',
-                        color: '#667085',
+                        color: 'var(--text-secondary)',
                     }}>{suffix}</span>
                 )}
             </div>
@@ -130,14 +130,14 @@ function NumberField({ name, label, value, onChange, suffix }) {
 function Section({ title, description, children }) {
     return (
         <section style={{
-            background: '#fff',
+            background: 'var(--surface)',
             borderRadius: 14,
             padding: 22,
             boxShadow: 'var(--shadow)',
             marginBottom: 22,
         }}>
-            <h2 style={{ margin: 0, color: '#172554', fontSize: 18 }}>{title}</h2>
-            {description && <p style={{ margin: '7px 0 18px', color: '#667085', fontSize: 13 }}>{description}</p>}
+            <h2 style={{ margin: 0, color: 'var(--brand-dark)', fontSize: 18 }}>{title}</h2>
+            {description && <p style={{ margin: '7px 0 18px', color: 'var(--text-secondary)', fontSize: 13 }}>{description}</p>}
             {children}
         </section>
     );
@@ -273,8 +273,8 @@ export default function ValuationDashboard() {
         border: 0,
         borderRadius: 8,
         padding: '10px 15px',
-        background: '#3949ab',
-        color: '#fff',
+        background: 'var(--brand-primary)',
+        color: 'var(--surface)',
         fontWeight: 700,
         cursor: saving ? 'wait' : 'pointer',
     };
@@ -283,10 +283,10 @@ export default function ValuationDashboard() {
         <Layout title="Corporate Growth & Valuation">
             <main style={{ maxWidth: 1300, margin: '0 auto', padding: '8px 0 35px' }}>
                 <header style={{
-                    background: 'linear-gradient(120deg, #172554, #3949ab)',
+                    background: 'linear-gradient(120deg, var(--navy-800), var(--brand-primary))',
                     borderRadius: 16,
                     padding: '26px 28px',
-                    color: '#fff',
+                    color: 'var(--surface)',
                     marginBottom: 22,
                 }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' }}>
@@ -298,7 +298,7 @@ export default function ValuationDashboard() {
                         </div>
                         <span style={{
                             alignSelf: 'flex-start',
-                            background: 'rgba(255,255,255,.16)',
+                            background: 'color-mix(in srgb, var(--surface) 16%, transparent)',
                             borderRadius: 30,
                             padding: '8px 12px',
                             fontSize: 12,
@@ -311,10 +311,10 @@ export default function ValuationDashboard() {
 
                 {missingActualFields.length > 0 && (
                     <div role="status" style={{
-                        background: '#fffaeb',
-                        border: '1px solid #fedf89',
+                        background: 'var(--surface-subtle)',
+                        border: '1px solid var(--border)',
                         borderRadius: 10,
-                        color: '#7a2e0e',
+                        color: 'var(--warning)',
                         padding: 14,
                         marginBottom: 20,
                         fontSize: 13,
@@ -325,9 +325,9 @@ export default function ValuationDashboard() {
 
                 {error && (
                     <div role="alert" style={{
-                        background: '#fff1f0',
-                        color: '#b42318',
-                        border: '1px solid #fecdca',
+                        background: 'var(--surface)',
+                        color: 'var(--danger)',
+                        border: '1px solid var(--border)',
                         borderRadius: 10,
                         padding: 16,
                         marginBottom: 20,
@@ -395,21 +395,21 @@ export default function ValuationDashboard() {
                                     value={financials.target_valuation_kes}
                                     onChange={handleFieldChange}
                                 />
-                                <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#344054' }}>
+                                <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)' }}>
                                     Target achievement date
                                     <input
                                         type="date"
                                         value={financials.target_date || ''}
                                         onChange={(event) => handleFieldChange('target_date', event.target.value)}
-                                        style={{ width: '100%', boxSizing: 'border-box', marginTop: 6, padding: 10, border: '1px solid #d0d5dd', borderRadius: 8 }}
+                                        style={{ width: '100%', boxSizing: 'border-box', marginTop: 6, padding: 10, border: '1px solid var(--surface-muted)', borderRadius: 8 }}
                                     />
                                 </label>
-                                <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#344054' }}>
+                                <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)' }}>
                                     Valuation methodology
                                     <select
                                         value={financials.valuation_method}
                                         onChange={(event) => handleFieldChange('valuation_method', event.target.value)}
-                                        style={{ width: '100%', boxSizing: 'border-box', marginTop: 6, padding: 10, border: '1px solid #d0d5dd', borderRadius: 8 }}
+                                        style={{ width: '100%', boxSizing: 'border-box', marginTop: 6, padding: 10, border: '1px solid var(--surface-muted)', borderRadius: 8 }}
                                     >
                                         <option value="arr_multiple">ARR / revenue multiple</option>
                                         <option value="dcf">Discounted cash flow</option>
@@ -429,23 +429,23 @@ export default function ValuationDashboard() {
                                     <thead>
                                         <tr>
                                             {['Scenario', 'Enterprise value', 'Equity value'].map((title) => (
-                                                <th key={title} style={{ textAlign: 'left', padding: 10, borderBottom: '1px solid #eaecf0', color: '#667085' }}>{title}</th>
+                                                <th key={title} style={{ textAlign: 'left', padding: 10, borderBottom: '1px solid var(--surface-subtle)', color: 'var(--text-secondary)' }}>{title}</th>
                                             ))}
                                         </tr>
                                     </thead>
                                     <tbody>
                                         {valuation.scenarios.map((scenario) => (
                                             <tr key={scenario.name}>
-                                                <td style={{ padding: 10, borderBottom: '1px solid #f2f4f7', fontWeight: 700 }}>{scenario.name}</td>
-                                                <td style={{ padding: 10, borderBottom: '1px solid #f2f4f7' }}>{formatKes(scenario.enterpriseValue)}</td>
-                                                <td style={{ padding: 10, borderBottom: '1px solid #f2f4f7' }}>{formatKes(scenario.equityValue)}</td>
+                                                <td style={{ padding: 10, borderBottom: '1px solid var(--surface-subtle)', fontWeight: 700 }}>{scenario.name}</td>
+                                                <td style={{ padding: 10, borderBottom: '1px solid var(--surface-subtle)' }}>{formatKes(scenario.enterpriseValue)}</td>
+                                                <td style={{ padding: 10, borderBottom: '1px solid var(--surface-subtle)' }}>{formatKes(scenario.equityValue)}</td>
                                             </tr>
                                         ))}
                                     </tbody>
                                 </table>
                             </div>
                             {valuation.targetDate && (
-                                <p style={{ color: '#667085', fontSize: 13, margin: '12px 0 0' }}>
+                                <p style={{ color: 'var(--text-secondary)', fontSize: 13, margin: '12px 0 0' }}>
                                     Target date: {new Date(`${valuation.targetDate}T00:00:00`).toLocaleDateString('en-KE')}
                                 </p>
                             )}
@@ -468,7 +468,7 @@ export default function ValuationDashboard() {
                                         />
                                     ))}
                                 </div>
-                                <div style={{ marginTop: 15, padding: 12, borderRadius: 8, background: '#f8fafc', color: '#475467', fontSize: 13 }}>
+                                <div style={{ marginTop: 15, padding: 12, borderRadius: 8, background: 'var(--surface)', color: 'var(--text-secondary)', fontSize: 13 }}>
                                     Revenue collected from platform payments: subscriptions {formatKes(metrics.subscriptionRevenue)} · SMS bundles {formatKes(metrics.smsRevenue)}. Implementation, module, and partnership values above are entered separately.
                                 </div>
                             </Section>
@@ -500,7 +500,7 @@ export default function ValuationDashboard() {
                                     disabled={saving || valuation.enterpriseValue === null || valuation.equityValue === null}
                                     onClick={handleRecordSnapshot}
                                     title={valuation.enterpriseValue === null || valuation.equityValue === null ? 'Enter the actuals required by the selected valuation method before recording a snapshot.' : undefined}
-                                    style={{ ...buttonStyle, background: '#087443' }}
+                                    style={{ ...buttonStyle, background: 'var(--success)' }}
                                 >
                                     <i className="fas fa-camera" /> Record valuation snapshot
                                 </button>
@@ -508,36 +508,36 @@ export default function ValuationDashboard() {
                         </form>
 
                         <Section title="Growth intelligence" description="Action recommendations are generated from current performance and the chosen target assumptions.">
-                            <ul style={{ margin: 0, paddingLeft: 21, color: '#344054', lineHeight: 1.8 }}>
+                            <ul style={{ margin: 0, paddingLeft: 21, color: 'var(--text-secondary)', lineHeight: 1.8 }}>
                                 {recommendations.map((recommendation) => <li key={recommendation}>{recommendation}</li>)}
                             </ul>
-                            <div style={{ marginTop: 16, padding: 14, background: '#fffaeb', border: '1px solid #fedf89', borderRadius: 9, color: '#7a2e0e', fontSize: 13 }}>
+                            <div style={{ marginTop: 16, padding: 14, background: 'var(--surface-subtle)', border: '1px solid var(--warning)', borderRadius: 9, color: 'var(--warning)', fontSize: 13 }}>
                                 Valuations and growth projections on this page are administrator-configured estimates. They are not audited, independently verified, investment advice, or a formal company valuation.
                             </div>
                         </Section>
 
                         <Section title="Valuation history" description="Only snapshots explicitly recorded by an administrator appear here.">
                             {data.history.length === 0 ? (
-                                <p style={{ margin: 0, color: '#667085' }}>No valuation snapshots recorded yet.</p>
+                                <p style={{ margin: 0, color: 'var(--text-secondary)' }}>No valuation snapshots recorded yet.</p>
                             ) : (
                                 <div style={{ overflowX: 'auto' }}>
                                     <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 600 }}>
                                         <thead>
                                             <tr>
                                                 {['Recorded', 'Method', 'Enterprise value', 'Equity value', 'MRR', 'ARR'].map((title) => (
-                                                    <th key={title} style={{ textAlign: 'left', padding: 10, borderBottom: '1px solid #eaecf0', color: '#667085' }}>{title}</th>
+                                                    <th key={title} style={{ textAlign: 'left', padding: 10, borderBottom: '1px solid var(--surface-subtle)', color: 'var(--text-secondary)' }}>{title}</th>
                                                 ))}
                                             </tr>
                                         </thead>
                                         <tbody>
                                             {data.history.map((entry) => (
                                                 <tr key={entry.id}>
-                                                    <td style={{ padding: 10, borderBottom: '1px solid #f2f4f7' }}>{new Date(entry.recorded_at).toLocaleDateString('en-KE')}</td>
-                                                    <td style={{ padding: 10, borderBottom: '1px solid #f2f4f7' }}>{entry.valuation_method.replace('_', ' ')}</td>
-                                                    <td style={{ padding: 10, borderBottom: '1px solid #f2f4f7' }}>{formatKes(entry.enterprise_value_kes)}</td>
-                                                    <td style={{ padding: 10, borderBottom: '1px solid #f2f4f7' }}>{formatKes(entry.equity_value_kes)}</td>
-                                                    <td style={{ padding: 10, borderBottom: '1px solid #f2f4f7' }}>{formatKes(entry.mrr_kes)}</td>
-                                                    <td style={{ padding: 10, borderBottom: '1px solid #f2f4f7' }}>{formatKes(entry.arr_kes)}</td>
+                                                    <td style={{ padding: 10, borderBottom: '1px solid var(--surface-subtle)' }}>{new Date(entry.recorded_at).toLocaleDateString('en-KE')}</td>
+                                                    <td style={{ padding: 10, borderBottom: '1px solid var(--surface-subtle)' }}>{entry.valuation_method.replace('_', ' ')}</td>
+                                                    <td style={{ padding: 10, borderBottom: '1px solid var(--surface-subtle)' }}>{formatKes(entry.enterprise_value_kes)}</td>
+                                                    <td style={{ padding: 10, borderBottom: '1px solid var(--surface-subtle)' }}>{formatKes(entry.equity_value_kes)}</td>
+                                                    <td style={{ padding: 10, borderBottom: '1px solid var(--surface-subtle)' }}>{formatKes(entry.mrr_kes)}</td>
+                                                    <td style={{ padding: 10, borderBottom: '1px solid var(--surface-subtle)' }}>{formatKes(entry.arr_kes)}</td>
                                                 </tr>
                                             ))}
                                         </tbody>

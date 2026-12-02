@@ -872,7 +872,7 @@ export default function Communication() {
                                 <td>{message.subject || 'N/A'}</td>
                                 <td>{MESSAGE_TYPES[message.type] || message.type}</td>
                                 <td>
-                                    <span style={{ fontSize: 11, padding: '2px 8px', borderRadius: 8, background: '#eef2ff', color: '#3730a3', fontWeight: 600 }}>
+                                    <span style={{ fontSize: 11, padding: '2px 8px', borderRadius: 8, background: 'var(--surface-subtle)', color: 'var(--brand-primary)', fontWeight: 600 }}>
                                         {(message.transport || 'gateway').toUpperCase()}
                                     </span>
                                 </td>
@@ -1130,8 +1130,8 @@ export default function Communication() {
                 .recipient-counter { padding: 10px 15px; background: var(--light); border-radius: 8px; font-size: 14px; color: var(--secondary); }
                 .recipient-counter strong { color: var(--primary); }
                 .env-badge { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 12px; font-size: 11px; font-weight: 600; }
-                .env-badge.modem { background: #dbeafe; color: #1e40af; }
-                .env-badge.gateway { background: #dcfce7; color: #166534; }
+                .env-badge.modem { background: var(--surface-subtle); color: var(--brand-primary); }
+                .env-badge.gateway { background: var(--surface-subtle); color: var(--success); }
                 .student-select-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; max-height: 320px; overflow-y: auto; padding: 10px; border: 1px solid var(--border); border-radius: 8px; }
                 .student-select-item { display: flex; align-items: center; gap: 8px; padding: 5px 10px; border-radius: 6px; cursor: pointer; transition: all 0.3s; }
                 .student-select-item:hover { background: var(--light); }
@@ -1147,10 +1147,10 @@ export default function Communication() {
                 td { padding: 12px 20px; border-bottom: 1px solid var(--border); font-size: 14px; }
                 tr:hover { background: var(--light); }
                 .status-badge { padding: 3px 12px; border-radius: 20px; font-size: 12px; font-weight: 600; }
-                .status-badge.sent, .status-badge.delivered { background: #d4edda; color: #155724; }
-                .status-badge.pending { background: #fff3cd; color: #856404; }
-                .status-badge.failed { background: #f8d7da; color: #721c24; }
-                .status-badge.partial { background: #fff3cd; color: #856404; }
+                .status-badge.sent, .status-badge.delivered { background: var(--surface-subtle); color: var(--success); }
+                .status-badge.pending { background: var(--surface-subtle); color: var(--warning); }
+                .status-badge.failed { background: var(--surface-subtle); color: var(--danger); }
+                .status-badge.partial { background: var(--surface-subtle); color: var(--warning); }
                 .templates-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 20px; }
                 .template-card { background: white; border-radius: 12px; padding: 20px; box-shadow: var(--shadow); }
                 .template-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
@@ -1162,9 +1162,9 @@ export default function Communication() {
                 .status-card { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 15px; }
                 .status-indicator { display: flex; align-items: center; gap: 12px; }
                 .status-dot { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
-                .status-dot.connected { background: #27ae60; }
-                .status-dot.disconnected { background: #e74c3c; }
-                .status-dot.connecting { background: #f39c12; }
+                .status-dot.connected { background: var(--success); }
+                .status-dot.disconnected { background: var(--danger); }
+                .status-dot.connecting { background: var(--warning); }
                 .status-text { font-weight: 600; color: var(--secondary); }
                 .status-detail { font-size: 14px; color: var(--gray); display: flex; align-items: center; }
                 .settings-form { background: white; border-radius: 12px; padding: 25px; box-shadow: var(--shadow); }
@@ -1172,7 +1172,7 @@ export default function Communication() {
                 .checkbox-label input { width: 18px; height: 18px; cursor: pointer; }
                 .empty-state { text-align: center; padding: 40px 20px; color: var(--gray); }
                 .empty-state i { font-size: 48px; color: var(--border); margin-bottom: 15px; }
-                .modal-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0, 0, 0, 0.5); z-index: 1000; display: none; align-items: center; justify-content: center; padding: 20px; }
+                .modal-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: color-mix(in srgb, var(--text) 50%, transparent); z-index: 1000; display: none; align-items: center; justify-content: center; padding: 20px; }
                 .modal-overlay.active { display: flex; }
                 .modal { background: white; border-radius: 16px; max-width: 700px; width: 100%; max-height: 90vh; overflow-y: auto; padding: 30px; }
                 .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 25px; }
@@ -1194,7 +1194,7 @@ export default function Communication() {
                 }
                 @keyframes slideIn { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
                 @keyframes slideOut { from { transform: translateX(0); opacity: 1; } to { transform: translateX(100%); opacity: 0; } }
-                .custom-notification { position: fixed; top: 20px; right: 20px; padding: 15px 20px; border-radius: 8px; box-shadow: 0 5px 15px rgba(0,0,0,0.2); z-index: 10000; display: flex; align-items: center; gap: 10px; animation: slideIn 0.3s ease; max-width: 400px; color: white; font-family: 'Poppins', sans-serif; }
+                .custom-notification { position: fixed; top: 20px; right: 20px; padding: 15px 20px; border-radius: 8px; box-shadow: 0 5px 15px color-mix(in srgb, var(--text) 20%, transparent); z-index: 10000; display: flex; align-items: center; gap: 10px; animation: slideIn 0.3s ease; max-width: 400px; color: white; font-family: 'Poppins', sans-serif; }
             `}</style>
 
             <div className="communication-container">
@@ -1207,15 +1207,15 @@ export default function Communication() {
                     </div>
                     <div className="stat-card">
                         <div className="stat-label">Delivered</div>
-                        <div className="stat-value" style={{ color: '#27ae60' }}>{stats.totalDelivered}</div>
+                        <div className="stat-value" style={{ color: 'var(--success)' }}>{stats.totalDelivered}</div>
                     </div>
                     <div className="stat-card">
                         <div className="stat-label">Failed</div>
-                        <div className="stat-value" style={{ color: '#e74c3c' }}>{stats.totalFailed}</div>
+                        <div className="stat-value" style={{ color: 'var(--danger)' }}>{stats.totalFailed}</div>
                     </div>
                     <div className="stat-card">
                         <div className="stat-label">Pending</div>
-                        <div className="stat-value" style={{ color: '#f39c12' }}>{stats.pendingMessages}</div>
+                        <div className="stat-value" style={{ color: 'var(--warning)' }}>{stats.pendingMessages}</div>
                     </div>
                 </div>
 
@@ -1493,7 +1493,7 @@ export default function Communication() {
 
                         {/* Transport readiness warnings */}
                         {transport === SMS_TRANSPORT.MODEM && !modemStatus.available && (
-                            <div style={{ marginTop: 15, padding: '12px 16px', background: '#fef3c7', borderRadius: 8, border: '1px solid #fcd34d', color: '#92400e' }}>
+                            <div style={{ marginTop: 15, padding: '12px 16px', background: 'var(--surface-subtle)', borderRadius: 8, border: '1px solid var(--warning)', color: 'var(--warning)' }}>
                                 <i className="fas fa-plug"></i>
                                 <span style={{ marginLeft: 8 }}>
                                     No USB / GSM modem detected on this machine. Connect the modem and
@@ -1504,7 +1504,7 @@ export default function Communication() {
                             </div>
                         )}
                         {transport === SMS_TRANSPORT.GATEWAY && gatewayStatus !== 'connected' && (
-                            <div style={{ marginTop: 15, padding: '12px 16px', background: '#fff3cd', borderRadius: 8, border: '1px solid #ffc107', color: '#856404' }}>
+                            <div style={{ marginTop: 15, padding: '12px 16px', background: 'var(--surface-subtle)', borderRadius: 8, border: '1px solid var(--warning)', color: 'var(--warning)' }}>
                                 <i className="fas fa-exclamation-triangle"></i>
                                 <span style={{ marginLeft: 8 }}>SMS gateway is not connected. Check the Gateway / Modem settings.</span>
                             </div>
@@ -1589,7 +1589,7 @@ export default function Communication() {
                                 <strong>Delivery:</strong>
                                 <div style={{ marginTop: 5, padding: 10, background: 'var(--light)', borderRadius: 8 }}>
                                     <div>Sent: {selectedMessage.sent || 0}</div>
-                                    <div style={{ color: '#e74c3c' }}>Failed: {selectedMessage.failed || 0}</div>
+                                    <div style={{ color: 'var(--danger)' }}>Failed: {selectedMessage.failed || 0}</div>
                                 </div>
                             </div>
                         </div>

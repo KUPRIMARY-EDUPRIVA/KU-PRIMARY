@@ -317,7 +317,7 @@ export default function BulkSMS() {
                 {/* Compose Section */}
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
                     <div className="card" style={{ padding: '24px' }}>
-                        <h2 style={{ marginBottom: '20px', borderBottom: '1px solid #eee', paddingBottom: '12px', display: 'flex', alignItems: 'center', gap: '10px' }}>
+                        <h2 style={{ marginBottom: '20px', borderBottom: '1px solid var(--surface-subtle)', paddingBottom: '12px', display: 'flex', alignItems: 'center', gap: '10px' }}>
                             <i className="fas fa-pen-nib" style={{ color: 'var(--primary)' }}></i> Compose Message
                         </h2>
                         
@@ -355,11 +355,11 @@ export default function BulkSMS() {
                                 placeholder="Type your message here..."
                                 value={messageTemplate}
                                 onChange={(e) => setMessageTemplate(e.target.value)}
-                                style={{ width: '100%', padding: '14px', borderRadius: '8px', border: '1px solid #ddd', resize: 'vertical', fontSize: '15px', lineHeight: '1.5' }}
+                                style={{ width: '100%', padding: '14px', borderRadius: '8px', border: '1px solid var(--surface-subtle)', resize: 'vertical', fontSize: '15px', lineHeight: '1.5' }}
                             ></textarea>
                             
-                            <div style={{ marginTop: '12px', display: 'flex', gap: '8px', flexWrap: 'wrap', background: '#f8f9fa', padding: '10px', borderRadius: '6px' }}>
-                                <span style={{ fontSize: '13px', color: '#666', marginRight: '10px', alignSelf: 'center', fontWeight: '500' }}>Insert Variables:</span>
+                            <div style={{ marginTop: '12px', display: 'flex', gap: '8px', flexWrap: 'wrap', background: 'var(--surface)', padding: '10px', borderRadius: '6px' }}>
+                                <span style={{ fontSize: '13px', color: 'var(--text-secondary)', marginRight: '10px', alignSelf: 'center', fontWeight: '500' }}>Insert Variables:</span>
                                 <button className="btn btn-sm btn-outline" style={{ background: 'white' }} onClick={() => insertTag('[Student Name]')}>[Student Name]</button>
                                 <button className="btn btn-sm btn-outline" style={{ background: 'white' }} onClick={() => insertTag('[Admission Number]')}>[Admission Number]</button>
                                 <button className="btn btn-sm btn-outline" style={{ background: 'white' }} onClick={() => insertTag('[Parent Name]')}>[Parent Name]</button>
@@ -367,9 +367,9 @@ export default function BulkSMS() {
                             </div>
                         </div>
                         
-                        <div style={{ background: '#eef2f5', padding: '15px', borderRadius: '8px', marginBottom: '20px', borderLeft: '4px solid var(--primary)' }}>
-                            <div style={{ fontSize: '12px', color: '#666', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '8px', fontWeight: '600' }}>Message Preview</div>
-                            <p style={{ margin: 0, color: '#333', whiteSpace: 'pre-wrap', lineHeight: '1.5' }}>
+                        <div style={{ background: 'var(--surface-subtle)', padding: '15px', borderRadius: '8px', marginBottom: '20px', borderLeft: '4px solid var(--primary)' }}>
+                            <div style={{ fontSize: '12px', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '8px', fontWeight: '600' }}>Message Preview</div>
+                            <p style={{ margin: 0, color: 'var(--text)', whiteSpace: 'pre-wrap', lineHeight: '1.5' }}>
                                 {selectedStudentIds.size > 0 ? 
                                     parseTemplate(messageTemplate || '...', students.find(s => selectedStudentIds.has(s.id))) 
                                     : 'Select at least one recipient to see a live preview.'
@@ -378,7 +378,7 @@ export default function BulkSMS() {
                         </div>
                         
                         {/* Save Template Section */}
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '15px', background: '#fdfdfd', border: '1px dashed #ccc', borderRadius: '8px', marginBottom: '20px' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '15px', background: 'var(--surface)', border: '1px dashed var(--surface-muted)', borderRadius: '8px', marginBottom: '20px' }}>
                             <div style={{ flex: 1 }}>
                                 <input 
                                     type="text" 
@@ -410,7 +410,7 @@ export default function BulkSMS() {
 
                 {/* Recipients Section */}
                 <div className="card" style={{ padding: '24px', display: 'flex', flexDirection: 'column' }}>
-                    <h2 style={{ marginBottom: '20px', borderBottom: '1px solid #eee', paddingBottom: '12px', display: 'flex', alignItems: 'center', gap: '10px' }}>
+                    <h2 style={{ marginBottom: '20px', borderBottom: '1px solid var(--surface-subtle)', paddingBottom: '12px', display: 'flex', alignItems: 'center', gap: '10px' }}>
                         <i className="fas fa-users" style={{ color: 'var(--primary)' }}></i> Target Audience
                     </h2>
                     
@@ -440,8 +440,8 @@ export default function BulkSMS() {
                         </select>
                     </div>
 
-                    <div style={{ background: '#f5f7fa', padding: '12px', borderRadius: '6px', display: 'flex', justifyContent: 'space-between', marginBottom: '10px', alignItems: 'center', border: '1px solid #e2e8f0' }}>
-                        <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', margin: 0, fontWeight: '600', color: '#333' }}>
+                    <div style={{ background: 'var(--surface)', padding: '12px', borderRadius: '6px', display: 'flex', justifyContent: 'space-between', marginBottom: '10px', alignItems: 'center', border: '1px solid var(--surface-subtle)' }}>
+                        <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', margin: 0, fontWeight: '600', color: 'var(--text)' }}>
                             <input 
                                 type="checkbox" 
                                 checked={filteredStudents.length > 0 && selectedStudentIds.size === filteredStudents.length}
@@ -450,20 +450,20 @@ export default function BulkSMS() {
                             />
                             Select All ({filteredStudents.length})
                         </label>
-                        <span style={{ fontSize: '13px', color: '#666' }}>{selectedStudentIds.size} selected</span>
+                        <span style={{ fontSize: '13px', color: 'var(--text-secondary)' }}>{selectedStudentIds.size} selected</span>
                     </div>
 
-                    <div style={{ flex: 1, border: '1px solid #e2e8f0', borderRadius: '6px', overflowY: 'auto', background: 'white' }}>
+                    <div style={{ flex: 1, border: '1px solid var(--surface-subtle)', borderRadius: '6px', overflowY: 'auto', background: 'white' }}>
                         {filteredStudents.length === 0 ? (
-                            <div style={{ padding: '30px', textAlign: 'center', color: '#888' }}>
-                                <i className="fas fa-user-slash" style={{ fontSize: '24px', marginBottom: '10px', color: '#ccc' }}></i>
+                            <div style={{ padding: '30px', textAlign: 'center', color: 'var(--text-muted)' }}>
+                                <i className="fas fa-user-slash" style={{ fontSize: '24px', marginBottom: '10px', color: 'var(--surface-muted)' }}></i>
                                 <div>No students match filters.</div>
                             </div>
                         ) : (
                             <table style={{ width: '100%', borderCollapse: 'collapse' }}>
                                 <tbody>
                                     {filteredStudents.map(student => (
-                                        <tr key={student.id} style={{ borderBottom: '1px solid #f1f5f9', cursor: 'pointer', background: selectedStudentIds.has(student.id) ? '#f8fafc' : 'transparent' }} onClick={() => handleSelectOne(student.id)}>
+                                        <tr key={student.id} style={{ borderBottom: '1px solid var(--border)', cursor: 'pointer', background: selectedStudentIds.has(student.id) ? 'var(--border)' : 'transparent' }} onClick={() => handleSelectOne(student.id)}>
                                             <td style={{ padding: '12px 10px', width: '40px', textAlign: 'center' }}>
                                                 <input 
                                                     type="checkbox" 
@@ -473,10 +473,10 @@ export default function BulkSMS() {
                                                 />
                                             </td>
                                             <td style={{ padding: '12px 10px' }}>
-                                                <div style={{ fontWeight: '600', color: '#1e293b', marginBottom: '4px' }}>{student.firstName} {student.lastName}</div>
-                                                <div style={{ display: 'flex', gap: '10px', fontSize: '12px', color: '#64748b' }}>
+                                                <div style={{ fontWeight: '600', color: 'var(--brand-dark)', marginBottom: '4px' }}>{student.firstName} {student.lastName}</div>
+                                                <div style={{ display: 'flex', gap: '10px', fontSize: '12px', color: 'var(--text-secondary)' }}>
                                                     <span title="Phone Number"><i className="fas fa-phone-alt" style={{ fontSize: '10px', marginRight: '4px' }}></i>{student.phoneNumber || 'N/A'}</span>
-                                                    <span title="Fee Balance" style={{ color: (feeBalances[student.id]?.balance || 0) > 0 ? '#ef4444' : '#10b981' }}>
+                                                    <span title="Fee Balance" style={{ color: (feeBalances[student.id]?.balance || 0) > 0 ? 'var(--danger)' : 'var(--success)' }}>
                                                         <i className="fas fa-wallet" style={{ fontSize: '10px', marginRight: '4px' }}></i>
                                                         KES {feeBalances[student.id]?.balance || 0}
                                                     </span>
@@ -500,34 +500,34 @@ export default function BulkSMS() {
                         </div>
                         <div style={{ padding: '20px', maxHeight: '70vh', overflowY: 'auto' }}>
                             {history.length === 0 ? (
-                                <div style={{ padding: '40px', textAlign: 'center', color: '#888' }}>
-                                    <i className="fas fa-inbox" style={{ fontSize: '48px', color: '#e2e8f0', marginBottom: '15px' }}></i>
+                                <div style={{ padding: '40px', textAlign: 'center', color: 'var(--text-muted)' }}>
+                                    <i className="fas fa-inbox" style={{ fontSize: '48px', color: 'var(--surface-subtle)', marginBottom: '15px' }}></i>
                                     <p>No message history found.</p>
                                 </div>
                             ) : (
                                 <table className="data-table">
                                     <thead>
-                                        <tr style={{ background: '#f8fafc' }}>
-                                            <th style={{ padding: '12px', textAlign: 'left', borderBottom: '2px solid #e2e8f0' }}>Date</th>
-                                            <th style={{ padding: '12px', textAlign: 'left', borderBottom: '2px solid #e2e8f0' }}>Message Template</th>
-                                            <th style={{ padding: '12px', textAlign: 'center', borderBottom: '2px solid #e2e8f0' }}>Recipients</th>
-                                            <th style={{ padding: '12px', textAlign: 'center', borderBottom: '2px solid #e2e8f0' }}>SIM</th>
-                                            <th style={{ padding: '12px', textAlign: 'center', borderBottom: '2px solid #e2e8f0' }}>Status</th>
+                                        <tr style={{ background: 'var(--surface)' }}>
+                                            <th style={{ padding: '12px', textAlign: 'left', borderBottom: '2px solid var(--surface-subtle)' }}>Date</th>
+                                            <th style={{ padding: '12px', textAlign: 'left', borderBottom: '2px solid var(--surface-subtle)' }}>Message Template</th>
+                                            <th style={{ padding: '12px', textAlign: 'center', borderBottom: '2px solid var(--surface-subtle)' }}>Recipients</th>
+                                            <th style={{ padding: '12px', textAlign: 'center', borderBottom: '2px solid var(--surface-subtle)' }}>SIM</th>
+                                            <th style={{ padding: '12px', textAlign: 'center', borderBottom: '2px solid var(--surface-subtle)' }}>Status</th>
                                         </tr>
                                     </thead>
                                     <tbody>
                                         {history.map(h => (
-                                            <tr key={h.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
-                                                <td style={{ padding: '12px', color: '#475569', fontSize: '14px' }}>
+                                            <tr key={h.id} style={{ borderBottom: '1px solid var(--border)' }}>
+                                                <td style={{ padding: '12px', color: 'var(--text-secondary)', fontSize: '14px' }}>
                                                     <div style={{ fontWeight: '500' }}>{h.createdAt ? new Date(h.createdAt.seconds * 1000).toLocaleDateString() : 'Today'}</div>
-                                                    <div style={{ fontSize: '12px', color: '#94a3b8' }}>{h.createdAt ? new Date(h.createdAt.seconds * 1000).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}) : 'Just now'}</div>
+                                                    <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>{h.createdAt ? new Date(h.createdAt.seconds * 1000).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}) : 'Just now'}</div>
                                                 </td>
-                                                <td style={{ padding: '12px', color: '#334155', fontSize: '14px', maxWidth: '300px' }}>
+                                                <td style={{ padding: '12px', color: 'var(--text-secondary)', fontSize: '14px', maxWidth: '300px' }}>
                                                     <div style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{h.template}</div>
                                                 </td>
-                                                <td style={{ padding: '12px', textAlign: 'center', fontWeight: '600', color: '#0f172a' }}>{h.totalMessages}</td>
+                                                <td style={{ padding: '12px', textAlign: 'center', fontWeight: '600', color: 'var(--brand-dark)' }}>{h.totalMessages}</td>
                                                 <td style={{ padding: '12px', textAlign: 'center' }}>
-                                                    <span style={{ background: '#e2e8f0', padding: '4px 8px', borderRadius: '4px', fontSize: '12px', fontWeight: '600', color: '#475569' }}>
+                                                    <span style={{ background: 'var(--surface-subtle)', padding: '4px 8px', borderRadius: '4px', fontSize: '12px', fontWeight: '600', color: 'var(--text-secondary)' }}>
                                                         {h.simSlot || 'SIM 1'}
                                                     </span>
                                                 </td>

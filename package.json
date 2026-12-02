@@ -41,6 +41,7 @@
     "android:build": "node scripts/build-android.js",
     "lint": "eslint src",
     "test": "react-scripts test",
+    "test:functions": "node --test tests/netlify-functions/*.test.js tests/netlify-functions/_lib/*.test.js",
     "eject": "react-scripts eject",
     "netlify-build": "npm run build",
     "electron:dev": "node scripts/electron-dev.js",

@@ -146,7 +146,7 @@ export default function StudentPicker({
             <div style={{
                 display: 'flex', alignItems: 'center', gap: '10px',
                 padding: '10px 12px', border: '2px solid var(--primary)',
-                borderRadius: '8px', background: '#eef2ff'
+                borderRadius: '8px', background: 'var(--border)'
             }}>
                 <div style={{ flex: 1 }}>
                     <div style={{ fontWeight: 600, color: 'var(--secondary)' }}>
@@ -200,7 +200,7 @@ export default function StudentPicker({
                 <div style={{
                     position: 'absolute', top: 'calc(100% + 4px)', left: 0, right: 0,
                     background: 'white', border: '1px solid var(--border)',
-                    borderRadius: '8px', boxShadow: '0 8px 24px rgba(0,0,0,0.12)',
+                    borderRadius: '8px', boxShadow: '0 8px 24px color-mix(in srgb, var(--text) 12%, transparent)',
                     zIndex: 1000, maxHeight: '320px', overflowY: 'auto'
                 }}>
                     {results.length === 0 && !loading && (

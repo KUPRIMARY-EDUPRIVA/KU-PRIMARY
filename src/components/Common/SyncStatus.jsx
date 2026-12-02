@@ -25,11 +25,11 @@ export default function SyncStatus() {
             gap: '8px',
             padding: '4px 12px',
             borderRadius: '20px',
-            background: isOnline ? 'var(--light)' : '#fff3cd',
+            background: isOnline ? 'var(--light)' : 'var(--surface-subtle)',
             border: isOnline ? 'none' : '1px solid var(--warning)',
             fontSize: '12px',
             fontWeight: '500',
-            color: isOnline ? 'var(--success)' : '#856404'
+            color: isOnline ? 'var(--success)' : 'var(--warning)'
         }}>
             {isSyncing ? (
                 <>

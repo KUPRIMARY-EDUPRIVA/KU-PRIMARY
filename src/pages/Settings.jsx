@@ -480,7 +480,7 @@ export default function Settings() {
                     bottom: 0;
                     left: 0;
                     right: 0;
-                    background: rgba(0,0,0,0.6);
+                    background: color-mix(in srgb, var(--text) 60%, transparent);
                     padding: 8px;
                     text-align: center;
                     color: white;
@@ -663,7 +663,7 @@ export default function Settings() {
                     border-radius: 12px;
                     padding: 25px;
                     margin-top: 30px;
-                    background: #fff5f5;
+                    background: var(--surface);
                 }
 
                 .danger-zone h4 {
@@ -703,7 +703,7 @@ export default function Settings() {
                     left: 0;
                     right: 0;
                     bottom: 0;
-                    background: rgba(0, 0, 0, 0.5);
+                    background: color-mix(in srgb, var(--text) 50%, transparent);
                     z-index: 1000;
                     display: none;
                     align-items: center;
@@ -764,8 +764,8 @@ export default function Settings() {
                 }
 
                 .cached-indicator {
-                    background: #d1ecf1;
-                    color: #0c5460;
+                    background: var(--surface-subtle);
+                    color: var(--brand-primary);
                     padding: 8px 16px;
                     border-radius: 8px;
                     margin-bottom: 20px;
@@ -773,7 +773,7 @@ export default function Settings() {
                     align-items: center;
                     gap: 10px;
                     font-size: 13px;
-                    border: 1px solid #bee5eb;
+                    border: 1px solid var(--border);
                 }
 
                 @keyframes slideUp {
@@ -866,8 +866,8 @@ export default function Settings() {
                                 borderRadius: '20px',
                                 fontSize: '12px',
                                 fontWeight: '600',
-                                background: userProfile?.role === 'admin' ? '#d4edda' : '#d1ecf1',
-                                color: userProfile?.role === 'admin' ? '#155724' : '#0c5460'
+                                background: userProfile?.role === 'admin' ? 'var(--surface-subtle)' : 'var(--surface-subtle)',
+                                color: userProfile?.role === 'admin' ? 'var(--success)' : 'var(--brand-primary)'
                             }}>
                                 {userProfile?.role || 'User'}
                             </span>
@@ -876,8 +876,8 @@ export default function Settings() {
                                 borderRadius: '20px',
                                 fontSize: '12px',
                                 fontWeight: '600',
-                                background: isOnline ? '#d4edda' : '#fff3cd',
-                                color: isOnline ? '#155724' : '#856404'
+                                background: isOnline ? 'var(--surface-subtle)' : 'var(--surface-subtle)',
+                                color: isOnline ? 'var(--success)' : 'var(--warning)'
                             }}>
                                 <i className={`fas ${isOnline ? 'fa-wifi' : 'fa-wifi-slash'}`}></i>
                                 {isOnline ? 'Online' : 'Offline'}
@@ -1024,7 +1024,7 @@ export default function Settings() {
                                     <button type="submit" className="btn btn-primary" disabled={saving}>
                                         {saving ? (
                                             <>
-                                                <span className="loading-spinner" style={{ width: '18px', height: '18px', border: '2px solid rgba(255,255,255,0.3)', borderTopColor: 'white', borderRadius: '50%', animation: 'spin 1s linear infinite' }}></span>
+                                                <span className="loading-spinner" style={{ width: '18px', height: '18px', border: '2px solid color-mix(in srgb, var(--surface) 30%, transparent)', borderTopColor: 'white', borderRadius: '50%', animation: 'spin 1s linear infinite' }}></span>
                                                 Saving...
                                             </>
                                         ) : (

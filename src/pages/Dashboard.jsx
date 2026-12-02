@@ -1667,8 +1667,8 @@ export default function Dashboard() {
         <Layout>
             {usingCachedData && isOnline && (
                 <div style={{
-                    background: '#d1ecf1',
-                    color: '#0c5460',
+                    background: 'var(--surface-subtle)',
+                    color: 'var(--brand-primary)',
                     padding: '8px 16px',
                     borderRadius: '8px',
                     marginBottom: '20px',
@@ -1676,7 +1676,7 @@ export default function Dashboard() {
                     alignItems: 'center',
                     gap: '10px',
                     fontSize: '13px',
-                    border: '1px solid #bee5eb'
+                    border: '1px solid var(--border)'
                 }}>
                     <i className="fas fa-database"></i>
                     <span>Showing cached data. Syncing in background...</span>

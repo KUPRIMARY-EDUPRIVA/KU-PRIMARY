@@ -2,7 +2,7 @@
 
 const assert = require("node:assert/strict");
 const test = require("node:test");
-const { _test } = require("./sms-provider-settings");
+const { _test } = require("../../netlify/functions/sms-provider-settings");
 
 test("school staff can read only their active SMS provider", async () => {
   const requested = [];

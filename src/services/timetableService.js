@@ -620,7 +620,7 @@ export function generateClassSchedule({
           room: ev.location || '',
           isEvent: true,
           eventId: ev.id,
-          eventColor: ev.color || '#d4a017',
+          eventColor: ev.color || 'var(--brand-primary)',
         };
         prevSubject = null;
         continue;

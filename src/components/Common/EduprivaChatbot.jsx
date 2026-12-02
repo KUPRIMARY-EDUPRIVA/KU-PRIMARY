@@ -178,6 +178,7 @@ function detectIntent(raw) {
 export default function EduprivaChatbot({ onClose }) {
     const { currentUser, userData, userRole } = useAuth();
     const schoolId = userData?.schoolId;
+    const sourceProject = userData?.sourceProject;
 
     const role = deriveRole(userData, userRole, currentUser);
     const isAdmin = ADMIN_ROLES.has(role);
@@ -281,7 +282,7 @@ export default function EduprivaChatbot({ onClose }) {
                 pushBot(`That admission number doesn't look right, ${myFirst}. Use letters, digits, hyphen, or slash.`);
                 return;
             }
-            const student = await findStudentByAdmissionNumber(admissionNumber, schoolId);
+            const student = await findStudentByAdmissionNumber(admissionNumber, schoolId, sourceProject);
             if (!student) {
                 pushBot(`I couldn't find a student with admission number ${admissionNumber}. Please check and try again.`);
                 return;
@@ -410,7 +411,7 @@ export default function EduprivaChatbot({ onClose }) {
                 return;
             }
             pushBot(`Looking that up for you, ${myFirst}...`);
-            const res = await fetchFeeBalance(admissionNumber, schoolId);
+            const res = await fetchFeeBalance(admissionNumber, schoolId, sourceProject);
             pushBot(res.success
                 ? `The fee balance for admission ${admissionNumber} is ${res.balance}.`
                 : (res.balance || `I could not find a student with admission number ${admissionNumber}, ${myFirst}.`));
@@ -425,7 +426,7 @@ export default function EduprivaChatbot({ onClose }) {
                 return;
             }
             pushBot(`Counting students in ${cls}, ${myFirst}...`);
-            const res = await fetchStudentCount({ schoolId, cls });
+            const res = await fetchStudentCount({ schoolId, cls, sourceProject });
             setBotState({ step: 'IDLE', context: {} });
             if (!res?.success) {
                 return pushBot(res?.error || `I couldn't get that count right now, ${myFirst}.`);
@@ -442,7 +443,7 @@ export default function EduprivaChatbot({ onClose }) {
                 return;
             }
             pushBot(`Looking up the class teacher of ${cls}, ${myFirst}...`);
-            const res = await fetchClassTeacher({ schoolId, cls });
+            const res = await fetchClassTeacher({ schoolId, cls, sourceProject });
             setBotState({ step: 'IDLE', context: {} });
             if (!res?.success) {
                 return pushBot(res?.error || `I couldn't find the class teacher right now, ${myFirst}.`);
@@ -508,7 +509,7 @@ export default function EduprivaChatbot({ onClose }) {
                 const adm = extractAdmissionNumber(text);
                 if (adm) {
                     pushBot(`Looking up admission ${adm} for you, ${myFirst}...`);
-                    const res = await fetchFeeBalance(adm, schoolId);
+                    const res = await fetchFeeBalance(adm, schoolId, sourceProject);
                     return pushBot(res.success
                         ? `Admission ${adm} has an outstanding balance of ${res.balance}.`
                         : (res.balance || `I couldn't find a student with admission number ${adm}, ${myFirst}.`));
@@ -521,7 +522,7 @@ export default function EduprivaChatbot({ onClose }) {
                 const cls = extractBareClassFromQuery(text) || extractClassFromQuery(text);
                 if (cls) {
                     pushBot(`Counting students in ${cls}, ${myFirst}...`);
-                    const res = await fetchStudentCount({ schoolId, cls });
+                    const res = await fetchStudentCount({ schoolId, cls, sourceProject });
                     if (!res?.success) {
                         return pushBot(res?.error || `I couldn't get that count right now, ${myFirst}.`);
                     }
@@ -537,7 +538,7 @@ export default function EduprivaChatbot({ onClose }) {
                 const cls = extractBareClassFromQuery(text) || extractClassFromQuery(text);
                 if (cls) {
                     pushBot(`Looking up the class teacher of ${cls}, ${myFirst}...`);
-                    const res = await fetchClassTeacher({ schoolId, cls });
+                    const res = await fetchClassTeacher({ schoolId, cls, sourceProject });
                     if (!res?.success) {
                         return pushBot(res?.error || `I couldn't find the class teacher right now, ${myFirst}.`);
                     }
@@ -556,7 +557,7 @@ export default function EduprivaChatbot({ onClose }) {
             }
 
             case 'school_name': {
-                const res = await fetchSchoolInfo('overview');
+                const res = await fetchSchoolInfo('overview', schoolId, sourceProject);
                 const name = res?.data?.school?.name || res?.data?.school?.schoolName;
                 return pushBot(name
                     ? `The school is **${name}**${userData?.schoolMotto ? ` — motto: "${userData.schoolMotto}"` : ''}.`
@@ -564,7 +565,7 @@ export default function EduprivaChatbot({ onClose }) {
             }
 
             case 'school_motto': {
-                const res = await fetchSchoolInfo('overview');
+                const res = await fetchSchoolInfo('overview', schoolId, sourceProject);
                 const motto = res?.data?.school?.motto;
                 return pushBot(motto
                     ? `The school motto is "${motto}".`
@@ -572,7 +573,7 @@ export default function EduprivaChatbot({ onClose }) {
             }
 
             case 'school_paybill': {
-                const res = await fetchSchoolInfo('contact');
+                const res = await fetchSchoolInfo('contact', schoolId, sourceProject);
                 const paybill = res?.data?.school?.paybillNumber;
                 return pushBot(paybill
                     ? `The school's M-Pesa paybill is **${paybill}**. Parents can pay fees directly to it.`
@@ -580,53 +581,53 @@ export default function EduprivaChatbot({ onClose }) {
             }
 
             case 'school_classes': {
-                const res = await fetchSchoolInfo('classes');
+                const res = await fetchSchoolInfo('classes', schoolId, sourceProject);
                 return pushBot(res.summary || `I couldn't fetch the classes right now, ${myFirst}.`);
             }
 
             case 'school_subjects': {
-                const res = await fetchSchoolInfo('subjects');
+                const res = await fetchSchoolInfo('subjects', schoolId, sourceProject);
                 return pushBot(res.summary || `I couldn't fetch the subjects right now, ${myFirst}.`);
             }
 
             case 'school_teachers': {
-                const res = await fetchSchoolInfo('teachers');
+                const res = await fetchSchoolInfo('teachers', schoolId, sourceProject);
                 return pushBot(res.summary || `I couldn't fetch the teacher count right now.`);
             }
 
             case 'school_contact': {
-                const res = await fetchSchoolInfo('contact');
+                const res = await fetchSchoolInfo('contact', schoolId, sourceProject);
                 return pushBot(res.summary || `No contact details on file, ${myFirst}.`);
             }
 
             case 'school_levels': {
-                const res = await fetchSchoolInfo('levels');
+                const res = await fetchSchoolInfo('levels', schoolId, sourceProject);
                 return pushBot(res.summary || `I could not fetch the levels right now.`);
             }
 
             case 'school_overview': {
-                const res = await fetchSchoolInfo('overview');
+                const res = await fetchSchoolInfo('overview', schoolId, sourceProject);
                 return pushBot(res.summary || `${myFirst}, I couldn't fetch an overview right now.`);
             }
 
             case 'performance_top': {
                 const cls = extractClassFromQuery(text);
-                const res = await fetchPerformance({ scope: 'top', class: cls || undefined });
+                const res = await fetchPerformance({ scope: 'top', className: cls || undefined, schoolId, sourceProject });
                 return pushBot(res.summary || `I couldn't fetch the top students right now, ${myFirst}.`);
             }
 
             case 'performance_class': {
                 const cls = extractClassFromQuery(text);
                 if (!cls) {
-                    const res = await fetchPerformance({ scope: 'school' });
+                    const res = await fetchPerformance({ scope: 'school', schoolId, sourceProject });
                     return pushBot(res.summary || `I couldn't fetch performance data right now.`);
                 }
-                const res = await fetchPerformance({ scope: 'class', class: cls });
+                const res = await fetchPerformance({ scope: 'class', className: cls, schoolId, sourceProject });
                 return pushBot(res.summary || `I couldn't fetch performance for ${cls} right now, ${myFirst}.`);
             }
 
             case 'performance_overview': {
-                const res = await fetchPerformance({ scope: 'school' });
+                const res = await fetchPerformance({ scope: 'school', schoolId, sourceProject });
                 return pushBot(res.summary || `I couldn't fetch performance data right now, ${myFirst}.`);
             }
 
@@ -634,8 +635,8 @@ export default function EduprivaChatbot({ onClose }) {
                 if (!isAdmin) {
                     return pushBot(`Sorry ${myFirst}, daily collection reports are only available to administrators.`);
                 }
-                const res = await fetchDailyCollections(schoolId);
-                if (!res.success) return pushBot(`I could not fetch the report right now, ${myFirst}.`);
+                const res = await fetchDailyCollections(schoolId, sourceProject);
+                if (!res.success) return pushBot(`I could not fetch the report: ${res.error || 'Supabase did not return collection data.'}`);
                 return pushBot(`Here's today's fee report, ${myFirst}:\n• Today: ${res.today}\n• This week: ${res.week}`);
             }
 
@@ -669,8 +670,8 @@ export default function EduprivaChatbot({ onClose }) {
                     <button
                         onClick={() => setIsOpen(true)}
                         style={{
-                            background: '#1a237e', color: 'white', border: 'none', borderRadius: 50,
-                            padding: '12px 20px', boxShadow: '0 8px 25px rgba(26, 35, 126, 0.35)',
+                            background: 'var(--brand-primary)', color: 'white', border: 'none', borderRadius: 50,
+                            padding: '12px 20px', boxShadow: '0 8px 25px color-mix(in srgb, var(--brand-primary) 35%, transparent)',
                             cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 10,
                             fontWeight: 700, fontSize: 14, transition: 'all 0.3s ease',
                         }}
@@ -685,8 +686,8 @@ export default function EduprivaChatbot({ onClose }) {
                         title="Hide assistant"
                         style={{
                             width: 30, height: 30, border: 'none', borderRadius: '50%',
-                            background: 'white', color: '#1a237e',
-                            boxShadow: '0 2px 8px rgba(0,0,0,0.2)', cursor: 'pointer',
+                            background: 'white', color: 'var(--brand-primary)',
+                            boxShadow: '0 2px 8px color-mix(in srgb, var(--text) 20%, transparent)', cursor: 'pointer',
                         }}
                     >
                         <i className="fas fa-times"></i>
@@ -699,19 +700,19 @@ export default function EduprivaChatbot({ onClose }) {
                     width: 'min(400px, calc(100vw - 24px))',
                     height: 'min(560px, calc(100dvh - 100px))',
                     background: 'white', borderRadius: 16,
-                    boxShadow: '0 12px 40px rgba(0,0,0,0.25)',
+                    boxShadow: '0 12px 40px color-mix(in srgb, var(--text) 25%, transparent)',
                     display: 'flex', flexDirection: 'column',
-                    overflow: 'hidden', border: '1px solid #e2e8f0',
+                    overflow: 'hidden', border: '1px solid var(--surface-subtle)',
                 }}>
                     <div style={{
-                        background: '#1a237e', color: 'white', padding: '14px 18px',
+                        background: 'var(--brand-primary)', color: 'white', padding: '14px 18px',
                         display: 'flex', alignItems: 'center', justifyContent: 'space-between',
                     }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 10, flex: 1 }}>
                             <img src="/Logo.png" alt="EduPriva" style={{ width: 32, height: 32, objectFit: 'contain' }} />
                             <div>
                                 <div style={{ fontWeight: 700, fontSize: 15 }}>LABAN Assistant</div>
-                                <div style={{ fontSize: 11, color: '#cbd5e1' }}>
+                                <div style={{ fontSize: 11, color: 'var(--surface-muted)' }}>
                                     Online · {isAdmin ? 'Administrator' : isTeacher ? 'Teacher' : 'Staff'}
                                 </div>
                             </div>
@@ -733,20 +734,20 @@ export default function EduprivaChatbot({ onClose }) {
                     </div>
 
                     <div style={{
-                        flex: 1, padding: 16, overflowY: 'auto', background: '#f8fafc',
+                        flex: 1, padding: 16, overflowY: 'auto', background: 'var(--surface)',
                         display: 'flex', flexDirection: 'column', gap: 12,
                     }}>
                         {messages.map((m, idx) => (
                             <div key={idx} style={{
                                 alignSelf: m.sender === 'user' ? 'flex-end' : 'flex-start',
                                 maxWidth: '85%',
-                                background: m.sender === 'user' ? '#1a237e' : 'white',
-                                color: m.sender === 'user' ? 'white' : '#1e293b',
+                                background: m.sender === 'user' ? 'var(--brand-primary)' : 'white',
+                                color: m.sender === 'user' ? 'white' : 'var(--brand-dark)',
                                 padding: '10px 14px',
                                 borderRadius: m.sender === 'user' ? '14px 14px 0 14px' : '14px 14px 14px 0',
                                 fontSize: 13,
-                                boxShadow: '0 2px 5px rgba(0,0,0,0.05)',
-                                border: m.sender === 'bot' ? '1px solid #e2e8f0' : 'none',
+                                boxShadow: '0 2px 5px color-mix(in srgb, var(--text) 5%, transparent)',
+                                border: m.sender === 'bot' ? '1px solid var(--border)' : 'none',
                                 whiteSpace: 'pre-line',
                             }}>
                                 <div>{m.text}</div>
@@ -758,7 +759,7 @@ export default function EduprivaChatbot({ onClose }) {
                                             rel="noopener noreferrer"
                                             style={{
                                                 display: 'inline-flex', alignItems: 'center', gap: 6,
-                                                background: '#25D366', color: 'white', padding: '6px 12px',
+                                                background: 'var(--success)', color: 'white', padding: '6px 12px',
                                                 borderRadius: 6, textDecoration: 'none', fontWeight: 600, fontSize: 12,
                                             }}
                                         >
@@ -768,7 +769,7 @@ export default function EduprivaChatbot({ onClose }) {
                                 )}
                                 <div style={{
                                     fontSize: 10,
-                                    color: m.sender === 'user' ? '#cbd5e1' : '#94a3b8',
+                                    color: m.sender === 'user' ? 'var(--surface-muted)' : 'var(--text-muted)',
                                     textAlign: 'right', marginTop: 4,
                                 }}>
                                     {m.time}
@@ -779,7 +780,7 @@ export default function EduprivaChatbot({ onClose }) {
                     </div>
 
                     <form onSubmit={handleSend} style={{
-                        padding: 12, background: 'white', borderTop: '1px solid #e2e8f0',
+                        padding: 12, background: 'white', borderTop: '1px solid var(--surface-subtle)',
                         display: 'flex', gap: 8,
                     }}>
                         <input
@@ -805,14 +806,14 @@ export default function EduprivaChatbot({ onClose }) {
                             disabled={isProcessing}
                             style={{
                                 flex: 1, padding: '8px 12px', borderRadius: 8,
-                                border: '1px solid #cbd5e1', fontSize: 13, outline: 'none',
+                                border: '1px solid var(--border)', fontSize: 13, outline: 'none',
                             }}
                         />
                         <button
                             type="submit"
                             disabled={isProcessing}
                             style={{
-                                background: '#1a237e', color: 'white', border: 'none',
+                                background: 'var(--brand-primary)', color: 'white', border: 'none',
                                 borderRadius: 8, padding: '8px 14px', cursor: isProcessing ? 'wait' : 'pointer',
                                 fontWeight: 600,
                             }}

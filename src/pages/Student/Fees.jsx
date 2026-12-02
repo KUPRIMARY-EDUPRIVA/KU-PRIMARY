@@ -159,10 +159,10 @@ export default function StudentFees() {
                                                     padding: '2px 10px',
                                                     borderRadius: '12px',
                                                     fontSize: '11px',
-                                                    background: t.paymentMethod === 'mpesa' ? '#d1ecf1' : 
-                                                               t.paymentMethod === 'cash' ? '#d4edda' : '#fff3cd',
-                                                    color: t.paymentMethod === 'mpesa' ? '#0c5460' : 
-                                                           t.paymentMethod === 'cash' ? '#155724' : '#856404'
+                                                    background: t.paymentMethod === 'mpesa' ? 'var(--surface-subtle)' :
+                                                               t.paymentMethod === 'cash' ? 'var(--surface-subtle)' : 'var(--surface-subtle)',
+                                                    color: t.paymentMethod === 'mpesa' ? 'var(--brand-primary)' :
+                                                           t.paymentMethod === 'cash' ? 'var(--success)' : 'var(--warning)'
                                                 }}>
                                                     {t.paymentMethod || 'N/A'}
                                                 </span>
@@ -172,10 +172,10 @@ export default function StudentFees() {
                                                     padding: '2px 10px',
                                                     borderRadius: '12px',
                                                     fontSize: '11px',
-                                                    background: t.status === 'completed' ? '#d4edda' : 
-                                                               t.status === 'pending' ? '#fff3cd' : '#f8d7da',
-                                                    color: t.status === 'completed' ? '#155724' : 
-                                                           t.status === 'pending' ? '#856404' : '#721c24'
+                                                    background: t.status === 'completed' ? 'var(--surface-subtle)' :
+                                                               t.status === 'pending' ? 'var(--surface-subtle)' : 'var(--surface-subtle)',
+                                                    color: t.status === 'completed' ? 'var(--success)' :
+                                                           t.status === 'pending' ? 'var(--warning)' : 'var(--danger)'
                                                 }}>
                                                     {t.status || 'N/A'}
                                                 </span>
@@ -210,7 +210,7 @@ export default function StudentFees() {
                             <p style={{ fontSize: '12px', color: 'var(--gray)' }}>Pay at the school office</p>
                         </div>
                         <div style={{ padding: '15px', background: 'var(--light)', borderRadius: '8px', textAlign: 'center' }}>
-                            <i className="fas fa-mobile-alt" style={{ fontSize: '32px', color: '#25D366', display: 'block', marginBottom: '10px' }}></i>
+                            <i className="fas fa-mobile-alt" style={{ fontSize: '32px', color: 'var(--success)', display: 'block', marginBottom: '10px' }}></i>
                             <h4 style={{ fontSize: '14px', color: 'var(--secondary)' }}>M-Pesa</h4>
                             <p style={{ fontSize: '12px', color: 'var(--gray)' }}>Pay via mobile money</p>
                         </div>

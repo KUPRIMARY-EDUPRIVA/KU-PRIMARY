@@ -18,11 +18,11 @@ export function showAppNotice(message, type = 'info') {
             'gap:14px',
             'max-width:min(440px,calc(100vw - 32px))',
             'padding:14px 16px',
-            'border:1px solid #dbe2ea',
+            'border:1px solid var(--border)',
             'border-radius:10px',
-            'background:#fff',
-            'color:#1f2937',
-            'box-shadow:0 8px 24px rgba(15,23,42,.16)',
+            'background:var(--surface)',
+            'color:var(--text)',
+            'box-shadow:0 8px 24px color-mix(in srgb, var(--navy-800) 16%, transparent)',
             'font:500 14px/1.45 system-ui,sans-serif',
         ].join(';');
 
@@ -34,7 +34,7 @@ export function showAppNotice(message, type = 'info') {
         close.type = 'button';
         close.setAttribute('aria-label', 'Dismiss notification');
         close.textContent = '×';
-        close.style.cssText = 'border:0;background:transparent;color:#64748b;font-size:22px;line-height:1;cursor:pointer;padding:0 2px;';
+        close.style.cssText = 'border:0;background:transparent;color:var(--text-secondary);font-size:22px;line-height:1;cursor:pointer;padding:0 2px;';
         close.addEventListener('click', () => {
             window.clearTimeout(noticeTimeout);
             noticeTimeout = undefined;
@@ -47,9 +47,16 @@ export function showAppNotice(message, type = 'info') {
 
     const text = notice.querySelector('[data-notice-message]');
     text.textContent = String(message || '');
-    notice.style.borderLeft = `4px solid ${
-        { success: '#16a34a', error: '#dc2626', warning: '#d97706', info: '#2563eb' }[type] || '#2563eb'
-    }`;
+    const noticeColors = {
+        success: ['var(--success-soft)', 'var(--success)'],
+        error: ['var(--danger-soft)', 'var(--danger)'],
+        warning: ['var(--warning-soft)', 'var(--warning)'],
+        info: ['var(--info-soft)', 'var(--info)'],
+    };
+    const [background, foreground] = noticeColors[type] || noticeColors.info;
+    notice.style.background = background;
+    notice.style.color = foreground;
+    notice.style.borderLeft = `4px solid ${foreground}`;
     notice.setAttribute('role', type === 'error' ? 'alert' : 'status');
 
     window.clearTimeout(noticeTimeout);

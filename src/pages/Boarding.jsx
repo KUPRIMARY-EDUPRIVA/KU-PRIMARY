@@ -25,11 +25,11 @@ const DORM_STATUS = {
 };
 
 const DORM_STATUS_COLORS = {
-  active: '#27ae60',
-  inactive: '#95a5a6',
-  maintenance: '#e74c3c',
-  full: '#f39c12',
-  renovating: '#e67e22'
+  active: 'var(--success)',
+  inactive: 'var(--text-muted)',
+  maintenance: 'var(--danger)',
+  full: 'var(--warning)',
+  renovating: 'var(--warning)'
 };
 
 const STUDENT_STATUS = {
@@ -47,10 +47,10 @@ const MAINTENANCE_PRIORITY = {
 };
 
 const MAINTENANCE_PRIORITY_COLORS = {
-  low: '#27ae60',
-  medium: '#f39c12',
-  high: '#e67e22',
-  urgent: '#e74c3c'
+  low: 'var(--success)',
+  medium: 'var(--warning)',
+  high: 'var(--warning)',
+  urgent: 'var(--danger)'
 };
 
 const MAINTENANCE_STATUS = {
@@ -951,12 +951,12 @@ const handleDeleteInventory = async () => {
         </div>
         <div className="stat-card" onClick={() => setActiveTab('maintenance')} style={{ cursor: 'pointer' }}>
           <div className="stat-label">Pending Maintenance</div>
-          <div className="stat-value" style={{ color: '#e74c3c' }}>{stats.pendingMaintenance}</div>
+          <div className="stat-value" style={{ color: 'var(--danger)' }}>{stats.pendingMaintenance}</div>
           <div className="stat-sub">Requires attention</div>
         </div>
         <div className="stat-card">
           <div className="stat-label">Full Dormitories</div>
-          <div className="stat-value" style={{ color: '#f39c12' }}>{stats.fullDorms}</div>
+          <div className="stat-value" style={{ color: 'var(--warning)' }}>{stats.fullDorms}</div>
         </div>
       </div>
 
@@ -2585,7 +2585,7 @@ const handleDeleteInventory = async () => {
           width: 50px;
           height: 50px;
           border-radius: 50%;
-          background: #4f46e5;
+          background: var(--brand-primary);
           color: white;
           display: flex;
           align-items: center;
@@ -2613,8 +2613,8 @@ const handleDeleteInventory = async () => {
           border-radius: 12px;
           font-size: 11px;
           font-weight: 600;
-          background: #d4edda;
-          color: #155724;
+          background: var(--surface-subtle);
+          color: var(--success);
         }
 
         .patron-details {
@@ -2751,8 +2751,8 @@ const handleDeleteInventory = async () => {
           border-radius: 12px;
           font-size: 11px;
           font-weight: 600;
-          background: #e8f5e9;
-          color: #2e7d32;
+          background: var(--surface-subtle);
+          color: var(--success);
         }
 
         .rule-actions {
@@ -2798,23 +2798,23 @@ const handleDeleteInventory = async () => {
         }
 
         .inventory-condition.good {
-          background: #d4edda;
-          color: #155724;
+          background: var(--surface-subtle);
+          color: var(--success);
         }
 
         .inventory-condition.fair {
-          background: #fff3cd;
-          color: #856404;
+          background: var(--surface-subtle);
+          color: var(--warning);
         }
 
         .inventory-condition.poor {
-          background: #f8d7da;
-          color: #721c24;
+          background: var(--surface-subtle);
+          color: var(--danger);
         }
 
         .inventory-condition.needs_repair {
-          background: #f8d7da;
-          color: #721c24;
+          background: var(--surface-subtle);
+          color: var(--danger);
         }
 
         .inventory-details {
@@ -3003,23 +3003,23 @@ const handleDeleteInventory = async () => {
         }
 
         .status-badge.resident {
-          background: #d4edda;
-          color: #155724;
+          background: var(--surface-subtle);
+          color: var(--success);
         }
 
         .status-badge.temporary_leave {
-          background: #fff3cd;
-          color: #856404;
+          background: var(--surface-subtle);
+          color: var(--warning);
         }
 
         .status-badge.transferred {
-          background: #d1ecf1;
-          color: #0c5460;
+          background: var(--surface-subtle);
+          color: var(--brand-primary);
         }
 
         .status-badge.graduated {
-          background: #f8d7da;
-          color: #721c24;
+          background: var(--surface-subtle);
+          color: var(--danger);
         }
 
         .empty-state {
@@ -3046,7 +3046,7 @@ const handleDeleteInventory = async () => {
           left: 0;
           right: 0;
           bottom: 0;
-          background: rgba(0, 0, 0, 0.5);
+          background: color-mix(in srgb, var(--text) 50%, transparent);
           z-index: 1000;
           display: none;
           align-items: center;
@@ -3307,7 +3307,7 @@ const handleDeleteInventory = async () => {
           right: 20px;
           padding: 15px 20px;
           border-radius: 8px;
-          box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+          box-shadow: 0 5px 15px color-mix(in srgb, var(--text) 20%, transparent);
           z-index: 10000;
           display: flex;
           align-items: center;

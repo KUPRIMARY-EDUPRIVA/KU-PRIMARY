@@ -261,7 +261,7 @@ function authorization as part of the Auth cutover before removing Firebase.
 ## Validation commands
 
 ```sh
-node --test migration/phase-4/*.test.js netlify/functions/migrate-firebase-password.test.js
+node --test migration/phase-4/*.test.js tests/netlify-functions/migrate-firebase-password.test.js
 node migration/phase-4/apply-active-app-rls.js --dry-run
 node migration/phase-4/verify-active-app-rls.js
 node migration/phase-5/apply-admin-dashboard-read.js --apply

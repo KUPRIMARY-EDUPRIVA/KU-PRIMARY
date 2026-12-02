@@ -9,7 +9,7 @@ import Layout from '../components/Layout/Layout';
 import LoadingSpinner from '../components/Common/LoadingSpinner';
 import { showAppNotice } from '../utils/appNotice';
 import {
-    LEVEL_CLASSES, LEVEL_DISPLAY_NAMES, LEVEL_SUBJECTS, getCBCGrade,
+    LEVEL_CLASSES, LEVEL_DISPLAY_NAMES, getExpectedSubjects, getCBCGrade,
 } from '../utils/constants';
 import {
     downloadTranscripts,
@@ -155,15 +155,15 @@ async function buildEnrichedStudents({
             }
         });
 
-        const meanOfAssessed = assessedCount > 0
-            ? Math.round(sumOfAverages / assessedCount) : 0;
+        const meanOfExpectedSubjects = subjects.length > 0
+            ? Math.round(sumOfAverages / subjects.length) : 0;
 
         return {
             ...student, scores, averages,
             papersBySubject,
             assessedCount,
             totalSubjects: subjects.length,
-            overallAverage: meanOfAssessed,
+            overallAverage: meanOfExpectedSubjects,
         };
     });
 
@@ -228,10 +228,10 @@ export default function StudentReports() {
     // =========================================================
     const subjects = useMemo(() => {
         if (isStudent) {
-            return LEVEL_SUBJECTS[studentRecord?.level] || [];
+            return getExpectedSubjects(studentRecord?.level, schoolData?.customSubjects);
         }
-        return LEVEL_SUBJECTS[selectedLevel] || [];
-    }, [isStudent, studentRecord?.level, selectedLevel]);
+        return getExpectedSubjects(selectedLevel, schoolData?.customSubjects);
+    }, [isStudent, studentRecord?.level, selectedLevel, schoolData?.customSubjects]);
 
     const classOptions = useMemo(
         () => resolveClassList(selectedLevel, getLevelClasses),
@@ -433,7 +433,7 @@ export default function StudentReports() {
                 setStudentRecord(student);
 
                 const termName = `Term ${userData?.currentTerm || 2}`;
-                const subjectList = LEVEL_SUBJECTS[student.level] || [];
+                const subjectList = getExpectedSubjects(student.level, schoolData?.customSubjects);
                 const enriched = await buildEnrichedStudents({
                     schoolId,
                     level: student.level,
@@ -696,14 +696,14 @@ export default function StudentReports() {
                     <>
                         {/* Header card */}
                         <div style={{
-                            background: 'linear-gradient(135deg, #1a237e, #3949ab)',
+                            background: 'linear-gradient(135deg, var(--brand-primary), var(--brand-primary))',
                             color: 'white', borderRadius: 16, padding: 24,
                             marginBottom: 20, display: 'flex', gap: 20,
                             alignItems: 'center', flexWrap: 'wrap',
                         }}>
                             <div style={{
                                 width: 64, height: 64, borderRadius: 16,
-                                background: 'rgba(255,255,255,0.18)',
+                                background: 'color-mix(in srgb, var(--surface) 18%, transparent)',
                                 display: 'flex', alignItems: 'center', justifyContent: 'center',
                                 fontSize: 24, fontWeight: 700,
                             }}>
@@ -724,20 +724,20 @@ export default function StudentReports() {
                             </div>
                             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                                 <span style={{
-                                    background: 'rgba(255,255,255,0.18)', padding: '6px 12px',
+                                    background: 'color-mix(in srgb, var(--surface) 18%, transparent)', padding: '6px 12px',
                                     borderRadius: 20, fontSize: 12, fontWeight: 700,
                                 }}>
                                     Avg {me.overallAverage || 0}%
                                 </span>
                                 <span style={{
-                                    background: 'rgba(255,255,255,0.18)', padding: '6px 12px',
+                                    background: 'color-mix(in srgb, var(--surface) 18%, transparent)', padding: '6px 12px',
                                     borderRadius: 20, fontSize: 12, fontWeight: 700,
                                 }}>
                                     CBC {getCBCGrade(me.overallAverage || 0).code}
                                 </span>
                                 {me.position && (
                                     <span style={{
-                                        background: 'rgba(255,255,255,0.18)', padding: '6px 12px',
+                                        background: 'color-mix(in srgb, var(--surface) 18%, transparent)', padding: '6px 12px',
                                         borderRadius: 20, fontSize: 12, fontWeight: 700,
                                     }}>
                                         Pos {me.position} / {me.classSize}
@@ -765,7 +765,7 @@ export default function StudentReports() {
                                     subtitle="Full term report — best for printing"
                                     disabled={generating}
                                     onClick={handleDownloadMyReport}
-                                    color="#27ae60"
+                                    color="var(--success)"
                                 />
                                 <DocButton
                                     icon="fa-file-alt"
@@ -773,7 +773,7 @@ export default function StudentReports() {
                                     subtitle="Snapshot of A1 results"
                                     disabled={generating}
                                     onClick={() => handleDownloadMyTranscript(0)}
-                                    color="#f39c12"
+                                    color="var(--warning)"
                                 />
                                 <DocButton
                                     icon="fa-file-alt"
@@ -781,7 +781,7 @@ export default function StudentReports() {
                                     subtitle="Snapshot of A2 results"
                                     disabled={generating}
                                     onClick={() => handleDownloadMyTranscript(1)}
-                                    color="#e67e22"
+                                    color="var(--warning)"
                                 />
                                 <DocButton
                                     icon="fa-file-alt"
@@ -789,7 +789,7 @@ export default function StudentReports() {
                                     subtitle="Snapshot of A3 results"
                                     disabled={generating}
                                     onClick={() => handleDownloadMyTranscript(2)}
-                                    color="#d35400"
+                                    color="var(--warning)"
                                 />
                             </div>
                         </div>
@@ -801,10 +801,10 @@ export default function StudentReports() {
                             </h3>
                             <div style={{ ...cardStyle, cursor: 'default', flexWrap: 'wrap' }}>
                                 <div style={{ flex: 1, minWidth: 240 }}>
-                                    <div style={{ fontWeight: 700, fontSize: 15, color: '#2c3e50' }}>
+                                    <div style={{ fontWeight: 700, fontSize: 15, color: 'var(--brand-dark)' }}>
                                         Term {effectiveTerm} Summary
                                     </div>
-                                    <div style={{ fontSize: 12, color: '#95a5a6', marginTop: 2 }}>
+                                    <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>
                                         {me.assessedCount} of {me.totalSubjects} subjects assessed
                                     </div>
                                     <div style={{ display: 'flex', gap: 8, marginTop: 10, flexWrap: 'wrap' }}>
@@ -846,7 +846,7 @@ export default function StudentReports() {
                     @keyframes spin { to { transform: rotate(360deg); } }
                     .doc-btn:hover:not(:disabled) {
                         transform: translateY(-2px);
-                        box-shadow: 0 10px 22px rgba(26,35,126,0.15);
+                        box-shadow: 0 10px 22px color-mix(in srgb, var(--brand-primary) 15%, transparent);
                     }
                     .doc-btn:disabled { opacity: 0.45; cursor: not-allowed; }
                 `}</style>
@@ -923,7 +923,7 @@ export default function StudentReports() {
                         subtitle="4 per page"
                         disabled={!ready || generating}
                         onClick={() => handleDownloadTranscripts(0)}
-                        color="#f39c12"
+                        color="var(--warning)"
                     />
                     <DocButton
                         icon="fa-file-alt"
@@ -931,7 +931,7 @@ export default function StudentReports() {
                         subtitle="4 per page"
                         disabled={!ready || generating}
                         onClick={() => handleDownloadTranscripts(1)}
-                        color="#e67e22"
+                        color="var(--warning)"
                     />
                     <DocButton
                         icon="fa-file-alt"
@@ -939,7 +939,7 @@ export default function StudentReports() {
                         subtitle="4 per page"
                         disabled={!ready || generating}
                         onClick={() => handleDownloadTranscripts(2)}
-                        color="#d35400"
+                        color="var(--warning)"
                     />
                     <DocButton
                         icon="fa-file-alt"
@@ -955,7 +955,7 @@ export default function StudentReports() {
                         subtitle="Blank sample"
                         disabled={generating}
                         onClick={handleDownloadTemplate}
-                        color="#7f8c8d"
+                        color="var(--text-muted)"
                     />
                 </div>
             </div>
@@ -1002,12 +1002,12 @@ export default function StudentReports() {
                 @keyframes spin { to { transform: rotate(360deg); } }
                 .student-card:hover {
                     transform: translateY(-3px);
-                    box-shadow: 0 14px 30px rgba(26,35,126,0.12) !important;
+                    box-shadow: 0 14px 30px color-mix(in srgb, var(--brand-primary) 12%, transparent) !important;
                     border-color: ${PRIMARY} !important;
                 }
                 .doc-btn:hover:not(:disabled) {
                     transform: translateY(-2px);
-                    box-shadow: 0 10px 22px rgba(26,35,126,0.15);
+                    box-shadow: 0 10px 22px color-mix(in srgb, var(--brand-primary) 15%, transparent);
                 }
                 .doc-btn:disabled { opacity: 0.45; cursor: not-allowed; }
                 select:focus { outline: none; border-color: ${PRIMARY} !important; }
@@ -1023,7 +1023,7 @@ function Field({ label, required, children }) {
     return (
         <div style={{ flex: 1, minWidth: 160 }}>
             <label style={labelStyle}>
-                {label} {required && <span style={{ color: '#e74c3c' }}>*</span>}
+                {label} {required && <span style={{ color: 'var(--danger)' }}>*</span>}
             </label>
             {children}
         </div>
@@ -1045,7 +1045,7 @@ function DocButton({ icon, title, subtitle, onClick, disabled, color }) {
                 cursor: disabled ? 'not-allowed' : 'pointer',
                 textAlign: 'left',
                 transition: 'all 0.2s',
-                boxShadow: '0 2px 6px rgba(0,0,0,0.04)',
+                boxShadow: '0 2px 6px color-mix(in srgb, var(--text) 4%, transparent)',
                 width: '100%',
             }}
         >
@@ -1058,10 +1058,10 @@ function DocButton({ icon, title, subtitle, onClick, disabled, color }) {
                 <i className={`fas ${icon}`}></i>
             </div>
             <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontWeight: 700, fontSize: 13, color: '#2c3e50' }}>
+                <div style={{ fontWeight: 700, fontSize: 13, color: 'var(--brand-dark)' }}>
                     {title}
                 </div>
-                <div style={{ fontSize: 11, color: '#95a5a6' }}>{subtitle}</div>
+                <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{subtitle}</div>
             </div>
         </button>
     );
@@ -1077,23 +1077,23 @@ function StudentCard({ student, onPreview }) {
         <div className="student-card" onClick={onPreview} style={cardStyle}>
             <div style={avatarStyle}>{initials}</div>
             <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontWeight: 700, fontSize: 14, color: '#2c3e50',
+                <div style={{ fontWeight: 700, fontSize: 14, color: 'var(--brand-dark)',
                     overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                     {student.firstName} {student.lastName}
                 </div>
-                <div style={{ fontSize: 12, color: '#95a5a6', marginTop: 2 }}>
+                <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>
                     {student.admissionNumber || student.studentId || 'N/A'}
                 </div>
                 <div style={{ display: 'flex', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
                     <Pill color={PRIMARY}>Avg {avg}%</Pill>
                     <Pill color={gradeColor(grade.level)}>CBC {grade.code}</Pill>
                     {student.position && (
-                        <Pill color="#8e44ad">Pos {student.position}/{student.classSize}</Pill>
+                        <Pill color="var(--brand-primary)">Pos {student.position}/{student.classSize}</Pill>
                     )}
-                    <Pill color="#95a5a6">Assessed {coverage}</Pill>
+                    <Pill color="var(--text-muted)">Assessed {coverage}</Pill>
                 </div>
             </div>
-            <i className="fas fa-chevron-right" style={{ color: '#bdc3c7' }}></i>
+            <i className="fas fa-chevron-right" style={{ color: 'var(--surface-muted)' }}></i>
         </div>
     );
 }
@@ -1109,11 +1109,11 @@ function Pill({ color, children }) {
 }
 
 function gradeColor(level) {
-    return level === 'EE' ? '#1b5e20'
-        : level === 'ME' ? '#0c5460'
-        : level === 'AE' ? '#856404'
-        : level === 'NA' ? '#95a5a6'
-        : '#721c24';
+    return level === 'EE' ? 'var(--success)'
+        : level === 'ME' ? 'var(--brand-primary)'
+        : level === 'AE' ? 'var(--warning)'
+        : level === 'NA' ? 'var(--text-muted)'
+        : 'var(--danger)';
 }
 
 function EmptyState() {
@@ -1121,15 +1121,15 @@ function EmptyState() {
         <div style={{
             background: 'white', borderRadius: 16,
             padding: '60px 20px', textAlign: 'center',
-            border: '2px dashed #e0e6ed',
+            border: '2px dashed var(--border)',
         }}>
             <i className="fas fa-file-alt" style={{
-                fontSize: 56, color: '#e0e6ed', marginBottom: 16, display: 'block',
+                fontSize: 56, color: 'var(--surface-subtle)', marginBottom: 16, display: 'block',
             }}></i>
-            <h3 style={{ fontSize: 18, color: '#2c3e50', marginBottom: 8 }}>
+            <h3 style={{ fontSize: 18, color: 'var(--brand-dark)', marginBottom: 8 }}>
                 No Students Loaded
             </h3>
-            <p style={{ color: '#95a5a6', maxWidth: 420, margin: '0 auto' }}>
+            <p style={{ color: 'var(--text-muted)', maxWidth: 420, margin: '0 auto' }}>
                 Select a level, class, and term above, then click <strong>Load Students</strong>.
             </p>
         </div>
@@ -1139,16 +1139,16 @@ function EmptyState() {
 function GeneratingOverlay() {
     return (
         <div style={{
-            position: 'fixed', inset: 0, background: 'rgba(255,255,255,0.9)',
+            position: 'fixed', inset: 0, background: 'color-mix(in srgb, var(--surface) 90%, transparent)',
             zIndex: 9999, display: 'flex', alignItems: 'center',
             justifyContent: 'center', flexDirection: 'column', gap: 20,
         }}>
             <div style={{
-                width: 54, height: 54, border: '4px solid #e0e6ed',
+                width: 54, height: 54, border: '4px solid var(--surface-subtle)',
                 borderTopColor: PRIMARY, borderRadius: '50%',
                 animation: 'spin 0.9s linear infinite',
             }}></div>
-            <div style={{ color: '#2c3e50', fontWeight: 600, fontSize: 15 }}>
+            <div style={{ color: 'var(--brand-dark)', fontWeight: 600, fontSize: 15 }}>
                 Generating PDF...
             </div>
         </div>
@@ -1167,10 +1167,10 @@ function PreviewModal({
             <div style={modalStyle}>
                 <div style={modalHeaderStyle}>
                     <div>
-                        <div style={{ fontSize: 12, color: '#bdc3c7', fontWeight: 600, letterSpacing: 0.5 }}>
+                        <div style={{ fontSize: 12, color: 'var(--surface-muted)', fontWeight: 600, letterSpacing: 0.5 }}>
                             CBC REPORT PREVIEW
                         </div>
-                        <h2 style={{ fontSize: 20, color: '#2c3e50', margin: '4px 0 0' }}>
+                        <h2 style={{ fontSize: 20, color: 'var(--brand-dark)', margin: '4px 0 0' }}>
                             {student.firstName} {student.lastName}
                         </h2>
                     </div>
@@ -1186,7 +1186,7 @@ function PreviewModal({
                             style={{
                                 ...tabStyle,
                                 background: assessmentIndex === a.index ? PRIMARY : 'transparent',
-                                color: assessmentIndex === a.index ? 'white' : '#666',
+                                color: assessmentIndex === a.index ? 'white' : 'var(--text-secondary)',
                             }}>
                             {a.label}
                         </button>
@@ -1230,8 +1230,8 @@ function PreviewModal({
                                 const g = getCBCGrade(avg ?? 0);
                                 return (
                                     <tr key={subject} style={{
-                                        background: idx % 2 ? '#fafbfc' : 'white',
-                                        borderBottom: '1px solid #eef1f5',
+                                        background: idx % 2 ? 'var(--surface)' : 'white',
+                                        borderBottom: '1px solid var(--border)',
                                     }}>
                                         <td style={td}>{subject}</td>
                                         <td style={tdC}>{list[0] ?? '—'}</td>
@@ -1258,11 +1258,11 @@ function PreviewModal({
                 <div style={modalFooterStyle}>
                     <button onClick={onClose} style={ghostBtn}>Close</button>
                     <button onClick={onDownloadTranscript} disabled={generating}
-                        style={{ ...primaryBtn, background: '#e67e22' }}>
+                        style={{ ...primaryBtn, background: 'var(--warning)' }}>
                         <i className="fas fa-scissors"></i> Transcript (A{assessmentIndex + 1})
                     </button>
                     <button onClick={onDownloadForm} disabled={generating}
-                        style={{ ...primaryBtn, background: '#27ae60' }}>
+                        style={{ ...primaryBtn, background: 'var(--success)' }}>
                         <i className="fas fa-file-pdf"></i> Full Report Form
                     </button>
                 </div>
@@ -1275,10 +1275,10 @@ function InfoCell({ label, children }) {
     return (
         <div>
             <div style={{
-                fontSize: 10, color: '#95a5a6', fontWeight: 600,
+                fontSize: 10, color: 'var(--text-muted)', fontWeight: 600,
                 letterSpacing: 0.5, textTransform: 'uppercase', marginBottom: 4,
             }}>{label}</div>
-            <div style={{ fontSize: 13, fontWeight: 600, color: '#2c3e50' }}>{children}</div>
+            <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--brand-dark)' }}>{children}</div>
         </div>
     );
 }
@@ -1286,17 +1286,17 @@ function InfoCell({ label, children }) {
 // ============================================================
 // Styles
 // ============================================================
-const PRIMARY = '#1a237e';
+const PRIMARY = 'var(--brand-primary)';
 
 const filterBarStyle = {
     background: 'white', borderRadius: 16, padding: 22,
-    boxShadow: '0 4px 12px rgba(0,0,0,0.05)', marginBottom: 20,
+    boxShadow: '0 4px 12px color-mix(in srgb, var(--text) 5%, transparent)', marginBottom: 20,
     display: 'flex', gap: 16, alignItems: 'flex-end', flexWrap: 'wrap',
 };
 
 const actionsCardStyle = {
     background: 'white', borderRadius: 16, padding: 22,
-    boxShadow: '0 4px 12px rgba(0,0,0,0.05)',
+    boxShadow: '0 4px 12px color-mix(in srgb, var(--text) 5%, transparent)',
 };
 
 const actionGridStyle = {
@@ -1307,12 +1307,12 @@ const actionGridStyle = {
 };
 
 const sectionTitleStyle = {
-    fontSize: 16, fontWeight: 700, color: '#2c3e50',
+    fontSize: 16, fontWeight: 700, color: 'var(--brand-dark)',
     margin: 0, display: 'flex', alignItems: 'center', gap: 8,
 };
 
 const sectionHintStyle = {
-    fontSize: 13, color: '#95a5a6', margin: '4px 0 0',
+    fontSize: 13, color: 'var(--text-muted)', margin: '4px 0 0',
 };
 
 const gridStyle = {
@@ -1325,7 +1325,7 @@ const cardStyle = {
     background: 'white',
     borderRadius: 14,
     padding: 16,
-    boxShadow: '0 2px 8px rgba(0,0,0,0.04)',
+    boxShadow: '0 2px 8px color-mix(in srgb, var(--text) 4%, transparent)',
     border: '1.5px solid transparent',
     display: 'flex', alignItems: 'center', gap: 14,
     cursor: 'pointer', transition: 'all 0.2s',
@@ -1333,7 +1333,7 @@ const cardStyle = {
 
 const avatarStyle = {
     width: 46, height: 46, borderRadius: 12,
-    background: `linear-gradient(135deg, ${PRIMARY}, #3949ab)`,
+    background: `linear-gradient(135deg, ${PRIMARY}, var(--brand-primary))`,
     color: 'white', fontWeight: 700, fontSize: 15,
     display: 'flex', alignItems: 'center', justifyContent: 'center',
     flexShrink: 0, letterSpacing: 0.5,
@@ -1341,14 +1341,14 @@ const avatarStyle = {
 
 const labelStyle = {
     display: 'block', fontSize: 12, fontWeight: 700,
-    color: '#2c3e50', marginBottom: 6,
+    color: 'var(--brand-dark)', marginBottom: 6,
     textTransform: 'uppercase', letterSpacing: 0.4,
 };
 
 const selectStyle = {
     width: '100%', padding: '10px 14px',
-    border: '2px solid #e0e6ed', borderRadius: 10,
-    fontSize: 14, background: 'white', color: '#2c3e50',
+    border: '2px solid var(--border)', borderRadius: 10,
+    fontSize: 14, background: 'white', color: 'var(--brand-dark)',
     cursor: 'pointer', transition: 'border 0.2s',
 };
 
@@ -1361,14 +1361,14 @@ const primaryBtn = {
 };
 
 const ghostBtn = {
-    padding: '10px 18px', border: '2px solid #e0e6ed',
+    padding: '10px 18px', border: '2px solid var(--surface-subtle)',
     borderRadius: 10, fontWeight: 700, cursor: 'pointer',
-    fontSize: 13, background: 'transparent', color: '#2c3e50',
+    fontSize: 13, background: 'transparent', color: 'var(--brand-dark)',
     display: 'inline-flex', alignItems: 'center', gap: 8,
 };
 
 const overlayStyle = {
-    position: 'fixed', inset: 0, background: 'rgba(15,23,42,0.55)',
+    position: 'fixed', inset: 0, background: 'color-mix(in srgb, var(--brand-dark) 55%, transparent)',
     zIndex: 1000, display: 'flex', alignItems: 'center',
     justifyContent: 'center', padding: 20,
 };
@@ -1385,12 +1385,12 @@ const modalHeaderStyle = {
 
 const closeBtnStyle = {
     width: 38, height: 38, border: 'none', borderRadius: '50%',
-    background: '#f5f7fb', cursor: 'pointer', fontSize: 16,
-    color: '#666',
+    background: 'var(--surface)', cursor: 'pointer', fontSize: 16,
+    color: 'var(--text-secondary)',
 };
 
 const tabBarStyle = {
-    display: 'flex', gap: 6, padding: 4, background: '#f5f7fb',
+    display: 'flex', gap: 6, padding: 4, background: 'var(--surface)',
     borderRadius: 12, marginBottom: 18,
 };
 
@@ -1402,7 +1402,7 @@ const tabStyle = {
 
 const infoGridStyle = {
     display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))',
-    gap: 14, padding: 16, background: '#f8f9fb',
+    gap: 14, padding: 16, background: 'var(--surface)',
     borderRadius: 12, marginBottom: 18,
 };
 
@@ -1421,6 +1421,6 @@ const tdC = { padding: '9px 12px', textAlign: 'center', fontSize: 12.5 };
 
 const modalFooterStyle = {
     display: 'flex', gap: 10, justifyContent: 'flex-end',
-    marginTop: 22, paddingTop: 18, borderTop: '1px solid #eef1f5',
+    marginTop: 22, paddingTop: 18, borderTop: '1px solid var(--surface-subtle)',
     flexWrap: 'wrap',
 };

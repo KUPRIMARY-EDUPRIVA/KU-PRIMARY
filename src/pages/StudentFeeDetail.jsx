@@ -124,7 +124,7 @@ export default function StudentFeeDetail() {
 
             pdf.setFont('helvetica', 'bold');
             pdf.setFontSize(20);
-            pdf.setTextColor(26, 35, 126); // Deep Navy #1a237e
+            pdf.setTextColor(26, 35, 126); // Deep Navy var(--brand-primary)
             pdf.text(schoolName, pageWidth / 2, startY, { align: 'center' });
             startY += 6;
 
@@ -325,12 +325,12 @@ export default function StudentFeeDetail() {
         return `
             <div style="font-family: Arial, sans-serif; max-width: 800px; margin: 0 auto; padding: 20px;">
                 <!-- Header with dynamic school name -->
-                <div style="text-align: center; border-bottom: 3px double #1a237e; padding-bottom: 15px; margin-bottom: 20px;">
-                    <h1 style="color: #1a237e; font-size: 28px; margin: 0;">${schoolName}</h1>
-                    <p style="color: #666; font-style: italic; margin: 5px 0;">${schoolMotto}</p>
-                    ${schoolAddress ? `<p style="color: #666; font-size: 12px; margin: 2px 0;">${schoolAddress}</p>` : ''}
+                <div style="text-align: center; border-bottom: 3px double var(--border); padding-bottom: 15px; margin-bottom: 20px;">
+                    <h1 style="color: var(--brand-primary); font-size: 28px; margin: 0;">${schoolName}</h1>
+                    <p style="color: var(--text-secondary); font-style: italic; margin: 5px 0;">${schoolMotto}</p>
+                    ${schoolAddress ? `<p style="color: var(--text-secondary); font-size: 12px; margin: 2px 0;">${schoolAddress}</p>` : ''}
                     ${schoolPhone || schoolEmail ? `
-                        <p style="color: #666; font-size: 12px; margin: 2px 0;">
+                        <p style="color: var(--text-secondary); font-size: 12px; margin: 2px 0;">
                             ${schoolPhone ? `Tel: ${schoolPhone}` : ''} ${schoolPhone && schoolEmail ? '|' : ''} ${schoolEmail ? `Email: ${schoolEmail}` : ''}
                         </p>
                     ` : ''}
@@ -341,7 +341,7 @@ export default function StudentFeeDetail() {
                 </div>
 
                 <!-- Bill To Section -->
-                <div style="margin-bottom: 20px; padding: 15px; background: #f5f5f5; border-radius: 8px;">
+                <div style="margin-bottom: 20px; padding: 15px; background: var(--surface-subtle); border-radius: 8px;">
                     <h3 style="margin: 0 0 10px; font-size: 16px;">Bill To:</h3>
                     <p style="margin: 3px 0; font-size: 14px;"><strong>Student:</strong> ${invoice.studentName}</p>
                     <p style="margin: 3px 0; font-size: 14px;"><strong>Class:</strong> ${invoice.studentClass || 'N/A'}</p>
@@ -352,19 +352,19 @@ export default function StudentFeeDetail() {
                 <!-- Invoice Items Table -->
                 <table style="width: 100%; border-collapse: collapse; margin-bottom: 20px;">
                     <thead>
-                        <tr style="background: #1a237e; color: white;">
+                        <tr style="background: var(--brand-primary); color: white;">
                             <th style="padding: 10px 12px; text-align: left; font-size: 13px;">Description</th>
                             <th style="padding: 10px 12px; text-align: right; font-size: 13px;">Amount (KES)</th>
                         </tr>
                     </thead>
                     <tbody>
                         ${invoice.items.map((item, index) => `
-                            <tr style="border-bottom: 1px solid #ddd;">
+                            <tr style="border-bottom: 1px solid var(--border);">
                                 <td style="padding: 8px 12px; font-size: 13px;">${item.description}</td>
                                 <td style="padding: 8px 12px; text-align: right; font-size: 13px;">${item.amount.toLocaleString()}</td>
                             </tr>
                         `).join('')}
-                        <tr style="border-top: 2px solid #333;">
+                        <tr style="border-top: 2px solid var(--border);">
                             <td style="padding: 8px 12px; font-size: 14px; font-weight: 700;">Subtotal</td>
                             <td style="padding: 8px 12px; text-align: right; font-size: 14px; font-weight: 700;">${invoice.subtotal.toLocaleString()}</td>
                         </tr>
@@ -380,62 +380,62 @@ export default function StudentFeeDetail() {
                                 <td style="padding: 8px 12px; text-align: right; font-size: 13px;">-${invoice.discount.toLocaleString()}</td>
                             </tr>
                         ` : ''}
-                        <tr style="background: #1a237e; color: white;">
+                        <tr style="background: var(--brand-primary); color: white;">
                             <td style="padding: 10px 12px; font-size: 16px; font-weight: 700;">TOTAL</td>
                             <td style="padding: 10px 12px; text-align: right; font-size: 16px; font-weight: 700;">${invoice.total.toLocaleString()}</td>
                         </tr>
-                        <tr style="background: #e8f5e9;">
-                            <td style="padding: 8px 12px; font-size: 13px; font-weight: 600; color: #2e7d32;">Amount Paid</td>
-                            <td style="padding: 8px 12px; text-align: right; font-size: 13px; font-weight: 600; color: #2e7d32;">${(invoice.paidAmount || 0).toLocaleString()}</td>
+                        <tr style="background: var(--surface-subtle);">
+                            <td style="padding: 8px 12px; font-size: 13px; font-weight: 600; color: var(--success);">Amount Paid</td>
+                            <td style="padding: 8px 12px; text-align: right; font-size: 13px; font-weight: 600; color: var(--success);">${(invoice.paidAmount || 0).toLocaleString()}</td>
                         </tr>
-                        <tr style="background: ${invoice.remainingBalance > 0 ? '#ffebee' : '#e8f5e9'};">
-                            <td style="padding: 8px 12px; font-size: 14px; font-weight: 700; color: ${invoice.remainingBalance > 0 ? '#c62828' : '#2e7d32'};">Balance Due</td>
-                            <td style="padding: 8px 12px; text-align: right; font-size: 14px; font-weight: 700; color: ${invoice.remainingBalance > 0 ? '#c62828' : '#2e7d32'};">${invoice.remainingBalance.toLocaleString()}</td>
+                        <tr style="background: ${invoice.remainingBalance > 0 ? 'var(--surface-subtle)' : 'var(--surface-subtle)'};">
+                            <td style="padding: 8px 12px; font-size: 14px; font-weight: 700; color: ${invoice.remainingBalance > 0 ? 'var(--danger)' : 'var(--success)'};">Balance Due</td>
+                            <td style="padding: 8px 12px; text-align: right; font-size: 14px; font-weight: 700; color: ${invoice.remainingBalance > 0 ? 'var(--danger)' : 'var(--success)'};">${invoice.remainingBalance.toLocaleString()}</td>
                         </tr>
                     </tbody>
                 </table>
 
                 ${invoice.notes ? `
-                    <div style="margin-bottom: 20px; padding: 10px; background: #fff3e0; border-left: 4px solid #ff9800; border-radius: 4px;">
+                    <div style="margin-bottom: 20px; padding: 10px; background: var(--surface-subtle); border-left: 4px solid var(--border); border-radius: 4px;">
                         <p style="margin: 0; font-size: 13px;"><strong>Notes:</strong> ${invoice.notes}</p>
                     </div>
                 ` : ''}
 
-                <div style="margin-top: 20px; padding-top: 15px; border-top: 1px solid #ddd; display: flex; justify-content: space-between; font-size: 12px; color: #666;">
-                    <span>Status: <strong style="text-transform: uppercase; color: ${invoice.status === 'paid' ? '#2e7d32' : invoice.status === 'overdue' ? '#c62828' : '#e65100'};">${invoice.status}</strong></span>
+                <div style="margin-top: 20px; padding-top: 15px; border-top: 1px solid var(--border); display: flex; justify-content: space-between; font-size: 12px; color: var(--text-secondary);">
+                    <span>Status: <strong style="text-transform: uppercase; color: ${invoice.status === 'paid' ? 'var(--success)' : invoice.status === 'overdue' ? 'var(--danger)' : 'var(--warning)'};">${invoice.status}</strong></span>
                     <span>Generated on: ${new Date().toLocaleString()}</span>
                 </div>
 
                 <!-- Signature and Stamp Section (Part of Document) -->
-                <div style="margin-top: 40px; padding: 20px; border-top: 2px solid #333;">
+                <div style="margin-top: 40px; padding: 20px; border-top: 2px solid var(--border);">
                     <div style="display: flex; justify-content: space-around; flex-wrap: wrap; gap: 20px;">
                         <div style="text-align: center; min-width: 150px;">
-                            <div style="border-bottom: 2px solid #333; width: 180px; height: 40px; margin: 0 auto;"></div>
-                            <p style="margin: 5px 0 0; font-size: 12px; color: #666; font-weight: 600;">Signature</p>
-                            <p style="margin: 2px 0 0; font-size: 10px; color: #999;">Authorized Signatory</p>
+                            <div style="border-bottom: 2px solid var(--border); width: 180px; height: 40px; margin: 0 auto;"></div>
+                            <p style="margin: 5px 0 0; font-size: 12px; color: var(--text-secondary); font-weight: 600;">Signature</p>
+                            <p style="margin: 2px 0 0; font-size: 10px; color: var(--text-muted);">Authorized Signatory</p>
                         </div>
                         <div style="text-align: center; min-width: 150px;">
-                            <div style="border-bottom: 2px solid #333; width: 180px; height: 40px; margin: 0 auto;"></div>
-                            <p style="margin: 5px 0 0; font-size: 12px; color: #666; font-weight: 600;">Date</p>
-                            <p style="margin: 2px 0 0; font-size: 10px; color: #999;">${new Date().toLocaleDateString()}</p>
+                            <div style="border-bottom: 2px solid var(--border); width: 180px; height: 40px; margin: 0 auto;"></div>
+                            <p style="margin: 5px 0 0; font-size: 12px; color: var(--text-secondary); font-weight: 600;">Date</p>
+                            <p style="margin: 2px 0 0; font-size: 10px; color: var(--text-muted);">${new Date().toLocaleDateString()}</p>
                         </div>
                         <div style="text-align: center; min-width: 150px;">
-                            <div style="border: 2px solid #333; width: 80px; height: 80px; margin: 0 auto; border-radius: 4px; display: flex; align-items: center; justify-content: center; font-size: 11px; color: #666; font-weight: 700; text-align: center; line-height: 1.3;">
+                            <div style="border: 2px solid var(--border); width: 80px; height: 80px; margin: 0 auto; border-radius: 4px; display: flex; align-items: center; justify-content: center; font-size: 11px; color: var(--text-secondary); font-weight: 700; text-align: center; line-height: 1.3;">
                                 SCHOOL<br/>STAMP
                             </div>
-                            <p style="margin: 5px 0 0; font-size: 12px; color: #666; font-weight: 600;">School Stamp</p>
-                            <p style="margin: 2px 0 0; font-size: 10px; color: #999;">Official Seal</p>
+                            <p style="margin: 5px 0 0; font-size: 12px; color: var(--text-secondary); font-weight: 600;">School Stamp</p>
+                            <p style="margin: 2px 0 0; font-size: 10px; color: var(--text-muted);">Official Seal</p>
                         </div>
                     </div>
                 </div>
 
                 <!-- Footer with Disclaimer -->
-                <div style="margin-top: 20px; padding: 15px; background: #fff3e0; border-radius: 8px; text-align: center; border: 2px dashed #ff9800;">
-                    <p style="margin: 0; font-size: 12px; color: #e65100; font-weight: 600;">
+                <div style="margin-top: 20px; padding: 15px; background: var(--surface-subtle); border-radius: 8px; text-align: center; border: 2px dashed var(--border);">
+                    <p style="margin: 0; font-size: 12px; color: var(--warning); font-weight: 600;">
                         <i class="fas fa-file-invoice"></i> 
                         Official Fee Statement
                     </p>
-                    <p style="margin: 5px 0 0; font-size: 10px; color: #999;">
+                    <p style="margin: 5px 0 0; font-size: 10px; color: var(--text-muted);">
                         ${schoolName} | ${schoolAddress || ''} | ${schoolPhone || ''}
                     </p>
                 </div>
@@ -451,9 +451,9 @@ export default function StudentFeeDetail() {
         return (
             <Layout title="Student Fee Details">
                 <div style={{ textAlign: 'center', padding: '60px 20px' }}>
-                    <i className="fas fa-user-graduate" style={{ fontSize: '64px', color: '#e0e6ed', marginBottom: '20px' }}></i>
-                    <h3 style={{ fontSize: '20px', color: '#2c3e50', marginBottom: '10px' }}>Student Not Found</h3>
-                    <p style={{ color: '#95a5a6', maxWidth: '400px', margin: '0 auto' }}>The student you're looking for could not be found.</p>
+                    <i className="fas fa-user-graduate" style={{ fontSize: '64px', color: 'var(--surface-subtle)', marginBottom: '20px' }}></i>
+                    <h3 style={{ fontSize: '20px', color: 'var(--brand-dark)', marginBottom: '10px' }}>Student Not Found</h3>
+                    <p style={{ color: 'var(--text-muted)', maxWidth: '400px', margin: '0 auto' }}>The student you're looking for could not be found.</p>
                     <button className="btn btn-primary" onClick={() => navigate('/fees')} style={{ marginTop: '20px' }}>
                         <i className="fas fa-arrow-left"></i> Back to Fees
                     </button>
@@ -481,7 +481,7 @@ export default function StudentFeeDetail() {
                 .tab-button.active {
                     background: white;
                     color: var(--primary);
-                    box-shadow: 0 -2px 10px rgba(0,0,0,0.05);
+                    box-shadow: 0 -2px 10px color-mix(in srgb, var(--text) 5%, transparent);
                 }
                 .tab-button:hover:not(.active) {
                     color: var(--secondary);
@@ -493,24 +493,24 @@ export default function StudentFeeDetail() {
                     font-weight: 600;
                 }
                 .status-badge.paid {
-                    background: #d4edda;
-                    color: #155724;
+                    background: var(--surface-subtle);
+                    color: var(--success);
                 }
                 .status-badge.pending {
-                    background: #fff3cd;
-                    color: #856404;
+                    background: var(--surface-subtle);
+                    color: var(--warning);
                 }
                 .status-badge.overdue {
-                    background: #f8d7da;
-                    color: #721c24;
+                    background: var(--surface-subtle);
+                    color: var(--danger);
                 }
                 .status-badge.partial {
-                    background: #d1ecf1;
-                    color: #0c5460;
+                    background: var(--surface-subtle);
+                    color: var(--brand-primary);
                 }
                 .status-badge.draft {
-                    background: #e2e3e5;
-                    color: #383d41;
+                    background: var(--surface-subtle);
+                    color: var(--text);
                 }
                 .btn {
                     padding: 8px 16px;
@@ -556,7 +556,7 @@ export default function StudentFeeDetail() {
                     left: 0;
                     right: 0;
                     bottom: 0;
-                    background: rgba(0, 0, 0, 0.5);
+                    background: color-mix(in srgb, var(--text) 50%, transparent);
                     z-index: 1000;
                     display: none;
                     align-items: center;
@@ -643,23 +643,23 @@ export default function StudentFeeDetail() {
                 </div>
 
                 {/* Report Content for PDF */}
-                <div ref={reportRef} style={{ background: '#ffffff', padding: '20px' }}>
+                <div ref={reportRef} style={{ background: 'var(--surface)', padding: '20px' }}>
                     {/* School Header with Logo */}
-                    <div style={{ textAlign: 'center', borderBottom: '3px double #1a237e', paddingBottom: '15px', marginBottom: '25px' }}>
+                    <div style={{ textAlign: 'center', borderBottom: '3px double var(--brand-primary)', paddingBottom: '15px', marginBottom: '25px' }}>
                         {schoolLogo ? (
                             <img src={schoolLogo} alt="School Logo" style={{ maxHeight: '70px', marginBottom: '10px', objectFit: 'contain' }} />
                         ) : (
                             <img src="https://ui-avatars.com/api/?name=School&background=1a237e&color=fff&size=120" alt="School Logo" style={{ maxHeight: '70px', marginBottom: '10px', borderRadius: '50%' }} />
                         )}
-                        <h1 style={{ color: '#1a237e', fontSize: '26px', margin: '0 0 5px 0', fontWeight: '700' }}>{schoolName}</h1>
-                        <p style={{ color: '#555', fontStyle: 'italic', margin: '0 0 5px 0', fontSize: '13px' }}>{schoolMotto}</p>
-                        {schoolAddress && <p style={{ color: '#666', fontSize: '12px', margin: '2px 0' }}>{schoolAddress}</p>}
+                        <h1 style={{ color: 'var(--brand-primary)', fontSize: '26px', margin: '0 0 5px 0', fontWeight: '700' }}>{schoolName}</h1>
+                        <p style={{ color: 'var(--text-secondary)', fontStyle: 'italic', margin: '0 0 5px 0', fontSize: '13px' }}>{schoolMotto}</p>
+                        {schoolAddress && <p style={{ color: 'var(--text-secondary)', fontSize: '12px', margin: '2px 0' }}>{schoolAddress}</p>}
                         {(schoolPhone || schoolEmail) && (
-                            <p style={{ color: '#666', fontSize: '12px', margin: '2px 0' }}>
+                            <p style={{ color: 'var(--text-secondary)', fontSize: '12px', margin: '2px 0' }}>
                                 {schoolPhone ? `Tel: ${schoolPhone}` : ''} {schoolPhone && schoolEmail ? '|' : ''} {schoolEmail ? `Email: ${schoolEmail}` : ''}
                             </p>
                         )}
-                        <h2 style={{ color: '#1a237e', fontSize: '18px', margin: '15px 0 5px 0', textTransform: 'uppercase', letterSpacing: '1px' }}>Student Fee Statement</h2>
+                        <h2 style={{ color: 'var(--brand-primary)', fontSize: '18px', margin: '15px 0 5px 0', textTransform: 'uppercase', letterSpacing: '1px' }}>Student Fee Statement</h2>
                     </div>
 
                     {/* Student Info Card */}
@@ -823,10 +823,10 @@ export default function StudentFeeDetail() {
                                                             padding: '2px 10px',
                                                             borderRadius: '12px',
                                                             fontSize: '11px',
-                                                            background: t.paymentMethod === 'mpesa' ? '#d1ecf1' : 
-                                                                       t.paymentMethod === 'cash' ? '#d4edda' : '#fff3cd',
-                                                            color: t.paymentMethod === 'mpesa' ? '#0c5460' : 
-                                                                   t.paymentMethod === 'cash' ? '#155724' : '#856404'
+                                                            background: t.paymentMethod === 'mpesa' ? 'var(--surface-subtle)' :
+                                                                       t.paymentMethod === 'cash' ? 'var(--surface-subtle)' : 'var(--surface-subtle)',
+                                                            color: t.paymentMethod === 'mpesa' ? 'var(--brand-primary)' :
+                                                                   t.paymentMethod === 'cash' ? 'var(--success)' : 'var(--warning)'
                                                         }}>
                                                             {t.paymentMethod || 'N/A'}
                                                         </span>
@@ -836,10 +836,10 @@ export default function StudentFeeDetail() {
     padding: '2px 10px',
     borderRadius: '12px',
     fontSize: '11px',
-    background: t.voided ? '#f8d7da' : t.status === 'completed' ? '#d4edda' :
-                t.status === 'pending' ? '#fff3cd' : '#f8d7da',
-    color: t.voided ? '#721c24' : t.status === 'completed' ? '#155724' :
-            t.status === 'pending' ? '#856404' : '#721c24'
+    background: t.voided ? 'var(--surface-subtle)' : t.status === 'completed' ? 'var(--surface-subtle)' :
+                t.status === 'pending' ? 'var(--surface-subtle)' : 'var(--surface-subtle)',
+    color: t.voided ? 'var(--danger)' : t.status === 'completed' ? 'var(--success)' :
+            t.status === 'pending' ? 'var(--warning)' : 'var(--danger)'
 }}>
     {t.voided ? 'VOIDED' : t.status || 'N/A'}
 </span>
@@ -970,22 +970,22 @@ export default function StudentFeeDetail() {
                             alignItems: 'flex-end'
                         }}>
                             <div style={{ textAlign: 'center', minWidth: '150px' }}>
-                                <div style={{ borderBottom: '2px solid #333', width: '200px', height: '45px', margin: '0 auto' }}></div>
-                                <p style={{ margin: '8px 0 0', fontSize: '13px', color: '#333', fontWeight: '600' }}>Signature</p>
-                                <p style={{ margin: '2px 0 0', fontSize: '11px', color: '#999' }}>Authorized Signatory</p>
+                                <div style={{ borderBottom: '2px solid var(--border)', width: '200px', height: '45px', margin: '0 auto' }}></div>
+                                <p style={{ margin: '8px 0 0', fontSize: '13px', color: 'var(--text)', fontWeight: '600' }}>Signature</p>
+                                <p style={{ margin: '2px 0 0', fontSize: '11px', color: 'var(--text-muted)' }}>Authorized Signatory</p>
                             </div>
                             <div style={{ textAlign: 'center', minWidth: '150px' }}>
-                                <div style={{ borderBottom: '2px solid #333', width: '200px', height: '45px', margin: '0 auto' }}>
-                                    <p style={{ margin: '25px 0 0', fontSize: '13px', color: '#333', fontWeight: '500' }}>
+                                <div style={{ borderBottom: '2px solid var(--border)', width: '200px', height: '45px', margin: '0 auto' }}>
+                                    <p style={{ margin: '25px 0 0', fontSize: '13px', color: 'var(--text)', fontWeight: '500' }}>
                                         {new Date().toLocaleDateString()}
                                     </p>
                                 </div>
-                                <p style={{ margin: '8px 0 0', fontSize: '13px', color: '#333', fontWeight: '600' }}>Date</p>
-                                <p style={{ margin: '2px 0 0', fontSize: '11px', color: '#999' }}>Date of Signing</p>
+                                <p style={{ margin: '8px 0 0', fontSize: '13px', color: 'var(--text)', fontWeight: '600' }}>Date</p>
+                                <p style={{ margin: '2px 0 0', fontSize: '11px', color: 'var(--text-muted)' }}>Date of Signing</p>
                             </div>
                             <div style={{ textAlign: 'center', minWidth: '150px' }}>
                                 <div style={{ 
-                                    border: '2px solid #333', 
+                                    border: '2px solid var(--border)',
                                     width: '90px', 
                                     height: '90px', 
                                     margin: '0 auto', 
@@ -994,16 +994,16 @@ export default function StudentFeeDetail() {
                                     alignItems: 'center',
                                     justifyContent: 'center',
                                     fontSize: '12px',
-                                    color: '#555',
+                                    color: 'var(--text-secondary)',
                                     fontWeight: '700',
                                     textAlign: 'center',
                                     lineHeight: '1.4',
-                                    background: '#fafafa'
+                                    background: 'var(--surface)'
                                 }}>
                                     SCHOOL<br/>STAMP
                                 </div>
-                                <p style={{ margin: '8px 0 0', fontSize: '13px', color: '#333', fontWeight: '600' }}>School Stamp</p>
-                                <p style={{ margin: '2px 0 0', fontSize: '11px', color: '#999' }}>Official Seal</p>
+                                <p style={{ margin: '8px 0 0', fontSize: '13px', color: 'var(--text)', fontWeight: '600' }}>School Stamp</p>
+                                <p style={{ margin: '2px 0 0', fontSize: '11px', color: 'var(--text-muted)' }}>Official Seal</p>
                             </div>
                         </div>
                     </div>
@@ -1012,10 +1012,10 @@ export default function StudentFeeDetail() {
                     <div style={{
                         marginTop: '30px',
                         paddingTop: '15px',
-                        borderTop: '1px solid #cbd5e1',
+                        borderTop: '1px solid var(--border)',
                         textAlign: 'center',
                         fontSize: '12px',
-                        color: '#475569'
+                        color: 'var(--text-secondary)'
                     }}>
                         Official Fee Statement &bull; {schoolName} {schoolPhone ? `&bull; Tel: ${schoolPhone}` : ''} &bull; Generated on: {new Date().toLocaleDateString()}
                     </div>

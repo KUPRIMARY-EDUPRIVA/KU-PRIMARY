@@ -5,18 +5,16 @@ import { saveGeneratedPdf } from './pdf';
 
 // Consistent branding colors
 const COLORS = {
-    primary: [26, 35, 126],
-    text: [44, 62, 80],
-    gray: [120, 130, 145],
-    border: [203, 213, 225],
+    primary: [45, 212, 191],
+    text: [15, 23, 42],
+    gray: [71, 85, 105],
+    border: [226, 232, 240],
     background: [248, 250, 252],
     white: [255, 255, 255],
-    rule: [26, 78, 138],
+    rule: [20, 184, 166],
 };
 
-const PRIMARY_HEX = '#1a237e';
-const HEADER_BLUE_HEX = '#1a4e8a';
-const RULE_COLOR = [26, 78, 138];
+const RULE_COLOR = COLORS.rule;
 
 // ============================================================
 // CBC grading
@@ -221,7 +219,7 @@ async function addBranding(doc, meta) {
     // School name
     doc.setFont('times', 'bold');
     doc.setFontSize(15);
-    doc.setTextColor(...HEX_TO_RGB(HEADER_BLUE_HEX));
+    doc.setTextColor(...COLORS.primary);
     doc.text(schoolName, textX, HEADER_TOP + 6, { maxWidth: textW });
     let cy = HEADER_TOP + 12;
 
@@ -257,15 +255,6 @@ async function addBranding(doc, meta) {
     doc.line(MARGIN_X, ruleY, MARGIN_X + CONTENT_W, ruleY);
 
     return { bottom: ruleY + 4, textX, textW, textCentre };
-}
-
-function HEX_TO_RGB(hex) {
-    const h = hex.replace('#', '');
-    return [
-        parseInt(h.substring(0, 2), 16),
-        parseInt(h.substring(2, 4), 16),
-        parseInt(h.substring(4, 6), 16),
-    ];
 }
 
 // ============================================================
@@ -402,10 +391,10 @@ export async function exportIndividualStudentReport(
     const assessed = subjectRows.filter((r) => r.average != null);
     const assessedCount = assessed.length;
     const totalSubjects = subjectRows.length;
-    const meanScore = assessedCount > 0
-        ? Math.round(assessed.reduce((s, r) => s + r.average, 0) / assessedCount)
+    const meanScore = totalSubjects > 0
+        ? Math.round(assessed.reduce((s, r) => s + r.average, 0) / totalSubjects)
         : 0;
-    const totalMarks = assessedCount * 100;
+    const totalMarks = totalSubjects * 100;
     const totalScore = assessed.reduce((s, r) => s + (r.average || 0), 0);
     const totalPoints = assessed.reduce((s, r) => s + (r.cbc.points || 0), 0);
     const overall = cbcGrade(assessedCount > 0 ? meanScore : null);

@@ -74,24 +74,24 @@ export default function PlatformSettings() {
         <Layout title="Platform Legal Documents">
             <main style={{ maxWidth: 1050, margin: '0 auto', padding: '12px 0 36px' }}>
                 <section style={{
-                    background: '#fff',
+                    background: 'var(--surface)',
                     borderRadius: 16,
                     padding: 'clamp(18px, 4vw, 30px)',
                     boxShadow: 'var(--shadow)',
                 }}>
-                    <h1 style={{ margin: 0, color: '#172554', fontSize: 24 }}>
+                    <h1 style={{ margin: 0, color: 'var(--brand-dark)', fontSize: 24 }}>
                         Login Terms & Privacy Content
                     </h1>
-                    <p style={{ color: '#667085', lineHeight: 1.6 }}>
+                    <p style={{ color: 'var(--text-secondary)', lineHeight: 1.6 }}>
                         Edit the public documents linked from the login and registration screens. Text is stored as plain text and published immediately after saving.
                     </p>
 
                     {error && (
                         <div role="alert" style={{
-                            background: '#fff1f0',
-                            border: '1px solid #fecdca',
+                            background: 'var(--surface)',
+                            border: '1px solid var(--border)',
                             borderRadius: 9,
-                            color: '#b42318',
+                            color: 'var(--danger)',
                             padding: 14,
                             marginBottom: 16,
                         }}>
@@ -120,11 +120,11 @@ export default function PlatformSettings() {
                                         aria-selected={activeType === type}
                                         onClick={() => setActiveType(type)}
                                         style={{
-                                            border: activeType === type ? '1px solid #14b8a6' : '1px solid #d0d5dd',
+                                            border: activeType === type ? '1px solid var(--border)' : '1px solid var(--border)',
                                             borderRadius: 999,
                                             padding: '10px 16px',
-                                            background: activeType === type ? '#ecfdf9' : '#fff',
-                                            color: '#0f3b4a',
+                                            background: activeType === type ? 'var(--surface-subtle)' : 'var(--surface)',
+                                            color: 'var(--brand-dark)',
                                             fontWeight: 700,
                                             cursor: 'pointer',
                                         }}
@@ -135,7 +135,7 @@ export default function PlatformSettings() {
                             </div>
 
                             <form onSubmit={handleSave}>
-                                <label style={{ display: 'block', marginBottom: 16, fontWeight: 700, color: '#344054' }}>
+                                <label style={{ display: 'block', marginBottom: 16, fontWeight: 700, color: 'var(--text-secondary)' }}>
                                     Document title
                                     <input
                                         required
@@ -148,13 +148,13 @@ export default function PlatformSettings() {
                                             boxSizing: 'border-box',
                                             marginTop: 6,
                                             padding: 12,
-                                            border: '1px solid #d0d5dd',
+                                            border: '1px solid var(--border)',
                                             borderRadius: 8,
                                             font: 'inherit',
                                         }}
                                     />
                                 </label>
-                                <label style={{ display: 'block', marginBottom: 8, fontWeight: 700, color: '#344054' }}>
+                                <label style={{ display: 'block', marginBottom: 8, fontWeight: 700, color: 'var(--text-secondary)' }}>
                                     Document content
                                     <textarea
                                         required
@@ -168,7 +168,7 @@ export default function PlatformSettings() {
                                             boxSizing: 'border-box',
                                             marginTop: 6,
                                             padding: 12,
-                                            border: '1px solid #d0d5dd',
+                                            border: '1px solid var(--border)',
                                             borderRadius: 8,
                                             font: 'inherit',
                                             lineHeight: 1.6,
@@ -176,7 +176,7 @@ export default function PlatformSettings() {
                                         }}
                                     />
                                 </label>
-                                <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', color: '#667085', fontSize: 12 }}>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', color: 'var(--text-secondary)', fontSize: 12 }}>
                                     <span>{activeDocument.content.length.toLocaleString('en-KE')} / 50,000 characters</span>
                                     <span>
                                         {activeDocument.updated_at
@@ -192,8 +192,8 @@ export default function PlatformSettings() {
                                         border: 0,
                                         borderRadius: 8,
                                         padding: '12px 18px',
-                                        background: '#0f766e',
-                                        color: '#fff',
+                                        background: 'var(--brand-primary)',
+                                        color: 'var(--surface)',
                                         fontWeight: 700,
                                         cursor: saving ? 'wait' : 'pointer',
                                     }}
@@ -202,7 +202,7 @@ export default function PlatformSettings() {
                                 </button>
                             </form>
 
-                            <p style={{ margin: '18px 0 0', color: '#8a4b08', fontSize: 13, lineHeight: 1.5 }}>
+                            <p style={{ margin: '18px 0 0', color: 'var(--warning)', fontSize: 13, lineHeight: 1.5 }}>
                                 The initial database text is a draft. Have the terms and privacy notice reviewed and completed before relying on them as legal documents.
                             </p>
                         </>

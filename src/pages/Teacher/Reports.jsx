@@ -409,11 +409,11 @@ export default function TeacherReports() {
         const levelDisplay = LEVEL_DISPLAY_NAMES[score.level] || score.level || 'N/A';
 
         const levelColors = {
-            'pre-primary': '#ffeaa7',
-            'lower-primary': '#74b9ff',
-            'upper-primary': '#a29bfe',
-            'junior-school': '#fd79a8',
-            'senior-school': '#00b894'
+            'pre-primary': 'var(--surface-muted)',
+            'lower-primary': 'var(--brand-primary)',
+            'upper-primary': 'var(--surface-muted)',
+            'junior-school': 'var(--brand-primary)',
+            'senior-school': 'var(--brand-primary)'
         };
 
         const globalIndex = (currentPage - 1) * PAGE_SIZE + index + 1;
@@ -425,15 +425,15 @@ export default function TeacherReports() {
                     <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                         <div style={{
                             width: 36, height: 36, borderRadius: '50%',
-                            background: '#1a237e', color: 'white',
+                            background: 'var(--brand-primary)', color: 'white',
                             display: 'flex', alignItems: 'center', justifyContent: 'center',
                             fontWeight: 600, fontSize: 14, flexShrink: 0
                         }}>
                             {studentName.charAt(0) || 'S'}
                         </div>
                         <div>
-                            <div style={{ fontWeight: 500, color: '#2c3e50' }}>{studentName}</div>
-                            <div style={{ fontSize: 12, color: '#95a5a6' }}>{student?.email || ''}</div>
+                            <div style={{ fontWeight: 500, color: 'var(--brand-dark)' }}>{studentName}</div>
+                            <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{student?.email || ''}</div>
                         </div>
                     </div>
                 </td>
@@ -441,9 +441,9 @@ export default function TeacherReports() {
                     <span style={{
                         display: 'inline-block', padding: '3px 12px', borderRadius: 12,
                         fontSize: 12, fontWeight: 600,
-                        background: levelColors[score.level] || '#95a5a6',
+                        background: levelColors[score.level] || 'var(--text-muted)',
                         color: ['pre-primary', 'lower-primary', 'upper-primary'].includes(score.level)
-                            ? '#2d3436' : 'white'
+                            ? 'var(--text)' : 'white'
                     }}>
                         {levelDisplay}
                     </span>
@@ -454,16 +454,16 @@ export default function TeacherReports() {
                     <span style={{
                         display: 'inline-block', padding: '2px 10px', borderRadius: 12,
                         fontSize: 11, fontWeight: 700, minWidth: 35,
-                        background: grade.level === 'EE' ? '#d4edda'
-                            : grade.level === 'ME' ? '#d1ecf1'
-                            : grade.level === 'AE' ? '#fff3cd' : '#f8d7da',
-                        color: grade.level === 'EE' ? '#155724'
-                            : grade.level === 'ME' ? '#0c5460'
-                            : grade.level === 'AE' ? '#856404' : '#721c24',
+                        background: grade.level === 'EE' ? 'var(--surface-subtle)'
+                            : grade.level === 'ME' ? 'var(--surface-subtle)'
+                            : grade.level === 'AE' ? 'var(--surface-subtle)' : 'var(--surface-subtle)',
+                        color: grade.level === 'EE' ? 'var(--success)'
+                            : grade.level === 'ME' ? 'var(--brand-primary)'
+                            : grade.level === 'AE' ? 'var(--warning)' : 'var(--danger)',
                         border: `1px solid ${
-                            grade.level === 'EE' ? '#27ae60'
-                            : grade.level === 'ME' ? '#2ecc71'
-                            : grade.level === 'AE' ? '#f39c12' : '#e74c3c'
+                            grade.level === 'EE' ? 'var(--success)'
+                            : grade.level === 'ME' ? 'var(--success)'
+                            : grade.level === 'AE' ? 'var(--warning)' : 'var(--danger)'
                         }`
                     }}>
                         {grade.code}
@@ -475,7 +475,7 @@ export default function TeacherReports() {
                 <td>
                     <span style={{
                         fontSize: 11, padding: '2px 10px',
-                        background: '#f8f9fa', borderRadius: 10, display: 'inline-block'
+                        background: 'var(--surface)', borderRadius: 10, display: 'inline-block'
                     }}>
                         {score.assessmentType || 'N/A'}
                     </span>
@@ -483,13 +483,13 @@ export default function TeacherReports() {
                 <td>{score.recordedAtDisplay || 'N/A'}</td>
                 <td>
                     <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
-                        <button onClick={() => viewRecord(score.id)} style={btn('#3498db')}>
+                        <button onClick={() => viewRecord(score.id)} style={btn('var(--brand-primary)')}>
                             <i className="fas fa-eye"></i>
                         </button>
                         <button
                             onClick={() => exportRecord(score.id)}
                             disabled={exporting}
-                            style={btn('#27ae60')}
+                            style={btn('var(--success)')}
                         >
                             <i className="fas fa-file-pdf"></i>
                         </button>
@@ -519,14 +519,14 @@ export default function TeacherReports() {
                 ].map((s, i) => (
                     <div key={i} className="stat-card" style={{
                         background: 'white', borderRadius: 12, padding: 20,
-                        boxShadow: '0 4px 6px rgba(0,0,0,0.07)'
+                        boxShadow: '0 4px 6px color-mix(in srgb, var(--text) 7%, transparent)'
                     }}>
                         <div style={{
-                            fontSize: 13, color: '#95a5a6', fontWeight: 500,
+                            fontSize: 13, color: 'var(--text-muted)', fontWeight: 500,
                             textTransform: 'uppercase', letterSpacing: '0.5px'
                         }}>{s.label}</div>
                         <div style={{
-                            fontSize: 28, fontWeight: 700, color: '#2c3e50', marginTop: 5
+                            fontSize: 28, fontWeight: 700, color: 'var(--brand-dark)', marginTop: 5
                         }}>{s.value}</div>
                     </div>
                 ))}
@@ -535,7 +535,7 @@ export default function TeacherReports() {
             {/* Filters */}
             <div className="filters-section" style={{
                 background: 'white', borderRadius: 12, padding: 20,
-                boxShadow: '0 4px 6px rgba(0,0,0,0.07)', marginBottom: 25,
+                boxShadow: '0 4px 6px color-mix(in srgb, var(--text) 7%, transparent)', marginBottom: 25,
                 display: 'flex', flexWrap: 'wrap', gap: 15, alignItems: 'flex-end'
             }}>
                 <div style={{ flex: 1, minWidth: 150 }}>
@@ -573,7 +573,7 @@ export default function TeacherReports() {
                 <button
                     onClick={exportAllReports}
                     disabled={exporting || filteredScores.length === 0}
-                    style={btn('#27ae60')}
+                    style={btn('var(--success)')}
                 >
                     <i className="fas fa-file-pdf"></i>{' '}
                     {exporting ? 'Exporting...' : `Export All Reports (${filteredScores.length})`}
@@ -586,12 +586,12 @@ export default function TeacherReports() {
             {/* Table */}
             <div className="table-container" style={{
                 background: 'white', borderRadius: 12,
-                boxShadow: '0 4px 6px rgba(0,0,0,0.07)', overflow: 'hidden'
+                boxShadow: '0 4px 6px color-mix(in srgb, var(--text) 7%, transparent)', overflow: 'hidden'
             }}>
                 <div style={{ overflowX: 'auto' }}>
                     <table style={{ width: '100%', borderCollapse: 'collapse' }}>
                         <thead>
-                            <tr style={{ background: '#1a237e', color: 'white' }}>
+                            <tr style={{ background: 'var(--brand-primary)', color: 'white' }}>
                                 {['#', 'Student', 'Level', 'Subject', 'Score', 'CBC Level', 'Points', 'Assessment', 'Date', 'Actions'].map((h) => (
                                     <th key={h} style={thStyle}>{h}</th>
                                 ))}
@@ -603,12 +603,12 @@ export default function TeacherReports() {
                                     <td colSpan="10">
                                         <div style={{ textAlign: 'center', padding: '60px 20px' }}>
                                             <i className="fas fa-file-alt" style={{
-                                                fontSize: 64, color: '#e0e6ed', marginBottom: 20
+                                                fontSize: 64, color: 'var(--surface-subtle)', marginBottom: 20
                                             }}></i>
-                                            <h3 style={{ fontSize: 20, color: '#2c3e50', marginBottom: 10 }}>
+                                            <h3 style={{ fontSize: 20, color: 'var(--brand-dark)', marginBottom: 10 }}>
                                                 No Records Found
                                             </h3>
-                                            <p style={{ color: '#95a5a6' }}>
+                                            <p style={{ color: 'var(--text-muted)' }}>
                                                 No assessment records match your filters.
                                             </p>
                                         </div>
@@ -624,10 +624,10 @@ export default function TeacherReports() {
                 {/* Pagination */}
                 <div style={{
                     display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-                    padding: '15px 20px', background: 'white', borderTop: '1px solid #e0e6ed',
+                    padding: '15px 20px', background: 'white', borderTop: '1px solid var(--surface-subtle)',
                     flexWrap: 'wrap', gap: 10
                 }}>
-                    <div style={{ fontSize: 14, color: '#95a5a6' }}>
+                    <div style={{ fontSize: 14, color: 'var(--text-muted)' }}>
                         {filteredScores.length === 0
                             ? 'Showing 0 of 0 records'
                             : `Showing ${(currentPage - 1) * PAGE_SIZE + 1}–${Math.min(currentPage * PAGE_SIZE, filteredScores.length)} of ${filteredScores.length} records`}
@@ -656,7 +656,7 @@ export default function TeacherReports() {
 
             <style>{`
                 .stat-card { transition: all 0.3s; }
-                .stat-card:hover { transform: translateY(-2px); box-shadow: 0 10px 25px rgba(0,0,0,0.1); }
+                .stat-card:hover { transform: translateY(-2px); box-shadow: 0 10px 25px color-mix(in srgb, var(--text) 10%, transparent); }
                 @media (max-width: 768px) {
                     .filters-section { flex-direction: column; align-items: stretch !important; }
                 }
@@ -667,10 +667,10 @@ export default function TeacherReports() {
 
 // ---- Styles ----
 const labelStyle = {
-    display: 'block', fontSize: 13, fontWeight: 600, color: '#2c3e50', marginBottom: 5
+    display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--brand-dark)', marginBottom: 5
 };
 const selectStyle = {
-    width: '100%', padding: '10px 15px', border: '2px solid #e0e6ed',
+    width: '100%', padding: '10px 15px', border: '2px solid var(--surface-subtle)',
     borderRadius: 8, fontSize: 14, background: 'white'
 };
 const btn = (bg) => ({
@@ -679,16 +679,16 @@ const btn = (bg) => ({
     alignItems: 'center', gap: 8, fontSize: 14, background: bg, color: 'white'
 });
 const btnOutline = {
-    padding: '10px 20px', border: '2px solid #e0e6ed', borderRadius: 8,
+    padding: '10px 20px', border: '2px solid var(--surface-subtle)', borderRadius: 8,
     fontWeight: 600, cursor: 'pointer', display: 'inline-flex',
-    alignItems: 'center', gap: 8, fontSize: 14, background: 'transparent', color: '#2c3e50'
+    alignItems: 'center', gap: 8, fontSize: 14, background: 'transparent', color: 'var(--brand-dark)'
 };
 const thStyle = {
     padding: '15px 20px', textAlign: 'left', fontSize: 13,
     fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.5px'
 };
 const pageBtn = (disabled) => ({
-    padding: '8px 14px', border: '1px solid #e0e6ed', borderRadius: 6,
+    padding: '8px 14px', border: '1px solid var(--surface-subtle)', borderRadius: 6,
     background: 'white', cursor: disabled ? 'not-allowed' : 'pointer',
     opacity: disabled ? 0.5 : 1
 });

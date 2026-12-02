@@ -360,16 +360,16 @@ export default function Exams() {
                         }}>
                             <i className="fas fa-file-alt" style={{
                                 fontSize: '64px',
-                                color: '#e0e6ed',
+                                color: 'var(--surface-subtle)',
                                 marginBottom: '20px'
                             }}></i>
                             <h3 style={{
                                 fontSize: '20px',
-                                color: '#2c3e50',
+                                color: 'var(--brand-dark)',
                                 marginBottom: '10px'
                             }}>No Exams Found</h3>
                             <p style={{
-                                color: '#95a5a6',
+                                color: 'var(--text-muted)',
                                 maxWidth: '400px',
                                 margin: '0 auto 20px'
                             }}>
@@ -388,7 +388,7 @@ export default function Exams() {
                                     alignItems: 'center',
                                     gap: '8px',
                                     fontSize: '14px',
-                                    background: '#3498db',
+                                    background: 'var(--brand-primary)',
                                     color: 'white'
                                 }}
                                 onClick={handleAddExam}
@@ -402,11 +402,11 @@ export default function Exams() {
         }
 
         const levelColors = {
-            'pre-primary': '#ffeaa7',
-            'lower-primary': '#74b9ff',
-            'upper-primary': '#a29bfe',
-            'junior-school': '#fd79a8',
-            'senior-school': '#00b894'
+            'pre-primary': 'var(--surface-muted)',
+            'lower-primary': 'var(--brand-primary)',
+            'upper-primary': 'var(--surface-muted)',
+            'junior-school': 'var(--brand-primary)',
+            'senior-school': 'var(--brand-primary)'
         };
 
         return pageExams.map(exam => {
@@ -431,7 +431,7 @@ export default function Exams() {
                             <strong>{exam.name || 'Unnamed Exam'}</strong>
                             <div style={{
                                 fontSize: '12px',
-                                color: '#95a5a6'
+                                color: 'var(--text-muted)'
                             }}>
                                 <i className="far fa-calendar-alt"></i> {start ? start.toLocaleDateString() : 'N/A'}
                             </div>
@@ -444,8 +444,8 @@ export default function Exams() {
                             borderRadius: '12px',
                             fontSize: '12px',
                             fontWeight: '600',
-                            background: levelColors[exam.level] || '#95a5a6',
-                            color: ['pre-primary', 'lower-primary', 'upper-primary'].includes(exam.level) ? '#2d3436' : 'white'
+                            background: levelColors[exam.level] || 'var(--text-muted)',
+                            color: ['pre-primary', 'lower-primary', 'upper-primary'].includes(exam.level) ? 'var(--text)' : 'white'
                         }}>
                             {LEVEL_DISPLAY_NAMES[exam.level] || exam.level || 'N/A'}
                         </span>
@@ -461,11 +461,11 @@ export default function Exams() {
                                 <span key={i} style={{
                                     display: 'inline-block',
                                     padding: '2px 10px',
-                                    background: '#f8f9fa',
+                                    background: 'var(--surface)',
                                     borderRadius: '12px',
                                     fontSize: '11px',
-                                    color: '#2c3e50',
-                                    border: '1px solid #e0e6ed'
+                                    color: 'var(--brand-dark)',
+                                    border: '1px solid var(--border)'
                                 }}>
                                     {c}
                                 </span>
@@ -478,12 +478,12 @@ export default function Exams() {
                             borderRadius: '20px',
                             fontSize: '12px',
                             fontWeight: '600',
-                            background: exam.status === 'upcoming' ? '#d1ecf1' : 
-                                      exam.status === 'active' ? '#d4edda' : 
-                                      exam.status === 'completed' ? '#e2e3e5' : '#f8d7da',
-                            color: exam.status === 'upcoming' ? '#0c5460' : 
-                                   exam.status === 'active' ? '#155724' : 
-                                   exam.status === 'completed' ? '#383d41' : '#721c24'
+                            background: exam.status === 'upcoming' ? 'var(--surface-subtle)' :
+                                      exam.status === 'active' ? 'var(--surface-subtle)' :
+                                      exam.status === 'completed' ? 'var(--surface-subtle)' : 'var(--surface-subtle)',
+                            color: exam.status === 'upcoming' ? 'var(--brand-primary)' :
+                                   exam.status === 'active' ? 'var(--success)' :
+                                   exam.status === 'completed' ? 'var(--text)' : 'var(--danger)'
                         }}>
                             {exam.status ? exam.status.charAt(0).toUpperCase() + exam.status.slice(1) : 'Upcoming'}
                         </span>
@@ -502,13 +502,13 @@ export default function Exams() {
                                 flex: 1,
                                 minWidth: '50px',
                                 height: '6px',
-                                background: '#e0e6ed',
+                                background: 'var(--surface-subtle)',
                                 borderRadius: '3px',
                                 overflow: 'hidden'
                             }}>
                                 <div style={{
                                     height: '100%',
-                                    background: '#27ae60',
+                                    background: 'var(--success)',
                                     borderRadius: '3px',
                                     transition: 'width 0.3s ease',
                                     width: `${progress}%`
@@ -531,7 +531,7 @@ export default function Exams() {
                                     cursor: 'pointer',
                                     fontSize: '13px',
                                     transition: 'all 0.3s',
-                                    background: '#3498db',
+                                    background: 'var(--brand-primary)',
                                     color: 'white'
                                 }}
                                 onClick={() => viewExam(exam.id)}
@@ -547,7 +547,7 @@ export default function Exams() {
                                     cursor: 'pointer',
                                     fontSize: '13px',
                                     transition: 'all 0.3s',
-                                    background: '#f39c12',
+                                    background: 'var(--warning)',
                                     color: 'white'
                                 }}
                                 onClick={() => editExam(exam.id)}
@@ -563,7 +563,7 @@ export default function Exams() {
                                     cursor: 'pointer',
                                     fontSize: '13px',
                                     transition: 'all 0.3s',
-                                    background: '#27ae60',
+                                    background: 'var(--success)',
                                     color: 'white'
                                 }}
                                 onClick={() => manageResults(exam.id)}
@@ -579,7 +579,7 @@ export default function Exams() {
                                     cursor: 'pointer',
                                     fontSize: '13px',
                                     transition: 'all 0.3s',
-                                    background: '#e74c3c',
+                                    background: 'var(--danger)',
                                     color: 'white'
                                 }}
                                 onClick={() => deleteExam(exam.id)}
@@ -608,11 +608,11 @@ export default function Exams() {
                     alignItems: 'center',
                     padding: '15px 20px',
                     background: 'white',
-                    borderTop: '1px solid #e0e6ed'
+                    borderTop: '1px solid var(--border)'
                 }}>
                     <div style={{
                         fontSize: '14px',
-                        color: '#95a5a6'
+                        color: 'var(--text-muted)'
                     }}>Showing 0 of 0 exams</div>
                 </div>
             );
@@ -625,11 +625,11 @@ export default function Exams() {
                 alignItems: 'center',
                 padding: '15px 20px',
                 background: 'white',
-                borderTop: '1px solid #e0e6ed'
+                borderTop: '1px solid var(--border)'
             }}>
                 <div style={{
                     fontSize: '14px',
-                    color: '#95a5a6'
+                    color: 'var(--text-muted)'
                 }}>
                     Showing {start}-{end} of {total} exams
                 </div>
@@ -640,7 +640,7 @@ export default function Exams() {
                     <button 
                         style={{
                             padding: '8px 14px',
-                            border: '1px solid #e0e6ed',
+                            border: '1px solid var(--border)',
                             borderRadius: '6px',
                             background: 'white',
                             cursor: currentPage > 1 ? 'pointer' : 'not-allowed',
@@ -673,10 +673,10 @@ export default function Exams() {
                                 key={pageNum}
                                 style={{
                                     padding: '8px 14px',
-                                    border: '1px solid #e0e6ed',
+                                    border: '1px solid var(--border)',
                                     borderRadius: '6px',
-                                    background: pageNum === currentPage ? '#3498db' : 'white',
-                                    color: pageNum === currentPage ? 'white' : '#2c3e50',
+                                    background: pageNum === currentPage ? 'var(--brand-primary)' : 'white',
+                                    color: pageNum === currentPage ? 'white' : 'var(--brand-dark)',
                                     cursor: 'pointer',
                                     transition: 'all 0.3s',
                                     fontWeight: '500'
@@ -691,7 +691,7 @@ export default function Exams() {
                     <button 
                         style={{
                             padding: '8px 14px',
-                            border: '1px solid #e0e6ed',
+                            border: '1px solid var(--border)',
                             borderRadius: '6px',
                             background: 'white',
                             cursor: currentPage < totalPages ? 'pointer' : 'not-allowed',
@@ -745,7 +745,7 @@ export default function Exams() {
                 background: 'white',
                 borderRadius: '12px',
                 padding: '20px',
-                boxShadow: '0 4px 6px rgba(0,0,0,0.07)',
+                boxShadow: '0 4px 6px color-mix(in srgb, var(--text) 7%, transparent)',
                 marginBottom: '25px',
                 display: 'flex',
                 flexWrap: 'wrap',
@@ -764,7 +764,7 @@ export default function Exams() {
                         flex: 1,
                         minWidth: '200px',
                         padding: '10px 15px',
-                        border: '2px solid #e0e6ed',
+                        border: '2px solid var(--border)',
                         borderRadius: '8px',
                         fontSize: '14px',
                         transition: 'all 0.3s'
@@ -777,7 +777,7 @@ export default function Exams() {
                     onChange={handleFilterChange}
                     style={{
                         padding: '10px 15px',
-                        border: '2px solid #e0e6ed',
+                        border: '2px solid var(--border)',
                         borderRadius: '8px',
                         fontSize: '14px',
                         background: 'white',
@@ -799,7 +799,7 @@ export default function Exams() {
                     onChange={handleFilterChange}
                     style={{
                         padding: '10px 15px',
-                        border: '2px solid #e0e6ed',
+                        border: '2px solid var(--border)',
                         borderRadius: '8px',
                         fontSize: '14px',
                         background: 'white',
@@ -826,7 +826,7 @@ export default function Exams() {
                         alignItems: 'center',
                         gap: '8px',
                         fontSize: '14px',
-                        background: '#3498db',
+                        background: 'var(--brand-primary)',
                         color: 'white'
                     }}
                     onClick={handleApplyFilters}
@@ -837,7 +837,7 @@ export default function Exams() {
                     className="btn btn-outline"
                     style={{
                         padding: '10px 20px',
-                        border: '2px solid #e0e6ed',
+                        border: '2px solid var(--border)',
                         borderRadius: '8px',
                         fontWeight: '600',
                         cursor: 'pointer',
@@ -847,7 +847,7 @@ export default function Exams() {
                         gap: '8px',
                         fontSize: '14px',
                         background: 'transparent',
-                        color: '#2c3e50'
+                        color: 'var(--brand-dark)'
                     }}
                     onClick={handleClearFilters}
                 >
@@ -875,7 +875,7 @@ export default function Exams() {
                         alignItems: 'center',
                         gap: '8px',
                         fontSize: '14px',
-                        background: '#3498db',
+                        background: 'var(--brand-primary)',
                         color: 'white'
                     }}
                     onClick={handleAddExam}
@@ -886,7 +886,7 @@ export default function Exams() {
                     className="btn btn-outline"
                     style={{
                         padding: '10px 20px',
-                        border: '2px solid #e0e6ed',
+                        border: '2px solid var(--border)',
                         borderRadius: '8px',
                         fontWeight: '600',
                         cursor: 'pointer',
@@ -896,7 +896,7 @@ export default function Exams() {
                         gap: '8px',
                         fontSize: '14px',
                         background: 'transparent',
-                        color: '#2c3e50'
+                        color: 'var(--brand-dark)'
                     }}
                     onClick={exportExams}
                 >
@@ -908,7 +908,7 @@ export default function Exams() {
             <div className="table-container" style={{
                 background: 'white',
                 borderRadius: '12px',
-                boxShadow: '0 4px 6px rgba(0,0,0,0.07)',
+                boxShadow: '0 4px 6px color-mix(in srgb, var(--text) 7%, transparent)',
                 overflow: 'hidden'
             }}>
                 <div className="table-wrapper" style={{overflowX: 'auto'}}>
@@ -918,14 +918,14 @@ export default function Exams() {
                     }}>
                         <thead>
                             <tr style={{
-                                background: '#f8f9fa'
+                                background: 'var(--surface)'
                             }}>
                                 <th style={{
                                     padding: '15px 20px',
                                     textAlign: 'left',
                                     fontSize: '13px',
                                     fontWeight: '600',
-                                    color: '#95a5a6',
+                                    color: 'var(--text-muted)',
                                     textTransform: 'uppercase',
                                     letterSpacing: '0.5px'
                                 }}>Exam</th>
@@ -934,7 +934,7 @@ export default function Exams() {
                                     textAlign: 'left',
                                     fontSize: '13px',
                                     fontWeight: '600',
-                                    color: '#95a5a6',
+                                    color: 'var(--text-muted)',
                                     textTransform: 'uppercase',
                                     letterSpacing: '0.5px'
                                 }}>Level</th>
@@ -943,7 +943,7 @@ export default function Exams() {
                                     textAlign: 'left',
                                     fontSize: '13px',
                                     fontWeight: '600',
-                                    color: '#95a5a6',
+                                    color: 'var(--text-muted)',
                                     textTransform: 'uppercase',
                                     letterSpacing: '0.5px'
                                 }}>Subject/Area</th>
@@ -952,7 +952,7 @@ export default function Exams() {
                                     textAlign: 'left',
                                     fontSize: '13px',
                                     fontWeight: '600',
-                                    color: '#95a5a6',
+                                    color: 'var(--text-muted)',
                                     textTransform: 'uppercase',
                                     letterSpacing: '0.5px'
                                 }}>Competencies</th>
@@ -961,7 +961,7 @@ export default function Exams() {
                                     textAlign: 'left',
                                     fontSize: '13px',
                                     fontWeight: '600',
-                                    color: '#95a5a6',
+                                    color: 'var(--text-muted)',
                                     textTransform: 'uppercase',
                                     letterSpacing: '0.5px'
                                 }}>Status</th>
@@ -970,7 +970,7 @@ export default function Exams() {
                                     textAlign: 'left',
                                     fontSize: '13px',
                                     fontWeight: '600',
-                                    color: '#95a5a6',
+                                    color: 'var(--text-muted)',
                                     textTransform: 'uppercase',
                                     letterSpacing: '0.5px'
                                 }}>Progress</th>
@@ -979,7 +979,7 @@ export default function Exams() {
                                     textAlign: 'left',
                                     fontSize: '13px',
                                     fontWeight: '600',
-                                    color: '#95a5a6',
+                                    color: 'var(--text-muted)',
                                     textTransform: 'uppercase',
                                     letterSpacing: '0.5px'
                                 }}>Actions</th>
@@ -1001,7 +1001,7 @@ export default function Exams() {
                     left: 0,
                     right: 0,
                     bottom: 0,
-                    background: 'rgba(0,0,0,0.5)',
+                    background: 'color-mix(in srgb, var(--text) 50%, transparent)',
                     zIndex: 1000,
                     display: 'flex',
                     alignItems: 'center',
@@ -1025,7 +1025,7 @@ export default function Exams() {
                         }}>
                             <h2 style={{
                                 fontSize: '22px',
-                                color: '#2c3e50'
+                                color: 'var(--brand-dark)'
                             }}>{isEditing ? 'Edit Exam' : 'Create Exam'}</h2>
                             <button 
                                 className="modal-close"
@@ -1034,7 +1034,7 @@ export default function Exams() {
                                     height: '40px',
                                     border: 'none',
                                     borderRadius: '50%',
-                                    background: '#f8f9fa',
+                                    background: 'var(--surface)',
                                     cursor: 'pointer',
                                     fontSize: '18px',
                                     transition: 'all 0.3s'
@@ -1052,10 +1052,10 @@ export default function Exams() {
                                     display: 'block',
                                     fontSize: '14px',
                                     fontWeight: '600',
-                                    color: '#2c3e50',
+                                    color: 'var(--brand-dark)',
                                     marginBottom: '5px'
                                 }}>
-                                    Exam Name <span style={{color: '#e74c3c'}}>*</span>
+                                    Exam Name <span style={{color: 'var(--danger)'}}>*</span>
                                 </label>
                                 <input 
                                     type="text" 
@@ -1067,7 +1067,7 @@ export default function Exams() {
                                     style={{
                                         width: '100%',
                                         padding: '10px 15px',
-                                        border: '2px solid #e0e6ed',
+                                        border: '2px solid var(--border)',
                                         borderRadius: '8px',
                                         fontSize: '14px',
                                         transition: 'all 0.3s'
@@ -1085,10 +1085,10 @@ export default function Exams() {
                                         display: 'block',
                                         fontSize: '14px',
                                         fontWeight: '600',
-                                        color: '#2c3e50',
+                                        color: 'var(--brand-dark)',
                                         marginBottom: '5px'
                                     }}>
-                                        Curriculum Level <span style={{color: '#e74c3c'}}>*</span>
+                                        Curriculum Level <span style={{color: 'var(--danger)'}}>*</span>
                                     </label>
                                     <select 
                                         id="examLevel" 
@@ -1098,7 +1098,7 @@ export default function Exams() {
                                         style={{
                                             width: '100%',
                                             padding: '10px 15px',
-                                            border: '2px solid #e0e6ed',
+                                            border: '2px solid var(--border)',
                                             borderRadius: '8px',
                                             fontSize: '14px',
                                             transition: 'all 0.3s',
@@ -1118,10 +1118,10 @@ export default function Exams() {
                                         display: 'block',
                                         fontSize: '14px',
                                         fontWeight: '600',
-                                        color: '#2c3e50',
+                                        color: 'var(--brand-dark)',
                                         marginBottom: '5px'
                                     }}>
-                                        Learning Area / Subject <span style={{color: '#e74c3c'}}>*</span>
+                                        Learning Area / Subject <span style={{color: 'var(--danger)'}}>*</span>
                                     </label>
                                     <input 
                                         type="text" 
@@ -1133,7 +1133,7 @@ export default function Exams() {
                                         style={{
                                             width: '100%',
                                             padding: '10px 15px',
-                                            border: '2px solid #e0e6ed',
+                                            border: '2px solid var(--border)',
                                             borderRadius: '8px',
                                             fontSize: '14px',
                                             transition: 'all 0.3s'
@@ -1147,7 +1147,7 @@ export default function Exams() {
                                     display: 'block',
                                     fontSize: '14px',
                                     fontWeight: '600',
-                                    color: '#2c3e50',
+                                    color: 'var(--brand-dark)',
                                     marginBottom: '5px'
                                 }}>Competencies Assessed</label>
                                 <input 
@@ -1159,14 +1159,14 @@ export default function Exams() {
                                     style={{
                                         width: '100%',
                                         padding: '10px 15px',
-                                        border: '2px solid #e0e6ed',
+                                        border: '2px solid var(--border)',
                                         borderRadius: '8px',
                                         fontSize: '14px',
                                         transition: 'all 0.3s'
                                     }}
                                 />
                                 <small style={{
-                                    color: '#95a5a6',
+                                    color: 'var(--text-muted)',
                                     fontSize: '12px'
                                 }}>Separate with commas</small>
                             </div>
@@ -1181,10 +1181,10 @@ export default function Exams() {
                                         display: 'block',
                                         fontSize: '14px',
                                         fontWeight: '600',
-                                        color: '#2c3e50',
+                                        color: 'var(--brand-dark)',
                                         marginBottom: '5px'
                                     }}>
-                                        Start Date <span style={{color: '#e74c3c'}}>*</span>
+                                        Start Date <span style={{color: 'var(--danger)'}}>*</span>
                                     </label>
                                     <input 
                                         type="datetime-local" 
@@ -1195,7 +1195,7 @@ export default function Exams() {
                                         style={{
                                             width: '100%',
                                             padding: '10px 15px',
-                                            border: '2px solid #e0e6ed',
+                                            border: '2px solid var(--border)',
                                             borderRadius: '8px',
                                             fontSize: '14px',
                                             transition: 'all 0.3s'
@@ -1207,10 +1207,10 @@ export default function Exams() {
                                         display: 'block',
                                         fontSize: '14px',
                                         fontWeight: '600',
-                                        color: '#2c3e50',
+                                        color: 'var(--brand-dark)',
                                         marginBottom: '5px'
                                     }}>
-                                        End Date <span style={{color: '#e74c3c'}}>*</span>
+                                        End Date <span style={{color: 'var(--danger)'}}>*</span>
                                     </label>
                                     <input 
                                         type="datetime-local" 
@@ -1221,7 +1221,7 @@ export default function Exams() {
                                         style={{
                                             width: '100%',
                                             padding: '10px 15px',
-                                            border: '2px solid #e0e6ed',
+                                            border: '2px solid var(--border)',
                                             borderRadius: '8px',
                                             fontSize: '14px',
                                             transition: 'all 0.3s'
@@ -1233,7 +1233,7 @@ export default function Exams() {
                                         display: 'block',
                                         fontSize: '14px',
                                         fontWeight: '600',
-                                        color: '#2c3e50',
+                                        color: 'var(--brand-dark)',
                                         marginBottom: '5px'
                                     }}>Duration (minutes)</label>
                                     <input 
@@ -1246,7 +1246,7 @@ export default function Exams() {
                                         style={{
                                             width: '100%',
                                             padding: '10px 15px',
-                                            border: '2px solid #e0e6ed',
+                                            border: '2px solid var(--border)',
                                             borderRadius: '8px',
                                             fontSize: '14px',
                                             transition: 'all 0.3s'
@@ -1265,7 +1265,7 @@ export default function Exams() {
                                         display: 'block',
                                         fontSize: '14px',
                                         fontWeight: '600',
-                                        color: '#2c3e50',
+                                        color: 'var(--brand-dark)',
                                         marginBottom: '5px'
                                     }}>Status</label>
                                     <select 
@@ -1275,7 +1275,7 @@ export default function Exams() {
                                         style={{
                                             width: '100%',
                                             padding: '10px 15px',
-                                            border: '2px solid #e0e6ed',
+                                            border: '2px solid var(--border)',
                                             borderRadius: '8px',
                                             fontSize: '14px',
                                             transition: 'all 0.3s',
@@ -1293,7 +1293,7 @@ export default function Exams() {
                                         display: 'block',
                                         fontSize: '14px',
                                         fontWeight: '600',
-                                        color: '#2c3e50',
+                                        color: 'var(--brand-dark)',
                                         marginBottom: '5px'
                                     }}>Max Score</label>
                                     <input 
@@ -1306,7 +1306,7 @@ export default function Exams() {
                                         style={{
                                             width: '100%',
                                             padding: '10px 15px',
-                                            border: '2px solid #e0e6ed',
+                                            border: '2px solid var(--border)',
                                             borderRadius: '8px',
                                             fontSize: '14px',
                                             transition: 'all 0.3s'
@@ -1320,7 +1320,7 @@ export default function Exams() {
                                     display: 'block',
                                     fontSize: '14px',
                                     fontWeight: '600',
-                                    color: '#2c3e50',
+                                    color: 'var(--brand-dark)',
                                     marginBottom: '5px'
                                 }}>Description</label>
                                 <textarea 
@@ -1332,7 +1332,7 @@ export default function Exams() {
                                     style={{
                                         width: '100%',
                                         padding: '10px 15px',
-                                        border: '2px solid #e0e6ed',
+                                        border: '2px solid var(--border)',
                                         borderRadius: '8px',
                                         fontSize: '14px',
                                         transition: 'all 0.3s',
@@ -1346,7 +1346,7 @@ export default function Exams() {
                                     display: 'block',
                                     fontSize: '14px',
                                     fontWeight: '600',
-                                    color: '#2c3e50',
+                                    color: 'var(--brand-dark)',
                                     marginBottom: '5px'
                                 }}>Instructions for Students</label>
                                 <textarea 
@@ -1358,7 +1358,7 @@ export default function Exams() {
                                     style={{
                                         width: '100%',
                                         padding: '10px 15px',
-                                        border: '2px solid #e0e6ed',
+                                        border: '2px solid var(--border)',
                                         borderRadius: '8px',
                                         fontSize: '14px',
                                         transition: 'all 0.3s',
@@ -1373,14 +1373,14 @@ export default function Exams() {
                                 justifyContent: 'flex-end',
                                 marginTop: '25px',
                                 paddingTop: '20px',
-                                borderTop: '1px solid #e0e6ed'
+                                borderTop: '1px solid var(--border)'
                             }}>
                                 <button 
                                     type="button" 
                                     className="btn btn-outline"
                                     style={{
                                         padding: '10px 20px',
-                                        border: '2px solid #e0e6ed',
+                                        border: '2px solid var(--border)',
                                         borderRadius: '8px',
                                         fontWeight: '600',
                                         cursor: 'pointer',
@@ -1390,7 +1390,7 @@ export default function Exams() {
                                         gap: '8px',
                                         fontSize: '14px',
                                         background: 'transparent',
-                                        color: '#2c3e50'
+                                        color: 'var(--brand-dark)'
                                     }}
                                     onClick={() => setShowModal(false)}
                                 >
@@ -1410,7 +1410,7 @@ export default function Exams() {
                                         alignItems: 'center',
                                         gap: '8px',
                                         fontSize: '14px',
-                                        background: '#3498db',
+                                        background: 'var(--brand-primary)',
                                         color: 'white'
                                     }}
                                     disabled={saving}
@@ -1431,7 +1431,7 @@ export default function Exams() {
                     left: 0,
                     right: 0,
                     bottom: 0,
-                    background: 'rgba(0,0,0,0.5)',
+                    background: 'color-mix(in srgb, var(--text) 50%, transparent)',
                     zIndex: 1000,
                     display: 'flex',
                     alignItems: 'center',
@@ -1455,7 +1455,7 @@ export default function Exams() {
                         }}>
                             <h2 style={{
                                 fontSize: '22px',
-                                color: '#2c3e50'
+                                color: 'var(--brand-dark)'
                             }}>{selectedExam.name || 'Exam Details'}</h2>
                             <button 
                                 className="modal-close"
@@ -1464,7 +1464,7 @@ export default function Exams() {
                                     height: '40px',
                                     border: 'none',
                                     borderRadius: '50%',
-                                    background: '#f8f9fa',
+                                    background: 'var(--surface)',
                                     cursor: 'pointer',
                                     fontSize: '18px',
                                     transition: 'all 0.3s'
@@ -1487,7 +1487,7 @@ export default function Exams() {
                                     <div>
                                         <label style={{
                                             fontWeight: '600',
-                                            color: '#95a5a6',
+                                            color: 'var(--text-muted)',
                                             fontSize: '13px'
                                         }}>Level</label>
                                         <div>
@@ -1497,8 +1497,8 @@ export default function Exams() {
                                                 borderRadius: '12px',
                                                 fontSize: '12px',
                                                 fontWeight: '600',
-                                                background: '#e0e6ed',
-                                                color: '#2c3e50'
+                                                background: 'var(--surface-subtle)',
+                                                color: 'var(--brand-dark)'
                                             }}>
                                                 {LEVEL_DISPLAY_NAMES[selectedExam.level] || selectedExam.level || 'N/A'}
                                             </span>
@@ -1507,7 +1507,7 @@ export default function Exams() {
                                     <div>
                                         <label style={{
                                             fontWeight: '600',
-                                            color: '#95a5a6',
+                                            color: 'var(--text-muted)',
                                             fontSize: '13px'
                                         }}>Subject</label>
                                         <div><strong>{selectedExam.subject || 'N/A'}</strong></div>
@@ -1517,7 +1517,7 @@ export default function Exams() {
                                 <div>
                                     <label style={{
                                         fontWeight: '600',
-                                        color: '#95a5a6',
+                                        color: 'var(--text-muted)',
                                         fontSize: '13px'
                                     }}>Competencies Assessed</label>
                                     <div style={{
@@ -1532,11 +1532,11 @@ export default function Exams() {
                                                 <span key={i} style={{
                                                     display: 'inline-block',
                                                     padding: '2px 10px',
-                                                    background: '#f8f9fa',
+                                                    background: 'var(--surface)',
                                                     borderRadius: '12px',
                                                     fontSize: '11px',
-                                                    color: '#2c3e50',
-                                                    border: '1px solid #e0e6ed'
+                                                    color: 'var(--brand-dark)',
+                                                    border: '1px solid var(--border)'
                                                 }}>
                                                     {c}
                                                 </span>
@@ -1553,7 +1553,7 @@ export default function Exams() {
                                     <div>
                                         <label style={{
                                             fontWeight: '600',
-                                            color: '#95a5a6',
+                                            color: 'var(--text-muted)',
                                             fontSize: '13px'
                                         }}>Start Date</label>
                                         <div>{(selectedExam.startDate?.toDate?.() || new Date(selectedExam.startDate)).toLocaleString()}</div>
@@ -1561,7 +1561,7 @@ export default function Exams() {
                                     <div>
                                         <label style={{
                                             fontWeight: '600',
-                                            color: '#95a5a6',
+                                            color: 'var(--text-muted)',
                                             fontSize: '13px'
                                         }}>End Date</label>
                                         <div>{(selectedExam.endDate?.toDate?.() || new Date(selectedExam.endDate)).toLocaleString()}</div>
@@ -1569,7 +1569,7 @@ export default function Exams() {
                                     <div>
                                         <label style={{
                                             fontWeight: '600',
-                                            color: '#95a5a6',
+                                            color: 'var(--text-muted)',
                                             fontSize: '13px'
                                         }}>Duration</label>
                                         <div>{selectedExam.duration ? selectedExam.duration + ' minutes' : 'Not specified'}</div>
@@ -1584,7 +1584,7 @@ export default function Exams() {
                                     <div>
                                         <label style={{
                                             fontWeight: '600',
-                                            color: '#95a5a6',
+                                            color: 'var(--text-muted)',
                                             fontSize: '13px'
                                         }}>Status</label>
                                         <div>
@@ -1593,12 +1593,12 @@ export default function Exams() {
                                                 borderRadius: '20px',
                                                 fontSize: '12px',
                                                 fontWeight: '600',
-                                                background: selectedExam.status === 'upcoming' ? '#d1ecf1' : 
-                                                          selectedExam.status === 'active' ? '#d4edda' : 
-                                                          selectedExam.status === 'completed' ? '#e2e3e5' : '#f8d7da',
-                                                color: selectedExam.status === 'upcoming' ? '#0c5460' : 
-                                                       selectedExam.status === 'active' ? '#155724' : 
-                                                       selectedExam.status === 'completed' ? '#383d41' : '#721c24'
+                                                background: selectedExam.status === 'upcoming' ? 'var(--surface-subtle)' :
+                                                          selectedExam.status === 'active' ? 'var(--surface-subtle)' :
+                                                          selectedExam.status === 'completed' ? 'var(--surface-subtle)' : 'var(--surface-subtle)',
+                                                color: selectedExam.status === 'upcoming' ? 'var(--brand-primary)' :
+                                                       selectedExam.status === 'active' ? 'var(--success)' :
+                                                       selectedExam.status === 'completed' ? 'var(--text)' : 'var(--danger)'
                                             }}>
                                                 {selectedExam.status ? selectedExam.status.charAt(0).toUpperCase() + selectedExam.status.slice(1) : 'Upcoming'}
                                             </span>
@@ -1607,7 +1607,7 @@ export default function Exams() {
                                     <div>
                                         <label style={{
                                             fontWeight: '600',
-                                            color: '#95a5a6',
+                                            color: 'var(--text-muted)',
                                             fontSize: '13px'
                                         }}>Max Score</label>
                                         <div><strong>{selectedExam.maxScore || 100}</strong></div>
@@ -1618,13 +1618,13 @@ export default function Exams() {
                                     <div>
                                         <label style={{
                                             fontWeight: '600',
-                                            color: '#95a5a6',
+                                            color: 'var(--text-muted)',
                                             fontSize: '13px'
                                         }}>Description</label>
                                         <div style={{
                                             marginTop: '5px',
                                             padding: '10px',
-                                            background: '#f8f9fa',
+                                            background: 'var(--surface)',
                                             borderRadius: '8px'
                                         }}>{selectedExam.description}</div>
                                     </div>
@@ -1634,13 +1634,13 @@ export default function Exams() {
                                     <div>
                                         <label style={{
                                             fontWeight: '600',
-                                            color: '#95a5a6',
+                                            color: 'var(--text-muted)',
                                             fontSize: '13px'
                                         }}>Instructions</label>
                                         <div style={{
                                             marginTop: '5px',
                                             padding: '10px',
-                                            background: '#f8f9fa',
+                                            background: 'var(--surface)',
                                             borderRadius: '8px'
                                         }}>{selectedExam.instructions}</div>
                                     </div>
@@ -1664,7 +1664,7 @@ export default function Exams() {
                                             alignItems: 'center',
                                             gap: '8px',
                                             fontSize: '14px',
-                                            background: '#3498db',
+                                            background: 'var(--brand-primary)',
                                             color: 'white'
                                         }}
                                         onClick={() => {
@@ -1687,7 +1687,7 @@ export default function Exams() {
                                             alignItems: 'center',
                                             gap: '8px',
                                             fontSize: '14px',
-                                            background: '#27ae60',
+                                            background: 'var(--success)',
                                             color: 'white'
                                         }}
                                         onClick={() => {
@@ -1701,7 +1701,7 @@ export default function Exams() {
                                         className="btn btn-outline"
                                         style={{
                                             padding: '10px 20px',
-                                            border: '2px solid #e0e6ed',
+                                            border: '2px solid var(--border)',
                                             borderRadius: '8px',
                                             fontWeight: '600',
                                             cursor: 'pointer',
@@ -1711,7 +1711,7 @@ export default function Exams() {
                                             gap: '8px',
                                             fontSize: '14px',
                                             background: 'transparent',
-                                            color: '#2c3e50'
+                                            color: 'var(--brand-dark)'
                                         }}
                                         onClick={() => setShowViewModal(false)}
                                     >
@@ -1739,16 +1739,16 @@ export default function Exams() {
                 }
                 .stat-card:hover {
                     transform: translateY(-2px);
-                    box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+                    box-shadow: 0 10px 25px color-mix(in srgb, var(--text) 10%, transparent);
                 }
                 .btn-primary:hover {
-                    background: #2980b9 !important;
+                    background: var(--brand-primary) !important;
                     transform: translateY(-2px);
-                    box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+                    box-shadow: 0 10px 25px color-mix(in srgb, var(--text) 10%, transparent);
                 }
                 .btn-outline:hover {
-                    border-color: #3498db;
-                    color: #3498db;
+                    border-color: var(--border);
+                    color: var(--brand-primary);
                 }
                 .action-btn.view:hover {
                     opacity: 0.9;
@@ -1764,18 +1764,18 @@ export default function Exams() {
                 }
                 .search-input:focus {
                     outline: none;
-                    border-color: #3498db !important;
+                    border-color: var(--border) !important;
                 }
                 .filter-select:focus {
                     outline: none;
-                    border-color: #3498db !important;
+                    border-color: var(--border) !important;
                 }
                 .modal-close:hover {
-                    background: #e0e6ed;
+                    background: var(--surface-subtle);
                 }
                 input:focus, select:focus, textarea:focus {
                     outline: none;
-                    border-color: #3498db !important;
+                    border-color: var(--border) !important;
                 }
                 @media (max-width: 768px) {
                     .stats-grid {

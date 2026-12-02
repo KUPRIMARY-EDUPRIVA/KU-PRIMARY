@@ -39,11 +39,11 @@ const TREATMENT_STATUS = {
 };
 
 const TREATMENT_STATUS_COLORS = {
-  pending: '#f39c12',
-  in_progress: '#3498db',
-  completed: '#27ae60',
-  referred: '#e67e22',
-  discharged: '#2c3e50'
+  pending: 'var(--warning)',
+  in_progress: 'var(--brand-primary)',
+  completed: 'var(--success)',
+  referred: 'var(--warning)',
+  discharged: 'var(--brand-dark)'
 };
 
 const MEDICATION_TYPES = {
@@ -61,10 +61,10 @@ const SEVERITY_LEVELS = {
 };
 
 const SEVERITY_COLORS = {
-  mild: '#27ae60',
-  moderate: '#f39c12',
-  severe: '#e67e22',
-  critical: '#e74c3c'
+  mild: 'var(--success)',
+  moderate: 'var(--warning)',
+  severe: 'var(--warning)',
+  critical: 'var(--danger)'
 };
 
 const ALLERGY_TYPES = {
@@ -712,12 +712,12 @@ const handleUpdateStaff = async () => {
         </div>
         <div className="stat-card" onClick={() => setActiveTab('records')} style={{ cursor: 'pointer' }}>
           <div className="stat-label">Active Cases</div>
-          <div className="stat-value" style={{ color: '#3498db' }}>{stats.activeCases}</div>
+          <div className="stat-value" style={{ color: 'var(--brand-primary)' }}>{stats.activeCases}</div>
           <div className="stat-sub">{stats.pendingCases} Pending</div>
         </div>
         <div className="stat-card">
           <div className="stat-label">Referrals</div>
-          <div className="stat-value" style={{ color: '#e67e22' }}>{stats.referrals}</div>
+          <div className="stat-value" style={{ color: 'var(--warning)' }}>{stats.referrals}</div>
         </div>
         <div className="stat-card" onClick={() => setActiveTab('immunizations')} style={{ cursor: 'pointer' }}>
           <div className="stat-label">Immunizations Given</div>
@@ -978,9 +978,9 @@ const handleUpdateStaff = async () => {
               <div className="allergy-header">
                 <h3>{student ? `${student.firstName} ${student.lastName}` : 'Unknown'}</h3>
                 <span className="allergy-severity" style={{
-                  background: allergy.severity === 'life_threatening' ? '#e74c3c' :
-                             allergy.severity === 'severe' ? '#e67e22' :
-                             allergy.severity === 'moderate' ? '#f39c12' : '#27ae60'
+                  background: allergy.severity === 'life_threatening' ? 'var(--danger)' :
+                             allergy.severity === 'severe' ? 'var(--warning)' :
+                             allergy.severity === 'moderate' ? 'var(--warning)' : 'var(--success)'
                 }}>
                   {ALLERGY_SEVERITY[allergy.severity]}
                 </span>
@@ -1145,9 +1145,9 @@ const handleUpdateStaff = async () => {
                 <div key={allergy.id} className="allergy-item">
                   <span className="allergen">{allergy.allergen}</span>
                   <span className="allergy-severity-badge" style={{
-                    background: allergy.severity === 'life_threatening' ? '#e74c3c' :
-                               allergy.severity === 'severe' ? '#e67e22' :
-                               allergy.severity === 'moderate' ? '#f39c12' : '#27ae60'
+                    background: allergy.severity === 'life_threatening' ? 'var(--danger)' :
+                               allergy.severity === 'severe' ? 'var(--warning)' :
+                               allergy.severity === 'moderate' ? 'var(--warning)' : 'var(--success)'
                   }}>
                     {ALLERGY_SEVERITY[allergy.severity]}
                   </span>
@@ -2183,8 +2183,8 @@ const handleUpdateStaff = async () => {
           border-radius: 12px;
           font-size: 11px;
           font-weight: 600;
-          background: #d1ecf1;
-          color: #0c5460;
+          background: var(--surface-subtle);
+          color: var(--brand-primary);
         }
 
         .prescription-details {
@@ -2274,8 +2274,8 @@ const handleUpdateStaff = async () => {
           border-radius: 12px;
           font-size: 11px;
           font-weight: 600;
-          background: #e8f5e9;
-          color: #2e7d32;
+          background: var(--surface-subtle);
+          color: var(--success);
         }
 
         .immunization-details {
@@ -2312,7 +2312,7 @@ const handleUpdateStaff = async () => {
           width: 50px;
           height: 50px;
           border-radius: 50%;
-          background: #4f46e5;
+          background: var(--brand-primary);
           color: white;
           display: flex;
           align-items: center;
@@ -2344,18 +2344,18 @@ const handleUpdateStaff = async () => {
         }
 
         .staff-status.active {
-          background: #d4edda;
-          color: #155724;
+          background: var(--surface-subtle);
+          color: var(--success);
         }
 
         .staff-status.inactive {
-          background: #f8d7da;
-          color: #721c24;
+          background: var(--surface-subtle);
+          color: var(--danger);
         }
 
         .staff-status.on_leave {
-          background: #fff3cd;
-          color: #856404;
+          background: var(--surface-subtle);
+          color: var(--warning);
         }
 
         .staff-details {
@@ -2469,23 +2469,23 @@ const handleUpdateStaff = async () => {
         }
 
         .visit-status.pending {
-          background: #fff3cd;
-          color: #856404;
+          background: var(--surface-subtle);
+          color: var(--warning);
         }
 
         .visit-status.in_progress {
-          background: #d1ecf1;
-          color: #0c5460;
+          background: var(--surface-subtle);
+          color: var(--brand-primary);
         }
 
         .visit-status.completed {
-          background: #d4edda;
-          color: #155724;
+          background: var(--surface-subtle);
+          color: var(--success);
         }
 
         .visit-status.referred {
-          background: #fff3cd;
-          color: #856404;
+          background: var(--surface-subtle);
+          color: var(--warning);
         }
 
         .immunization-item {
@@ -2627,7 +2627,7 @@ const handleUpdateStaff = async () => {
           left: 0;
           right: 0;
           bottom: 0;
-          background: rgba(0, 0, 0, 0.5);
+          background: color-mix(in srgb, var(--text) 50%, transparent);
           z-index: 1000;
           display: none;
           align-items: center;
@@ -2891,7 +2891,7 @@ const handleUpdateStaff = async () => {
           right: 20px;
           padding: 15px 20px;
           border-radius: 8px;
-          box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+          box-shadow: 0 5px 15px color-mix(in srgb, var(--text) 20%, transparent);
           z-index: 10000;
           display: flex;
           align-items: center;

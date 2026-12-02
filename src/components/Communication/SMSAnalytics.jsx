@@ -104,51 +104,51 @@ export default function SMSAnalytics() {
         };
     }, [queueData]);
 
-    const COLORS = ['#0088FE', '#00C49F', '#FFBB28', '#FF8042'];
+    const COLORS = ['var(--brand-primary)', 'var(--brand-primary)', 'var(--brand-primary)', 'var(--brand-primary)'];
 
     if (loading) return <LoadingSpinner />;
 
     return (
-        <div style={{ padding: '20px', background: 'white', borderRadius: '12px', boxShadow: '0 2px 8px rgba(0,0,0,0.05)' }}>
+        <div style={{ padding: '20px', background: 'white', borderRadius: '12px', boxShadow: '0 2px 8px color-mix(in srgb, var(--text) 5%, transparent)' }}>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '20px', marginBottom: '30px' }}>
-                <div style={{ padding: '20px', background: '#f8f9fa', borderRadius: '12px', borderLeft: '4px solid #0088FE' }}>
-                    <div style={{ fontSize: '13px', color: '#666', fontWeight: '600', textTransform: 'uppercase' }}>Total Sent</div>
-                    <div style={{ fontSize: '28px', fontWeight: '700', color: '#333', marginTop: '5px' }}>{analytics.totalSent.toLocaleString()}</div>
+                <div style={{ padding: '20px', background: 'var(--surface)', borderRadius: '12px', borderLeft: '4px solid var(--brand-primary)' }}>
+                    <div style={{ fontSize: '13px', color: 'var(--text-secondary)', fontWeight: '600', textTransform: 'uppercase' }}>Total Sent</div>
+                    <div style={{ fontSize: '28px', fontWeight: '700', color: 'var(--text)', marginTop: '5px' }}>{analytics.totalSent.toLocaleString()}</div>
                 </div>
-                <div style={{ padding: '20px', background: '#f8f9fa', borderRadius: '12px', borderLeft: '4px solid #00C49F' }}>
-                    <div style={{ fontSize: '13px', color: '#666', fontWeight: '600', textTransform: 'uppercase' }}>Delivered</div>
-                    <div style={{ fontSize: '28px', fontWeight: '700', color: '#333', marginTop: '5px' }}>{analytics.totalDelivered.toLocaleString()}</div>
+                <div style={{ padding: '20px', background: 'var(--surface)', borderRadius: '12px', borderLeft: '4px solid var(--brand-primary)' }}>
+                    <div style={{ fontSize: '13px', color: 'var(--text-secondary)', fontWeight: '600', textTransform: 'uppercase' }}>Delivered</div>
+                    <div style={{ fontSize: '28px', fontWeight: '700', color: 'var(--text)', marginTop: '5px' }}>{analytics.totalDelivered.toLocaleString()}</div>
                 </div>
-                <div style={{ padding: '20px', background: '#f8f9fa', borderRadius: '12px', borderLeft: '4px solid #FF8042' }}>
-                    <div style={{ fontSize: '13px', color: '#666', fontWeight: '600', textTransform: 'uppercase' }}>Pending</div>
-                    <div style={{ fontSize: '28px', fontWeight: '700', color: '#333', marginTop: '5px' }}>{analytics.totalPending.toLocaleString()}</div>
+                <div style={{ padding: '20px', background: 'var(--surface)', borderRadius: '12px', borderLeft: '4px solid var(--warning)' }}>
+                    <div style={{ fontSize: '13px', color: 'var(--text-secondary)', fontWeight: '600', textTransform: 'uppercase' }}>Pending</div>
+                    <div style={{ fontSize: '28px', fontWeight: '700', color: 'var(--text)', marginTop: '5px' }}>{analytics.totalPending.toLocaleString()}</div>
                 </div>
             </div>
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(400px, 1fr))', gap: '30px' }}>
-                <div style={{ background: '#fff', border: '1px solid #eaeaea', borderRadius: '12px', padding: '20px' }}>
-                    <h3 style={{ fontSize: '16px', color: '#333', marginBottom: '20px', fontWeight: '600' }}>Delivery Trends</h3>
+                <div style={{ background: 'var(--surface)', border: '1px solid var(--surface-subtle)', borderRadius: '12px', padding: '20px' }}>
+                    <h3 style={{ fontSize: '16px', color: 'var(--text)', marginBottom: '20px', fontWeight: '600' }}>Delivery Trends</h3>
                     <div style={{ height: '300px' }}>
                         {analytics.trendData.length > 0 ? (
                             <ResponsiveContainer width="100%" height="100%">
                                 <LineChart data={analytics.trendData}>
-                                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#eee" />
-                                    <XAxis dataKey="date" tick={{fontSize: 12, fill: '#888'}} axisLine={{stroke: '#e0e0e0'}} />
-                                    <YAxis tick={{fontSize: 12, fill: '#888'}} axisLine={false} tickLine={false} />
-                                    <Tooltip contentStyle={{ borderRadius: '8px', border: 'none', boxShadow: '0 4px 12px rgba(0,0,0,0.1)' }} />
+                                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--surface-subtle)" />
+                                    <XAxis dataKey="date" tick={{fontSize: 12, fill: 'var(--text-muted)'}} axisLine={{stroke: 'var(--surface-subtle)'}} />
+                                    <YAxis tick={{fontSize: 12, fill: 'var(--text-muted)'}} axisLine={false} tickLine={false} />
+                                    <Tooltip contentStyle={{ borderRadius: '8px', border: 'none', boxShadow: '0 4px 12px color-mix(in srgb, var(--text) 10%, transparent)' }} />
                                     <Legend iconType="circle" />
-                                    <Line type="monotone" dataKey="sent" name="Sent" stroke="#0088FE" strokeWidth={3} dot={{r: 4, fill: '#0088FE', strokeWidth: 0}} activeDot={{r: 6}} />
-                                    <Line type="monotone" dataKey="delivered" name="Delivered" stroke="#00C49F" strokeWidth={3} dot={{r: 4, fill: '#00C49F', strokeWidth: 0}} activeDot={{r: 6}} />
+                                    <Line type="monotone" dataKey="sent" name="Sent" stroke="var(--brand-primary)" strokeWidth={3} dot={{r: 4, fill: 'var(--brand-primary)', strokeWidth: 0}} activeDot={{r: 6}} />
+                                    <Line type="monotone" dataKey="delivered" name="Delivered" stroke="var(--brand-primary)" strokeWidth={3} dot={{r: 4, fill: 'var(--brand-primary)', strokeWidth: 0}} activeDot={{r: 6}} />
                                 </LineChart>
                             </ResponsiveContainer>
                         ) : (
-                            <div style={{ height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#999' }}>No trend data available</div>
+                            <div style={{ height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-muted)' }}>No trend data available</div>
                         )}
                     </div>
                 </div>
 
-                <div style={{ background: '#fff', border: '1px solid #eaeaea', borderRadius: '12px', padding: '20px' }}>
-                    <h3 style={{ fontSize: '16px', color: '#333', marginBottom: '20px', fontWeight: '600' }}>Usage Breakdown</h3>
+                <div style={{ background: 'var(--surface)', border: '1px solid var(--surface-subtle)', borderRadius: '12px', padding: '20px' }}>
+                    <h3 style={{ fontSize: '16px', color: 'var(--text)', marginBottom: '20px', fontWeight: '600' }}>Usage Breakdown</h3>
                     <div style={{ height: '300px' }}>
                         {analytics.usageData.length > 0 ? (
                             <ResponsiveContainer width="100%" height="100%">
@@ -159,7 +159,7 @@ export default function SMSAnalytics() {
                                         cy="50%"
                                         innerRadius={60}
                                         outerRadius={100}
-                                        fill="#8884d8"
+                                        fill="var(--surface-muted)"
                                         paddingAngle={5}
                                         dataKey="value"
                                         label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
@@ -168,11 +168,11 @@ export default function SMSAnalytics() {
                                             <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
                                         ))}
                                     </Pie>
-                                    <Tooltip contentStyle={{ borderRadius: '8px', border: 'none', boxShadow: '0 4px 12px rgba(0,0,0,0.1)' }} />
+                                    <Tooltip contentStyle={{ borderRadius: '8px', border: 'none', boxShadow: '0 4px 12px color-mix(in srgb, var(--text) 10%, transparent)' }} />
                                 </PieChart>
                             </ResponsiveContainer>
                         ) : (
-                            <div style={{ height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#999' }}>No usage data available</div>
+                            <div style={{ height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-muted)' }}>No usage data available</div>
                         )}
                     </div>
                 </div>

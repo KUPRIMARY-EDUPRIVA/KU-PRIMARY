@@ -192,9 +192,9 @@ export default function PlatformAdminDashboard() {
 
     // Get quota status color
     const getQuotaColor = (percentage) => {
-        if (percentage < 50) return '#27ae60';
-        if (percentage < 80) return '#f39c12';
-        return '#e74c3c';
+        if (percentage < 50) return 'var(--success)';
+        if (percentage < 80) return 'var(--warning)';
+        return 'var(--danger)';
     };
 
     // Format bytes
@@ -364,11 +364,11 @@ export default function PlatformAdminDashboard() {
 
     const getStatusColor = (status) => {
         switch (status) {
-            case 'active': return '#27ae60';
-            case 'trial': return '#3498db';
-            case 'pending': return '#f39c12';
-            case 'inactive': return '#e74c3c';
-            default: return '#95a5a6';
+            case 'active': return 'var(--success)';
+            case 'trial': return 'var(--brand-primary)';
+            case 'pending': return 'var(--warning)';
+            case 'inactive': return 'var(--danger)';
+            default: return 'var(--text-muted)';
         }
     };
 
@@ -398,7 +398,7 @@ export default function PlatformAdminDashboard() {
                 }
 
                 .pa-header {
-                    background: #1a237e;
+                    background: var(--brand-primary);
                     border-radius: 16px;
                     padding: 30px;
                     color: white;
@@ -478,7 +478,7 @@ export default function PlatformAdminDashboard() {
                     padding: 20px;
                     box-shadow: var(--shadow);
                     margin-bottom: 30px;
-                    border-top: 4px solid #4285f4;
+                    border-top: 4px solid var(--border);
                 }
 
                 .firestore-stats .section-header {
@@ -500,7 +500,7 @@ export default function PlatformAdminDashboard() {
                 }
 
                 .firestore-stats .section-header .title i {
-                    color: #4285f4;
+                    color: var(--brand-primary);
                 }
 
                 .firestore-stats .section-header .badge {
@@ -538,15 +538,15 @@ export default function PlatformAdminDashboard() {
                 }
 
                 .firestore-item .value.danger {
-                    color: #e74c3c;
+                    color: var(--danger);
                 }
 
                 .firestore-item .value.warning {
-                    color: #f39c12;
+                    color: var(--warning);
                 }
 
                 .firestore-item .value.success {
-                    color: #27ae60;
+                    color: var(--success);
                 }
 
                 .firestore-item .sub {
@@ -557,7 +557,7 @@ export default function PlatformAdminDashboard() {
 
                 .progress-bar-container {
                     margin-top: 5px;
-                    background: #e9ecef;
+                    background: var(--surface-subtle);
                     border-radius: 4px;
                     height: 6px;
                     overflow: hidden;
@@ -580,21 +580,21 @@ export default function PlatformAdminDashboard() {
                 }
 
                 .quota-warning.info {
-                    background: #d1ecf1;
-                    border: 1px solid #bee5eb;
-                    color: #0c5460;
+                    background: var(--surface-subtle);
+                    border: 1px solid var(--border);
+                    color: var(--brand-primary);
                 }
 
                 .quota-warning.warning {
-                    background: #fff3cd;
-                    border: 1px solid #ffc107;
-                    color: #856404;
+                    background: var(--surface-subtle);
+                    border: 1px solid var(--border);
+                    color: var(--warning);
                 }
 
                 .quota-warning.danger {
-                    background: #f8d7da;
-                    border: 1px solid #f5c6cb;
-                    color: #721c24;
+                    background: var(--surface-subtle);
+                    border: 1px solid var(--border);
+                    color: var(--danger);
                 }
 
                 .section-header {
@@ -784,7 +784,7 @@ export default function PlatformAdminDashboard() {
                     left: 0;
                     right: 0;
                     bottom: 0;
-                    background: rgba(0, 0, 0, 0.5);
+                    background: color-mix(in srgb, var(--text) 50%, transparent);
                     z-index: 1000;
                     display: none;
                     align-items: center;
@@ -882,7 +882,7 @@ export default function PlatformAdminDashboard() {
                     right: 20px;
                     padding: 15px 20px;
                     border-radius: 8px;
-                    box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+                    box-shadow: 0 5px 15px color-mix(in srgb, var(--text) 20%, transparent);
                     z-index: 10000;
                     display: flex;
                     align-items: center;
@@ -913,7 +913,7 @@ export default function PlatformAdminDashboard() {
                             type="button"
                             className="btn"
                             onClick={() => navigate('/platform-admin/valuation')}
-                            style={{ background: 'white', color: '#1a237e' }}
+                            style={{ background: 'white', color: 'var(--brand-primary)' }}
                         >
                             <i className="fas fa-chart-line"></i> Growth & Valuation
                         </button>
@@ -933,12 +933,12 @@ export default function PlatformAdminDashboard() {
                     <div className="pa-stat-card">
                         <div className="stat-label">Active Schools</div>
                         <div className="stat-value">{stats.activeSchools}</div>
-                        <div className="stat-icon"><i className="fas fa-check-circle" style={{ color: '#27ae60' }}></i></div>
+                        <div className="stat-icon"><i className="fas fa-check-circle" style={{ color: 'var(--success)' }}></i></div>
                     </div>
                     <div className="pa-stat-card">
                         <div className="stat-label">Pending Schools</div>
                         <div className="stat-value">{stats.pendingSchools}</div>
-                        <div className="stat-icon"><i className="fas fa-clock" style={{ color: '#f39c12' }}></i></div>
+                        <div className="stat-icon"><i className="fas fa-clock" style={{ color: 'var(--warning)' }}></i></div>
                     </div>
                     <div className="pa-stat-card">
                         <div className="stat-label">Total Admins</div>
@@ -969,7 +969,7 @@ export default function PlatformAdminDashboard() {
 
                     {firestoreStats.isLoading ? (
                         <div style={{ textAlign: 'center', padding: '20px' }}>
-                            <div className="spinner" style={{ width: '30px', height: '30px', border: '3px solid var(--border)', borderTopColor: '#4285f4', borderRadius: '50%', animation: 'spin 1s linear infinite', margin: '0 auto' }}></div>
+                            <div className="spinner" style={{ width: '30px', height: '30px', border: '3px solid var(--border)', borderTopColor: 'var(--brand-primary)', borderRadius: '50%', animation: 'spin 1s linear infinite', margin: '0 auto' }}></div>
                             <p style={{ marginTop: '10px', color: 'var(--gray)' }}>Loading usage stats...</p>
                         </div>
                     ) : (
@@ -1157,13 +1157,13 @@ export default function PlatformAdminDashboard() {
                                 </p>
                                 <div style={{
                                     padding: '15px',
-                                    background: '#fff3cd',
+                                    background: 'var(--surface-subtle)',
                                     borderRadius: '8px',
-                                    border: '1px solid #ffc107',
+                                    border: '1px solid var(--border)',
                                     marginBottom: '20px'
                                 }}>
-                                    <i className="fas fa-exclamation-triangle" style={{ color: '#856404', marginRight: '10px' }}></i>
-                                    <span style={{ color: '#856404', fontSize: '13px' }}>
+                                    <i className="fas fa-exclamation-triangle" style={{ color: 'var(--warning)', marginRight: '10px' }}></i>
+                                    <span style={{ color: 'var(--warning)', fontSize: '13px' }}>
                                         This will permanently delete all school data including students, teachers, and fee records.
                                     </span>
                                 </div>

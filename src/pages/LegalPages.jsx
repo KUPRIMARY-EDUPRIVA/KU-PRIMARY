@@ -64,24 +64,24 @@ export default function LegalPages() {
 
 function PublicInfoLayout({ title, intro, children }) {
     return (
-        <main style={{ minHeight: '100vh', background: '#f5f7fb', padding: '32px 16px', color: '#253047' }}>
-            <article style={{ maxWidth: 820, margin: '0 auto', padding: '28px', background: '#fff', borderRadius: 16, boxShadow: '0 8px 28px rgba(20,35,80,.1)', lineHeight: 1.65 }}>
-                <Link to="/login" style={{ color: '#3156a3', textDecoration: 'none' }}>← Back to EDUPRIVA</Link>
-                <h1 style={{ margin: '18px 0 8px', color: '#1a237e' }}>{title}</h1>
+        <main style={{ minHeight: '100vh', background: 'var(--surface)', padding: '32px 16px', color: 'var(--brand-dark)' }}>
+            <article style={{ maxWidth: 820, margin: '0 auto', padding: '28px', background: 'var(--surface)', borderRadius: 16, boxShadow: '0 8px 28px color-mix(in srgb, var(--brand-dark) 10%, transparent)', lineHeight: 1.65 }}>
+                <Link to="/login" style={{ color: 'var(--brand-primary)', textDecoration: 'none' }}>← Back to EDUPRIVA</Link>
+                <h1 style={{ margin: '18px 0 8px', color: 'var(--brand-primary)' }}>{title}</h1>
                 <p style={{ marginBottom: 20 }}>{intro}</p>
                 <div className="legal-page-content">{children}</div>
-                <nav aria-label="Legal pages" style={{ display: 'flex', flexWrap: 'wrap', gap: 16, marginTop: 28, borderTop: '1px solid #e3e8f0', paddingTop: 16 }}>
+                <nav aria-label="Legal pages" style={{ display: 'flex', flexWrap: 'wrap', gap: 16, marginTop: 28, borderTop: '1px solid var(--surface-subtle)', paddingTop: 16 }}>
                     <Link to="/terms">Terms of Service</Link>
                     <Link to="/privacy">Privacy Policy</Link>
                     <Link to="/support">Support</Link>
                 </nav>
             </article>
             <style>{`
-                .legal-page-content h2 { margin: 20px 0 6px; color: #263861; font-size: 17px; }
+                .legal-page-content h2 { margin: 20px 0 6px; color: var(--brand-dark); font-size: 17px; }
                 .legal-page-content p { margin: 0; }
-                .legal-page-content a, main nav a { color: #3156a3; }
+                .legal-page-content a, main nav a { color: var(--brand-primary); }
                 .legal-contact-actions { display: flex; flex-wrap: wrap; gap: 12px; margin: 18px 0; }
-                .legal-contact-actions a { display: inline-block; padding: 10px 14px; border-radius: 8px; background: #1a237e; color: white; text-decoration: none; }
+                .legal-contact-actions a { display: inline-block; padding: 10px 14px; border-radius: 8px; background: var(--brand-primary); color: white; text-decoration: none; }
             `}</style>
         </main>
     );

@@ -42,7 +42,7 @@ export default function RankingModal({ students, studentScores, meta, onClose, o
                         <i className="fas fa-trophy"></i> Ranking — {meta.cls} / {meta.term}
                     </h2>
                     <div style={{ display: 'flex', gap: 10 }}>
-                        <button onClick={onDownloadPDF} style={{ ...btn, background: '#e74c3c' }}>
+                        <button onClick={onDownloadPDF} style={{ ...btn, background: 'var(--danger)' }}>
                             <i className="fas fa-file-pdf"></i> Download PDF
                         </button>
                         <button onClick={onClose} style={btn}>
@@ -99,7 +99,7 @@ export default function RankingModal({ students, studentScores, meta, onClose, o
 }
 
 const overlay = {
-    position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)',
+    position: 'fixed', inset: 0, background: 'color-mix(in srgb, var(--text) 50%, transparent)',
     zIndex: 1000, display: 'flex', alignItems: 'center',
     justifyContent: 'center', padding: 20
 };

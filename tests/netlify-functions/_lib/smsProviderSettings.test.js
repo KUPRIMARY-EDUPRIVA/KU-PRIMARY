@@ -5,7 +5,7 @@ const test = require("node:test");
 const {
   getSchoolSmsProvider,
   setSchoolSmsProvider,
-} = require("./smsProviderSettings");
+} = require("../../../netlify/functions/_lib/smsProviderSettings");
 
 const env = {
   SUPABASE_URL: "https://example.supabase.co",

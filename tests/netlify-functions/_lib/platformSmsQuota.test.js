@@ -6,7 +6,7 @@ const {
   countSmsSegments,
   releaseSms,
   reserveSms,
-} = require("./platformSmsQuota");
+} = require("../../../netlify/functions/_lib/platformSmsQuota");
 
 const env = {
   SUPABASE_URL: "https://school-project.supabase.co",

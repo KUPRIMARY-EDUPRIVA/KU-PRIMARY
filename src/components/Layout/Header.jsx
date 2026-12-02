@@ -104,9 +104,9 @@ const Header = ({ toggleSideNav }) => {
 
     const getAvatarColor = (initials) => {
         const colors = [
-            '#1034A6', '#0c2a7a', '#28a745', '#dc3545',
-            '#ffc107', '#6f42c1', '#17a2b8', '#20c997',
-            '#fd7e14', '#e83e8c',
+            'var(--brand-primary)', 'var(--brand-dark)', 'var(--success)', 'var(--danger)',
+            'var(--warning)', 'var(--brand-primary)', 'var(--brand-primary)', 'var(--success)',
+            'var(--warning)', 'var(--brand-primary)',
         ];
         const index = (initials || 'U').charCodeAt(0) % colors.length;
         return colors[index];

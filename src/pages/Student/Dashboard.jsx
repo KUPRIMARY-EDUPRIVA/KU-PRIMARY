@@ -319,18 +319,18 @@ export default function StudentDashboard() {
     };
 
     const getGrade = (score) => {
-        if (score >= 80) return { label: 'Excellent', color: '#27ae60' };
-        if (score >= 65) return { label: 'Good', color: '#2ecc71' };
-        if (score >= 50) return { label: 'Average', color: '#f39c12' };
-        if (score >= 35) return { label: 'Below Average', color: '#e67e22' };
-        return { label: 'Needs Improvement', color: '#e74c3c' };
+        if (score >= 80) return { label: 'Excellent', color: 'var(--success)' };
+        if (score >= 65) return { label: 'Good', color: 'var(--success)' };
+        if (score >= 50) return { label: 'Average', color: 'var(--warning)' };
+        if (score >= 35) return { label: 'Below Average', color: 'var(--warning)' };
+        return { label: 'Needs Improvement', color: 'var(--danger)' };
     };
 
     const getFeeStatusColor = () => {
         switch (feeSummary.status) {
-            case 'paid': return '#27ae60';
-            case 'partial': return '#f39c12';
-            default: return '#e74c3c';
+            case 'paid': return 'var(--success)';
+            case 'partial': return 'var(--warning)';
+            default: return 'var(--danger)';
         }
     };
 
@@ -358,7 +358,7 @@ export default function StudentDashboard() {
                 }
 
                 .welcome-banner {
-                    background: #0d9488;
+                    background: var(--brand-primary);
                     border-radius: 16px;
                     padding: 25px 30px;
                     color: white;
@@ -383,7 +383,7 @@ export default function StudentDashboard() {
                 .welcome-banner .badge {
                     display: inline-block;
                     padding: 4px 16px;
-                    background: rgba(255,255,255,0.2);
+                    background: color-mix(in srgb, var(--surface) 20%, transparent);
                     border-radius: 20px;
                     font-size: 12px;
                     font-weight: 600;
@@ -588,18 +588,18 @@ export default function StudentDashboard() {
                 }
 
                 .fee-status.paid {
-                    background: #d4edda;
-                    color: #155724;
+                    background: var(--surface-subtle);
+                    color: var(--success);
                 }
 
                 .fee-status.partial {
-                    background: #fff3cd;
-                    color: #856404;
+                    background: var(--surface-subtle);
+                    color: var(--warning);
                 }
 
                 .fee-status.pending {
-                    background: #f8d7da;
-                    color: #721c24;
+                    background: var(--surface-subtle);
+                    color: var(--danger);
                 }
 
                 .transaction-item {
@@ -785,7 +785,7 @@ export default function StudentDashboard() {
                                     </div>
                                 </div>
                                 <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
-                                    <span className="grade-badge" style={{ background: '#d1ecf1', color: '#0c5460' }}>
+                                    <span className="grade-badge" style={{ background: 'var(--surface-subtle)', color: 'var(--brand-primary)' }}>
                                         {exam.subject || 'N/A'}
                                     </span>
                                     <button 

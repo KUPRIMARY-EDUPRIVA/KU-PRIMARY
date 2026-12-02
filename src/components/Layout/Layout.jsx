@@ -190,18 +190,18 @@ export default function Layout({ children, title = 'Dashboard Overview' }) {
 
     const getNotificationColor = (type) => {
         const colorMap = {
-            'student_added': '#4a5fc1',
-            'student_updated': '#3498db',
-            'student_promoted': '#27ae60',
-            'teacher_added': '#f5576c',
-            'teacher_invited': '#f39c12',
-            'exam_created': '#4facfe',
-            'exam_published': '#27ae60',
-            'results_entry': '#8e44ad',
-            'results_published': '#2ecc71',
-            'subscription_updated': '#9b59b6'
+            'student_added': 'var(--brand-primary)',
+            'student_updated': 'var(--brand-primary)',
+            'student_promoted': 'var(--success)',
+            'teacher_added': 'var(--danger)',
+            'teacher_invited': 'var(--warning)',
+            'exam_created': 'var(--brand-primary)',
+            'exam_published': 'var(--success)',
+            'results_entry': 'var(--brand-primary)',
+            'results_published': 'var(--success)',
+            'subscription_updated': 'var(--brand-primary)'
         };
-        return colorMap[type] || '#1a237e';
+        return colorMap[type] || 'var(--brand-primary)';
     };
 
     return (
@@ -328,9 +328,9 @@ export default function Layout({ children, title = 'Dashboard Overview' }) {
                         style={{
                             margin: '12px 20px 0',
                             padding: 16,
-                            border: '1px solid #f0ad4e',
+                            border: '1px solid var(--border)',
                             borderRadius: 10,
-                            background: '#fff8e6',
+                            background: 'var(--surface-subtle)',
                             display: 'flex',
                             alignItems: 'center',
                             justifyContent: 'space-between',
@@ -376,7 +376,7 @@ export default function Layout({ children, title = 'Dashboard Overview' }) {
                     max-height: 460px;
                     background: white;
                     border-radius: 12px;
-                    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.15);
+                    box-shadow: 0 10px 30px color-mix(in srgb, var(--text) 15%, transparent);
                     z-index: 1000;
                     display: flex;
                     flex-direction: column;
@@ -400,20 +400,20 @@ export default function Layout({ children, title = 'Dashboard Overview' }) {
                     justify-content: space-between;
                     align-items: center;
                     padding: 14px 18px;
-                    border-bottom: 1px solid #e0e0e0;
+                    border-bottom: 1px solid var(--border);
                 }
 
                 .subheader-notification-header h3 {
                     font-size: 15px;
                     font-weight: 600;
-                    color: #333;
+                    color: var(--text);
                     margin: 0;
                 }
 
                 .subheader-mark-all-read {
                     border: none;
                     background: transparent;
-                    color: #1a237e;
+                    color: var(--brand-primary);
                     font-size: 12px;
                     font-weight: 500;
                     cursor: pointer;
@@ -423,7 +423,7 @@ export default function Layout({ children, title = 'Dashboard Overview' }) {
                 }
 
                 .subheader-mark-all-read:hover {
-                    background: #e8eaf6;
+                    background: var(--surface-subtle);
                 }
 
                 .subheader-notification-list {
@@ -437,21 +437,21 @@ export default function Layout({ children, title = 'Dashboard Overview' }) {
                 }
 
                 .subheader-notification-list::-webkit-scrollbar-thumb {
-                    background: #d0d0d0;
+                    background: var(--surface-muted);
                     border-radius: 4px;
                 }
 
                 .subheader-notification-empty {
                     text-align: center;
                     padding: 35px 20px;
-                    color: #999;
+                    color: var(--text-muted);
                 }
 
                 .subheader-notification-empty i {
                     font-size: 32px;
                     display: block;
                     margin-bottom: 10px;
-                    color: #ddd;
+                    color: var(--surface-subtle);
                 }
 
                 .subheader-notification-empty p {
@@ -466,20 +466,20 @@ export default function Layout({ children, title = 'Dashboard Overview' }) {
                     padding: 12px 18px;
                     cursor: pointer;
                     transition: all 0.2s;
-                    border-bottom: 1px solid #f0f0f0;
+                    border-bottom: 1px solid var(--border);
                     position: relative;
                 }
 
                 .subheader-notification-item:hover {
-                    background: #f8f9fa;
+                    background: var(--surface);
                 }
 
                 .subheader-notification-item.unread {
-                    background: #f0f4ff;
+                    background: var(--surface);
                 }
 
                 .subheader-notification-item.unread:hover {
-                    background: #e8edf5;
+                    background: var(--surface-subtle);
                 }
 
                 .subheader-notification-icon {
@@ -503,13 +503,13 @@ export default function Layout({ children, title = 'Dashboard Overview' }) {
                 .subheader-notification-title {
                     font-size: 13px;
                     font-weight: 600;
-                    color: #333;
+                    color: var(--text);
                     margin-bottom: 2px;
                 }
 
                 .subheader-notification-message {
                     font-size: 12px;
-                    color: #666;
+                    color: var(--text-secondary);
                     line-height: 1.4;
                     display: -webkit-box;
                     -webkit-line-clamp: 2;
@@ -519,7 +519,7 @@ export default function Layout({ children, title = 'Dashboard Overview' }) {
 
                 .subheader-notification-time {
                     font-size: 10px;
-                    color: #999;
+                    color: var(--text-muted);
                     margin-top: 4px;
                 }
 
@@ -527,21 +527,21 @@ export default function Layout({ children, title = 'Dashboard Overview' }) {
                     width: 8px;
                     height: 8px;
                     border-radius: 50%;
-                    background: #1a237e;
+                    background: var(--brand-primary);
                     flex-shrink: 0;
                     margin-top: 14px;
                 }
 
                 .subheader-notification-footer {
                     padding: 10px 18px;
-                    border-top: 1px solid #e0e0e0;
+                    border-top: 1px solid var(--border);
                     text-align: center;
                 }
 
                 .subheader-view-all-btn {
                     border: none;
                     background: transparent;
-                    color: #1a237e;
+                    color: var(--brand-primary);
                     font-size: 13px;
                     font-weight: 500;
                     cursor: pointer;
@@ -551,7 +551,7 @@ export default function Layout({ children, title = 'Dashboard Overview' }) {
                 }
 
                 .subheader-view-all-btn:hover {
-                    background: #e8eaf6;
+                    background: var(--surface-subtle);
                 }
 
                 @media (max-width: 480px) {

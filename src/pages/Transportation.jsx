@@ -25,12 +25,12 @@ const BUS_STATUS = {
 };
 
 const BUS_STATUS_COLORS = {
-  active: '#27ae60',
-  inactive: '#95a5a6',
-  maintenance: '#e74c3c',
-  fueling: '#f39c12',
-  on_route: '#3498db',
-  parked: '#2c3e50'
+  active: 'var(--success)',
+  inactive: 'var(--text-muted)',
+  maintenance: 'var(--danger)',
+  fueling: 'var(--warning)',
+  on_route: 'var(--brand-primary)',
+  parked: 'var(--brand-dark)'
 };
 
 const FUEL_TYPES = ['Petrol', 'Diesel', 'Electric', 'Hybrid'];
@@ -700,13 +700,13 @@ const handleDeleteDriver = async () => {
           </div>
           <div className="stat-card">
             <div className="stat-label">Monthly Fuel Cost</div>
-            <div className="stat-value" style={{ color: '#e67e22' }}>
+            <div className="stat-value" style={{ color: 'var(--warning)' }}>
               KES {stats.monthlyFuelCost.toLocaleString()}
             </div>
           </div>
           <div className="stat-card">
             <div className="stat-label">Monthly Maintenance</div>
-            <div className="stat-value" style={{ color: '#e74c3c' }}>
+            <div className="stat-value" style={{ color: 'var(--danger)' }}>
               KES {stats.monthlyMaintenance.toLocaleString()}
             </div>
           </div>
@@ -2777,7 +2777,7 @@ const handleDeleteDriver = async () => {
           width: 50px;
           height: 50px;
           border-radius: 50%;
-          background: #4f46e5;
+          background: var(--brand-primary);
           color: white;
           display: flex;
           align-items: center;
@@ -2806,23 +2806,23 @@ const handleDeleteDriver = async () => {
         }
 
         .driver-status.active {
-          background: #d4edda;
-          color: #155724;
+          background: var(--surface-subtle);
+          color: var(--success);
         }
 
         .driver-status.inactive {
-          background: #f8d7da;
-          color: #721c24;
+          background: var(--surface-subtle);
+          color: var(--danger);
         }
 
         .driver-status.on_leave {
-          background: #fff3cd;
-          color: #856404;
+          background: var(--surface-subtle);
+          color: var(--warning);
         }
 
         .driver-status.suspended {
-          background: #f8d7da;
-          color: #721c24;
+          background: var(--surface-subtle);
+          color: var(--danger);
         }
 
         .driver-details {
@@ -2882,23 +2882,23 @@ const handleDeleteDriver = async () => {
         }
 
         .maintenance-status.scheduled {
-          background: #fff3cd;
-          color: #856404;
+          background: var(--surface-subtle);
+          color: var(--warning);
         }
 
         .maintenance-status.in_progress {
-          background: #d1ecf1;
-          color: #0c5460;
+          background: var(--surface-subtle);
+          color: var(--brand-primary);
         }
 
         .maintenance-status.completed {
-          background: #d4edda;
-          color: #155724;
+          background: var(--surface-subtle);
+          color: var(--success);
         }
 
         .maintenance-status.cancelled {
-          background: #f8d7da;
-          color: #721c24;
+          background: var(--surface-subtle);
+          color: var(--danger);
         }
 
         .maintenance-details {
@@ -2942,8 +2942,8 @@ const handleDeleteDriver = async () => {
           border-radius: 12px;
           font-size: 11px;
           font-weight: 600;
-          background: #e8f5e9;
-          color: #2e7d32;
+          background: var(--surface-subtle);
+          color: var(--success);
         }
 
         .fuel-details {
@@ -3004,18 +3004,18 @@ const handleDeleteDriver = async () => {
         }
 
         .status-badge.paid {
-          background: #d4edda;
-          color: #155724;
+          background: var(--surface-subtle);
+          color: var(--success);
         }
 
         .status-badge.pending {
-          background: #fff3cd;
-          color: #856404;
+          background: var(--surface-subtle);
+          color: var(--warning);
         }
 
         .status-badge.overdue {
-          background: #f8d7da;
-          color: #721c24;
+          background: var(--surface-subtle);
+          color: var(--danger);
         }
 
         .empty-state {
@@ -3037,7 +3037,7 @@ const handleDeleteDriver = async () => {
           left: 0;
           right: 0;
           bottom: 0;
-          background: rgba(0, 0, 0, 0.5);
+          background: color-mix(in srgb, var(--text) 50%, transparent);
           z-index: 1000;
           display: none;
           align-items: center;
@@ -3153,7 +3153,7 @@ const handleDeleteDriver = async () => {
         }
 
         .driver-welcome {
-          background: #4f46e5;
+          background: var(--brand-primary);
           border-radius: 16px;
           padding: 30px;
           color: white;
@@ -3166,7 +3166,7 @@ const handleDeleteDriver = async () => {
         }
 
         .driver-info-card {
-          background: rgba(255, 255, 255, 0.15);
+          background: color-mix(in srgb, var(--surface) 15%, transparent);
           border-radius: 12px;
           padding: 20px;
           backdrop-filter: blur(10px);
@@ -3220,8 +3220,8 @@ const handleDeleteDriver = async () => {
           border-radius: 12px;
           font-size: 12px;
           font-weight: 600;
-          background: #d4edda;
-          color: #155724;
+          background: var(--surface-subtle);
+          color: var(--success);
         }
 
         .ride-details {
@@ -3453,7 +3453,7 @@ const handleDeleteDriver = async () => {
           right: 20px;
           padding: 15px 20px;
           border-radius: 8px;
-          box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+          box-shadow: 0 5px 15px color-mix(in srgb, var(--text) 20%, transparent);
           z-index: 10000;
           display: flex;
           align-items: center;

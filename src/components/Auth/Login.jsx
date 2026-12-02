@@ -140,26 +140,26 @@ function StudentPasswordChangeModal({ onDone, onCancel }) {
 
     return (
         <div className="ep-password-modal-overlay" style={{
-            position: 'fixed', inset: 0, background: 'rgba(15,23,42,0.6)',
+            position: 'fixed', inset: 0, background: 'color-mix(in srgb, var(--brand-dark) 60%, transparent)',
             display: 'flex', alignItems: 'center', justifyContent: 'center',
             padding: 20, zIndex: 9999,
         }}>
             <div className="ep-password-modal" style={{
                 background: 'white', borderRadius: 16, maxWidth: 480, width: '100%',
-                padding: 28, boxShadow: '0 24px 60px rgba(0,0,0,0.35)',
+                padding: 28, boxShadow: '0 24px 60px color-mix(in srgb, var(--text) 35%, transparent)',
             }}>
-                <h2 style={{ marginTop: 0, color: '#1e293b' }}>
-                    <i className="fas fa-shield-halved" style={{ color: '#2563eb', marginRight: 8 }} />
+                <h2 style={{ marginTop: 0, color: 'var(--text)' }}>
+                    <i className="fas fa-shield-halved" style={{ color: 'var(--brand-primary)', marginRight: 8 }} />
                     Set a new password
                 </h2>
-                <p style={{ fontSize: 14, color: '#475569', lineHeight: 1.55 }}>
+                <p style={{ fontSize: 14, color: 'var(--text-secondary)', lineHeight: 1.55 }}>
                     For your security, you must change the admission-number password before you
                     can use the dashboard.
                 </p>
 
                 {error && (
                     <div style={{
-                        background: '#fef2f2', border: '1px solid #fecaca', color: '#991b1b',
+                        background: 'var(--danger-soft)', border: '1px solid var(--border)', color: 'var(--danger)',
                         padding: '10px 12px', borderRadius: 8, marginBottom: 12, fontSize: 13,
                     }}>{error}</div>
                 )}
@@ -175,7 +175,7 @@ function StudentPasswordChangeModal({ onDone, onCancel }) {
                             onChange={(e) => setNewPassword(e.target.value)}
                             autoFocus
                             style={{
-                                width: '100%', padding: '10px 12px', border: '2px solid #e2e8f0',
+                                width: '100%', padding: '10px 12px', border: '2px solid var(--border)',
                                 borderRadius: 8, fontSize: 14,
                             }}
                         />
@@ -189,7 +189,7 @@ function StudentPasswordChangeModal({ onDone, onCancel }) {
                             value={confirmPassword}
                             onChange={(e) => setConfirmPassword(e.target.value)}
                             style={{
-                                width: '100%', padding: '10px 12px', border: '2px solid #e2e8f0',
+                                width: '100%', padding: '10px 12px', border: '2px solid var(--border)',
                                 borderRadius: 8, fontSize: 14,
                             }}
                         />
@@ -1347,7 +1347,7 @@ export default function Login() {
                                                     required
                                                     autoComplete="current-password"
                                                 />
-                                                <div style={{ fontSize: 11, color: '#64748b', marginTop: 4 }}>
+                                                <div style={{ fontSize: 11, color: 'var(--text-secondary)', marginTop: 4 }}>
                                                     On your first login, use your admission number as the password.
                                                     You'll be asked to set a new password immediately after.
                                                 </div>
@@ -1358,7 +1358,7 @@ export default function Login() {
                                                     : (<><i className="fas fa-sign-in-alt"></i><span>Sign In as Student</span></>)}
                                             </button>
                                             <div style={{
-                                                fontSize: 12, color: '#64748b', textAlign: 'center',
+                                                fontSize: 12, color: 'var(--text-secondary)', textAlign: 'center',
                                                 marginTop: 12, lineHeight: 1.5,
                                             }}>
                                                 <i className="fas fa-wand-magic-sparkles"></i>{' '}
@@ -1423,14 +1423,14 @@ export default function Login() {
                                                     style={{
                                                         marginTop: 18,
                                                         padding: 18,
-                                                        border: '1px solid #cbd5e1',
+                                                        border: '1px solid var(--border)',
                                                         borderRadius: 12,
-                                                        background: '#f8fafc',
-                                                        color: '#172033',
+                                                        background: 'var(--surface)',
+                                                        color: 'var(--brand-dark)',
                                                     }}
                                                 >
                                                     <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>
-                                                        <i className="fas fa-fingerprint" aria-hidden="true" style={{ fontSize: 24, color: '#3156a3' }} />
+                                                        <i className="fas fa-fingerprint" aria-hidden="true" style={{ fontSize: 24, color: 'var(--brand-primary)' }} />
                                                         <div>
                                                             <h3 id="biometricSetupTitle" style={{ margin: '0 0 6px', fontSize: 16 }}>
                                                                 Enable biometric unlock?
@@ -1493,7 +1493,7 @@ export default function Login() {
                                                 <label>School Logo</label>
                                                 <div className="upload-preview">
                                                     <div className="logo-preview">
-                                                        {logoPreview ? (<img src={logoPreview} alt="School Logo" />) : (<i className="fas fa-school fa-2x" style={{ color: '#ccc' }}></i>)}
+                                                        {logoPreview ? (<img src={logoPreview} alt="School Logo" />) : (<i className="fas fa-school fa-2x" style={{ color: 'var(--surface-muted)' }}></i>)}
                                                     </div>
                                                     <div className="upload-info">
                                                         <p>Upload your school logo (Max 2MB)</p>
@@ -1508,7 +1508,7 @@ export default function Login() {
                                                 <label>Admin Profile Picture</label>
                                                 <div className="upload-preview">
                                                     <div className="profile-preview">
-                                                        {profilePreview ? (<img src={profilePreview} alt="Admin Profile" />) : (<i className="fas fa-user fa-2x" style={{ color: '#ccc' }}></i>)}
+                                                        {profilePreview ? (<img src={profilePreview} alt="Admin Profile" />) : (<i className="fas fa-user fa-2x" style={{ color: 'var(--surface-muted)' }}></i>)}
                                                     </div>
                                                     <div className="upload-info">
                                                         <p>Upload admin profile picture (Max 2MB)</p>
@@ -1566,14 +1566,14 @@ export default function Login() {
                                                         onChange={(e) => setTermsAgreement(e.target.checked)}
                                                         style={{ width: 'auto', marginTop: '3px' }}
                                                     />
-                                                    <label htmlFor="termsAgreement" style={{ fontSize: '13px', color: '#666', cursor: 'pointer' }}>
+                                                    <label htmlFor="termsAgreement" style={{ fontSize: '13px', color: 'var(--text-secondary)', cursor: 'pointer' }}>
                                                         I agree to the <a href="/terms" className="ep-legal-inline-link">Terms and Conditions</a> and acknowledge the <a href="/privacy" className="ep-legal-inline-link">Privacy Notice</a>. My school account will be in trial mode until the subscription is activated.
                                                     </label>
                                                 </div>
                                             </div>
 
                                             {!isOnline && (
-                                                <div style={{ padding: '10px', marginBottom: '15px', background: '#fff3cd', border: '1px solid #ffc107', borderRadius: '8px', fontSize: '13px', color: '#856404' }}>
+                                                <div style={{ padding: '10px', marginBottom: '15px', background: 'var(--surface-subtle)', border: '1px solid var(--warning)', borderRadius: '8px', fontSize: '13px', color: 'var(--warning)' }}>
                                                     <i className="fas fa-info-circle"></i> You are offline. Registration requires an internet connection.
                                                 </div>
                                             )}

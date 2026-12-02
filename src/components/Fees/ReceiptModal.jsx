@@ -108,7 +108,7 @@ export default function ReceiptModal({ receiptData, schoolData, onClose, onDownl
                                 title="Open the browser print dialog">
                             <i className="fas fa-print"></i> Print
                         </button>
-                        <button onClick={handleDownloadPDF} style={btnStyle('#e74c3c')}
+                        <button onClick={handleDownloadPDF} style={btnStyle('var(--danger)')}
                                 title="Download a clean A4 PDF">
                             <i className="fas fa-file-pdf"></i> Download PDF
                         </button>
@@ -122,7 +122,7 @@ export default function ReceiptModal({ receiptData, schoolData, onClose, onDownl
                 {/* Preview area (A4 aspect) */}
                 <div style={{
                     overflow: 'auto', padding: 10,
-                    background: '#f0f0f0', borderRadius: 8
+                    background: 'var(--surface-subtle)', borderRadius: 8
                 }}>
                     <div ref={receiptRef} style={{
                         width: '210mm',
@@ -131,7 +131,7 @@ export default function ReceiptModal({ receiptData, schoolData, onClose, onDownl
                         background: 'white',
                         fontFamily: 'Arial, sans-serif',
                         fontSize: 12,
-                        color: '#333',
+                        color: 'var(--text)',
                         lineHeight: 1.6,
                         margin: '0 auto'
                     }}>
@@ -139,29 +139,29 @@ export default function ReceiptModal({ receiptData, schoolData, onClose, onDownl
                         <div style={{
                             display: 'flex', justifyContent: 'space-between',
                             alignItems: 'center',
-                            borderBottom: '3px double #1a237e',
+                            borderBottom: '3px double var(--border)',
                             paddingBottom: 10, marginBottom: 15
                         }}>
                             <div style={{ display: 'flex', alignItems: 'center', gap: 15 }}>
                                 {school.schoolLogo && (
                                     <img src={school.schoolLogo} alt="School Logo" style={{
                                         width: 60, height: 60, objectFit: 'contain',
-                                        border: '1px solid #e0e0e0', borderRadius: 8, padding: 5
+                                        border: '1px solid var(--border)', borderRadius: 8, padding: 5
                                     }} />
                                 )}
                                 <div>
                                     <h1 style={{
                                         fontSize: 20, fontWeight: 700,
-                                        color: '#1a237e', margin: 0, letterSpacing: 1
+                                        color: 'var(--brand-primary)', margin: 0, letterSpacing: 1
                                     }}>
                                         {school.schoolName || r.schoolName || 'School Name'}
                                     </h1>
                                     {school.schoolAddress && (
-                                        <div style={{ fontSize: 11, color: '#666' }}>
+                                        <div style={{ fontSize: 11, color: 'var(--text-secondary)' }}>
                                             {school.schoolAddress}
                                         </div>
                                     )}
-                                    <div style={{ fontSize: 11, color: '#666' }}>
+                                    <div style={{ fontSize: 11, color: 'var(--text-secondary)' }}>
                                         {school.schoolPhone && <span>Phone: {school.schoolPhone}</span>}
                                         {school.schoolEmail && (
                                             <span style={{ marginLeft: 15 }}>
@@ -173,13 +173,13 @@ export default function ReceiptModal({ receiptData, schoolData, onClose, onDownl
                             </div>
                             <div style={{ textAlign: 'right' }}>
                                 <div style={{
-                                    fontSize: 16, fontWeight: 700, color: '#1a237e',
-                                    border: '2px solid #1a237e', padding: '5px 15px',
+                                    fontSize: 16, fontWeight: 700, color: 'var(--brand-primary)',
+                                    border: '2px solid var(--border)', padding: '5px 15px',
                                     borderRadius: 4
                                 }}>
                                     RECEIPT
                                 </div>
-                                <div style={{ fontSize: 11, color: '#666', marginTop: 4 }}>
+                                <div style={{ fontSize: 11, color: 'var(--text-secondary)', marginTop: 4 }}>
                                     No: {r.receiptNumber}
                                 </div>
                             </div>
@@ -189,7 +189,7 @@ export default function ReceiptModal({ receiptData, schoolData, onClose, onDownl
                         <div style={{
                             display: 'grid', gridTemplateColumns: '1fr 1fr',
                             gap: 10, marginBottom: 15, padding: 10,
-                            background: '#f5f5f5', borderRadius: 4
+                            background: 'var(--surface-subtle)', borderRadius: 4
                         }}>
                             <div>
                                 <div style={labelStyle}>Student Name</div>
@@ -214,7 +214,7 @@ export default function ReceiptModal({ receiptData, schoolData, onClose, onDownl
                         {/* ---- Payment table ---- */}
                         <table style={{ width: '100%', borderCollapse: 'collapse', marginBottom: 15 }}>
                             <thead>
-                                <tr style={{ background: '#1a237e', color: 'white' }}>
+                                <tr style={{ background: 'var(--brand-primary)', color: 'white' }}>
                                     <th style={thStyle}>Description</th>
                                     <th style={{ ...thStyle, textAlign: 'center' }}>Payment Method</th>
                                     <th style={{ ...thStyle, textAlign: 'right' }}>Reference</th>
@@ -232,7 +232,7 @@ export default function ReceiptModal({ receiptData, schoolData, onClose, onDownl
                                     </td>
                                     <td style={{
                                         ...tdStyle, textAlign: 'right',
-                                        fontWeight: 700, color: '#1a237e'
+                                        fontWeight: 700, color: 'var(--brand-primary)'
                                     }}>
                                         {formatCurrency(r.amount)}
                                     </td>
@@ -240,7 +240,7 @@ export default function ReceiptModal({ receiptData, schoolData, onClose, onDownl
                                 {r.invoices && r.invoices.length > 0 && (
                                     <tr>
                                         <td colSpan={4} style={{
-                                            ...tdStyle, background: '#f9f9f9'
+                                            ...tdStyle, background: 'var(--surface)'
                                         }}>
                                             <div style={{ fontSize: 11 }}>
                                                 <strong>Applied to Invoices:</strong>
@@ -255,7 +255,7 @@ export default function ReceiptModal({ receiptData, schoolData, onClose, onDownl
                                 )}
                             </tbody>
                             <tfoot>
-                                <tr style={{ background: '#f5f5f5' }}>
+                                <tr style={{ background: 'var(--surface-subtle)' }}>
                                     <td colSpan={3} style={{
                                         ...tdStyle, textAlign: 'right', fontWeight: 700
                                     }}>
@@ -263,7 +263,7 @@ export default function ReceiptModal({ receiptData, schoolData, onClose, onDownl
                                     </td>
                                     <td style={{
                                         ...tdStyle, textAlign: 'right', fontWeight: 700,
-                                        color: '#1a237e', fontSize: 16
+                                        color: 'var(--brand-primary)', fontSize: 16
                                     }}>
                                         {formatCurrency(r.amount)}
                                     </td>
@@ -273,8 +273,8 @@ export default function ReceiptModal({ receiptData, schoolData, onClose, onDownl
 
                         {/* ---- Amount in words ---- */}
                         <div style={{
-                            padding: 10, background: '#f9f9f9', borderRadius: 4,
-                            marginBottom: 15, borderLeft: '4px solid #1a237e'
+                            padding: 10, background: 'var(--surface)', borderRadius: 4,
+                            marginBottom: 15, borderLeft: '4px solid var(--brand-primary)'
                         }}>
                             <div style={labelStyle}>Amount in Words</div>
                             <div style={{ fontWeight: 600, fontSize: 13 }}>
@@ -286,11 +286,11 @@ export default function ReceiptModal({ receiptData, schoolData, onClose, onDownl
                         <div style={{
                             display: 'grid', gridTemplateColumns: '1fr 1fr 1fr',
                             gap: 10, marginBottom: 15, padding: 10,
-                            background: '#e3f2fd', borderRadius: 4
+                            background: 'var(--surface-subtle)', borderRadius: 4
                         }}>
                             <div>
                                 <div style={labelStyle}>Total Paid to Date</div>
-                                <div style={{ fontWeight: 700, fontSize: 15, color: '#1a237e' }}>
+                                <div style={{ fontWeight: 700, fontSize: 15, color: 'var(--brand-primary)' }}>
                                     {formatCurrency(r.totalPaid || 0)}
                                 </div>
                             </div>
@@ -298,7 +298,7 @@ export default function ReceiptModal({ receiptData, schoolData, onClose, onDownl
                                 <div style={labelStyle}>Outstanding Balance</div>
                                 <div style={{
                                     fontWeight: 700, fontSize: 15,
-                                    color: (r.balance || 0) > 0 ? '#d32f2f' : '#2e7d32'
+                                    color: (r.balance || 0) > 0 ? 'var(--danger)' : 'var(--success)'
                                 }}>
                                     {formatCurrency(r.balance || 0)}
                                 </div>
@@ -313,10 +313,10 @@ export default function ReceiptModal({ receiptData, schoolData, onClose, onDownl
 
                         {/* ---- Footer ---- */}
                         <div style={{
-                            borderTop: '1px solid #e0e0e0', paddingTop: 10,
+                            borderTop: '1px solid var(--border)', paddingTop: 10,
                             marginTop: 10, display: 'flex',
                             justifyContent: 'space-between', alignItems: 'center',
-                            fontSize: 10, color: '#888'
+                            fontSize: 10, color: 'var(--text-muted)'
                         }}>
                             <div>
                                 <div>Generated on: {new Date().toLocaleString()}</div>
@@ -324,7 +324,7 @@ export default function ReceiptModal({ receiptData, schoolData, onClose, onDownl
                             </div>
                             <div style={{ textAlign: 'right' }}>
                                 <div style={{
-                                    borderTop: '2px solid #333', paddingTop: 5,
+                                    borderTop: '2px solid var(--border)', paddingTop: 5,
                                     width: 180, textAlign: 'center',
                                     fontSize: 11, fontWeight: 500
                                 }}>
@@ -344,7 +344,7 @@ export default function ReceiptModal({ receiptData, schoolData, onClose, onDownl
 
 // ---- Inline style helpers ----
 const labelStyle = {
-    fontSize: 10, color: '#888',
+    fontSize: 10, color: 'var(--text-muted)',
     textTransform: 'uppercase', letterSpacing: 0.5
 };
 
@@ -352,11 +352,11 @@ const valueStyle = { fontWeight: 600, fontSize: 14 };
 
 const thStyle = {
     padding: '8px 12px', textAlign: 'left',
-    fontSize: 11, border: '1px solid #1a237e'
+    fontSize: 11, border: '1px solid var(--brand-primary)'
 };
 
 const tdStyle = {
-    padding: '8px 12px', border: '1px solid #e0e0e0'
+    padding: '8px 12px', border: '1px solid var(--surface-subtle)'
 };
 
 const btnStyle = (bg) => ({

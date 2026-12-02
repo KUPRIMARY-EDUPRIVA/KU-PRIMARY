@@ -309,15 +309,15 @@ export default function Inventory() {
       <div style={{ maxWidth: 1200, margin: '0 auto', paddingBottom: 60 }}>
         {/* Header Actions & Navigation Tabs */}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 24, flexWrap: 'wrap', gap: 16 }}>
-          <div style={{ display: 'flex', gap: 8, background: '#f1f5f9', padding: 4, borderRadius: 10 }}>
+          <div style={{ display: 'flex', gap: 8, background: 'var(--surface-subtle)', padding: 4, borderRadius: 10 }}>
             <button
               onClick={() => setActiveTab('overview')}
               style={{
                 padding: '8px 16px',
                 borderRadius: 8,
                 border: 'none',
-                background: activeTab === 'overview' ? '#1a237e' : 'transparent',
-                color: activeTab === 'overview' ? '#fff' : '#475569',
+                background: activeTab === 'overview' ? 'var(--brand-primary)' : 'transparent',
+                color: activeTab === 'overview' ? 'var(--surface)' : 'var(--text-secondary)',
                 fontWeight: 600,
                 cursor: 'pointer',
                 fontSize: 14
@@ -331,8 +331,8 @@ export default function Inventory() {
                 padding: '8px 16px',
                 borderRadius: 8,
                 border: 'none',
-                background: activeTab === 'items' ? '#1a237e' : 'transparent',
-                color: activeTab === 'items' ? '#fff' : '#475569',
+                background: activeTab === 'items' ? 'var(--brand-primary)' : 'transparent',
+                color: activeTab === 'items' ? 'var(--surface)' : 'var(--text-secondary)',
                 fontWeight: 600,
                 cursor: 'pointer',
                 fontSize: 14
@@ -346,8 +346,8 @@ export default function Inventory() {
                 padding: '8px 16px',
                 borderRadius: 8,
                 border: 'none',
-                background: activeTab === 'logs' ? '#1a237e' : 'transparent',
-                color: activeTab === 'logs' ? '#fff' : '#475569',
+                background: activeTab === 'logs' ? 'var(--brand-primary)' : 'transparent',
+                color: activeTab === 'logs' ? 'var(--surface)' : 'var(--text-secondary)',
                 fontWeight: 600,
                 cursor: 'pointer',
                 fontSize: 14
@@ -360,8 +360,8 @@ export default function Inventory() {
           <button
             onClick={handleOpenAddModal}
             style={{
-              background: '#1a237e',
-              color: '#fff',
+              background: 'var(--brand-primary)',
+              color: 'var(--surface)',
               border: 'none',
               padding: '10px 20px',
               borderRadius: 8,
@@ -370,7 +370,7 @@ export default function Inventory() {
               display: 'flex',
               alignItems: 'center',
               gap: 8,
-              boxShadow: '0 4px 12px rgba(26, 35, 126, 0.2)'
+              boxShadow: '0 4px 12px color-mix(in srgb, var(--brand-primary) 20%, transparent)'
             }}
           >
             <i className="fas fa-plus"></i> Add New Item
@@ -382,33 +382,33 @@ export default function Inventory() {
           <div>
             {/* KPI Cards */}
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 20, marginBottom: 30 }}>
-              <div style={{ background: '#fff', padding: 24, borderRadius: 12, boxShadow: '0 2px 8px rgba(0,0,0,0.05)', borderLeft: '4px solid #1a237e' }}>
-                <div style={{ color: '#64748b', fontSize: 13, fontWeight: 600, textTransform: 'uppercase', marginBottom: 8 }}>Total Stock Units</div>
-                <div style={{ fontSize: 28, fontWeight: 700, color: '#0f172a' }}>{totalItemsCount.toLocaleString()}</div>
-                <div style={{ fontSize: 12, color: '#64748b', marginTop: 4 }}>Across {items.length} unique catalog items</div>
+              <div style={{ background: 'var(--surface)', padding: 24, borderRadius: 12, boxShadow: '0 2px 8px color-mix(in srgb, var(--text) 5%, transparent)', borderLeft: '4px solid var(--brand-primary)' }}>
+                <div style={{ color: 'var(--text-secondary)', fontSize: 13, fontWeight: 600, textTransform: 'uppercase', marginBottom: 8 }}>Total Stock Units</div>
+                <div style={{ fontSize: 28, fontWeight: 700, color: 'var(--brand-dark)' }}>{totalItemsCount.toLocaleString()}</div>
+                <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 4 }}>Across {items.length} unique catalog items</div>
               </div>
-              <div style={{ background: '#fff', padding: 24, borderRadius: 12, boxShadow: '0 2px 8px rgba(0,0,0,0.05)', borderLeft: '4px solid #10b981' }}>
-                <div style={{ color: '#64748b', fontSize: 13, fontWeight: 600, textTransform: 'uppercase', marginBottom: 8 }}>Total Asset Value</div>
-                <div style={{ fontSize: 28, fontWeight: 700, color: '#0f172a' }}>KES {totalAssetValue.toLocaleString()}</div>
-                <div style={{ fontSize: 12, color: '#64748b', marginTop: 4 }}>Estimated replacement value</div>
+              <div style={{ background: 'var(--surface)', padding: 24, borderRadius: 12, boxShadow: '0 2px 8px color-mix(in srgb, var(--text) 5%, transparent)', borderLeft: '4px solid var(--success)' }}>
+                <div style={{ color: 'var(--text-secondary)', fontSize: 13, fontWeight: 600, textTransform: 'uppercase', marginBottom: 8 }}>Total Asset Value</div>
+                <div style={{ fontSize: 28, fontWeight: 700, color: 'var(--brand-dark)' }}>KES {totalAssetValue.toLocaleString()}</div>
+                <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 4 }}>Estimated replacement value</div>
               </div>
-              <div style={{ background: '#fff', padding: 24, borderRadius: 12, boxShadow: '0 2px 8px rgba(0,0,0,0.05)', borderLeft: '4px solid #f59e0b' }}>
-                <div style={{ color: '#64748b', fontSize: 13, fontWeight: 600, textTransform: 'uppercase', marginBottom: 8 }}>Low Stock Alerts</div>
-                <div style={{ fontSize: 28, fontWeight: 700, color: lowStockCount > 0 ? '#d97706' : '#0f172a' }}>{lowStockCount}</div>
-                <div style={{ fontSize: 12, color: '#64748b', marginTop: 4 }}>Items at or below minimum threshold</div>
+              <div style={{ background: 'var(--surface)', padding: 24, borderRadius: 12, boxShadow: '0 2px 8px color-mix(in srgb, var(--text) 5%, transparent)', borderLeft: '4px solid var(--warning)' }}>
+                <div style={{ color: 'var(--text-secondary)', fontSize: 13, fontWeight: 600, textTransform: 'uppercase', marginBottom: 8 }}>Low Stock Alerts</div>
+                <div style={{ fontSize: 28, fontWeight: 700, color: lowStockCount > 0 ? 'var(--warning)' : 'var(--brand-dark)' }}>{lowStockCount}</div>
+                <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 4 }}>Items at or below minimum threshold</div>
               </div>
-              <div style={{ background: '#fff', padding: 24, borderRadius: 12, boxShadow: '0 2px 8px rgba(0,0,0,0.05)', borderLeft: '4px solid #ef4444' }}>
-                <div style={{ color: '#64748b', fontSize: 13, fontWeight: 600, textTransform: 'uppercase', marginBottom: 8 }}>Damaged / Repairs</div>
-                <div style={{ fontSize: 28, fontWeight: 700, color: damagedCount > 0 ? '#dc2626' : '#0f172a' }}>{damagedCount}</div>
-                <div style={{ fontSize: 12, color: '#64748b', marginTop: 4 }}>Requires maintenance or disposal</div>
+              <div style={{ background: 'var(--surface)', padding: 24, borderRadius: 12, boxShadow: '0 2px 8px color-mix(in srgb, var(--text) 5%, transparent)', borderLeft: '4px solid var(--danger)' }}>
+                <div style={{ color: 'var(--text-secondary)', fontSize: 13, fontWeight: 600, textTransform: 'uppercase', marginBottom: 8 }}>Damaged / Repairs</div>
+                <div style={{ fontSize: 28, fontWeight: 700, color: damagedCount > 0 ? 'var(--danger)' : 'var(--brand-dark)' }}>{damagedCount}</div>
+                <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 4 }}>Requires maintenance or disposal</div>
               </div>
             </div>
 
             {/* Category Breakdown & Low Stock Warning box */}
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(350px, 1fr))', gap: 24 }}>
-              <div style={{ background: '#fff', padding: 24, borderRadius: 12, boxShadow: '0 2px 8px rgba(0,0,0,0.05)' }}>
-                <h3 style={{ fontSize: 18, fontWeight: 700, color: '#0f172a', marginBottom: 16, display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <i className="fas fa-tags" style={{ color: '#1a237e' }}></i> Category Breakdown
+              <div style={{ background: 'var(--surface)', padding: 24, borderRadius: 12, boxShadow: '0 2px 8px color-mix(in srgb, var(--text) 5%, transparent)' }}>
+                <h3 style={{ fontSize: 18, fontWeight: 700, color: 'var(--brand-dark)', marginBottom: 16, display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <i className="fas fa-tags" style={{ color: 'var(--brand-primary)' }}></i> Category Breakdown
                 </h3>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                   {CATEGORIES.map(cat => {
@@ -417,14 +417,14 @@ export default function Inventory() {
                     const catValue = catItems.reduce((sum, i) => sum + ((Number(i.quantity) || 0) * (Number(i.unitPrice) || 0)), 0);
                     if (catItems.length === 0) return null;
                     return (
-                      <div key={cat} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 12px', background: '#f8fafc', borderRadius: 8 }}>
+                      <div key={cat} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 12px', background: 'var(--surface)', borderRadius: 8 }}>
                         <div>
-                          <div style={{ fontWeight: 600, color: '#1e293b', fontSize: 14 }}>{cat}</div>
-                          <div style={{ fontSize: 12, color: '#64748b' }}>{catItems.length} items cataloged</div>
+                          <div style={{ fontWeight: 600, color: 'var(--brand-dark)', fontSize: 14 }}>{cat}</div>
+                          <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>{catItems.length} items cataloged</div>
                         </div>
                         <div style={{ textAlign: 'right' }}>
-                          <div style={{ fontWeight: 700, color: '#1a237e', fontSize: 14 }}>{catCount} units</div>
-                          <div style={{ fontSize: 12, color: '#059669', fontWeight: 600 }}>KES {catValue.toLocaleString()}</div>
+                          <div style={{ fontWeight: 700, color: 'var(--brand-primary)', fontSize: 14 }}>{catCount} units</div>
+                          <div style={{ fontSize: 12, color: 'var(--success)', fontWeight: 600 }}>KES {catValue.toLocaleString()}</div>
                         </div>
                       </div>
                     );
@@ -432,25 +432,25 @@ export default function Inventory() {
                 </div>
               </div>
 
-              <div style={{ background: '#fff', padding: 24, borderRadius: 12, boxShadow: '0 2px 8px rgba(0,0,0,0.05)' }}>
-                <h3 style={{ fontSize: 18, fontWeight: 700, color: '#0f172a', marginBottom: 16, display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <i className="fas fa-exclamation-triangle" style={{ color: '#f59e0b' }}></i> Low Stock Alerts
+              <div style={{ background: 'var(--surface)', padding: 24, borderRadius: 12, boxShadow: '0 2px 8px color-mix(in srgb, var(--text) 5%, transparent)' }}>
+                <h3 style={{ fontSize: 18, fontWeight: 700, color: 'var(--brand-dark)', marginBottom: 16, display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <i className="fas fa-exclamation-triangle" style={{ color: 'var(--warning)' }}></i> Low Stock Alerts
                 </h3>
                 {items.filter(i => (Number(i.quantity) || 0) <= (Number(i.minQuantity) || 5)).length === 0 ? (
-                  <div style={{ textAlign: 'center', padding: '40px 20px', color: '#64748b' }}>
-                    <i className="fas fa-check-circle" style={{ fontSize: 40, color: '#10b981', marginBottom: 12 }}></i>
+                  <div style={{ textAlign: 'center', padding: '40px 20px', color: 'var(--text-secondary)' }}>
+                    <i className="fas fa-check-circle" style={{ fontSize: 40, color: 'var(--success)', marginBottom: 12 }}></i>
                     <p style={{ fontWeight: 600 }}>All inventory items are well-stocked!</p>
                   </div>
                 ) : (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                     {items.filter(i => (Number(i.quantity) || 0) <= (Number(i.minQuantity) || 5)).map(item => (
-                      <div key={item.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px', background: '#fffbeb', border: '1px solid #fde68a', borderRadius: 8 }}>
+                      <div key={item.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px', background: 'var(--surface-subtle)', border: '1px solid var(--warning)', borderRadius: 8 }}>
                         <div>
-                          <div style={{ fontWeight: 700, color: '#92400e', fontSize: 14 }}>{item.name}</div>
-                          <div style={{ fontSize: 12, color: '#b45309' }}>SKU: {item.sku} | Location: {item.location}</div>
+                          <div style={{ fontWeight: 700, color: 'var(--warning)', fontSize: 14 }}>{item.name}</div>
+                          <div style={{ fontSize: 12, color: 'var(--warning)' }}>SKU: {item.sku} | Location: {item.location}</div>
                         </div>
                         <div style={{ textAlign: 'right' }}>
-                          <span style={{ background: '#f59e0b', color: '#fff', padding: '4px 10px', borderRadius: 20, fontSize: 12, fontWeight: 700 }}>
+                          <span style={{ background: 'var(--warning)', color: 'var(--surface)', padding: '4px 10px', borderRadius: 20, fontSize: 12, fontWeight: 700 }}>
                             Qty: {item.quantity} (Min: {item.minQuantity})
                           </span>
                         </div>
@@ -465,11 +465,11 @@ export default function Inventory() {
 
         {/* ITEMS TAB */}
         {activeTab === 'items' && (
-          <div style={{ background: '#fff', borderRadius: 12, boxShadow: '0 2px 8px rgba(0,0,0,0.05)', overflow: 'hidden' }}>
+          <div style={{ background: 'var(--surface)', borderRadius: 12, boxShadow: '0 2px 8px color-mix(in srgb, var(--text) 5%, transparent)', overflow: 'hidden' }}>
             {/* Filter Bar */}
-            <div style={{ padding: 20, borderBottom: '1px solid #e2e8f0', display: 'flex', gap: 16, flexWrap: 'wrap', alignItems: 'center' }}>
+            <div style={{ padding: 20, borderBottom: '1px solid var(--surface-subtle)', display: 'flex', gap: 16, flexWrap: 'wrap', alignItems: 'center' }}>
               <div style={{ flex: 1, minWidth: 260, position: 'relative' }}>
-                <i className="fas fa-search" style={{ position: 'absolute', left: 14, top: '50% - 7px', color: '#94a3b8' }}></i>
+                <i className="fas fa-search" style={{ position: 'absolute', left: 14, top: '50% - 7px', color: 'var(--text-muted)' }}></i>
                 <input
                   type="text"
                   placeholder="Search by name, SKU or location..."
@@ -478,7 +478,7 @@ export default function Inventory() {
                   style={{
                     width: '100%',
                     padding: '10px 14px 10px 38px',
-                    border: '1px solid #cbd5e1',
+                    border: '1px solid var(--border)',
                     borderRadius: 8,
                     fontSize: 14
                   }}
@@ -489,7 +489,7 @@ export default function Inventory() {
                 <select
                   value={categoryFilter}
                   onChange={e => setCategoryFilter(e.target.value)}
-                  style={{ padding: '10px 14px', border: '1px solid #cbd5e1', borderRadius: 8, fontSize: 14, background: '#fff' }}
+                  style={{ padding: '10px 14px', border: '1px solid var(--surface-muted)', borderRadius: 8, fontSize: 14, background: 'var(--surface)' }}
                 >
                   <option value="All">All Categories</option>
                   {CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}
@@ -498,7 +498,7 @@ export default function Inventory() {
                 <select
                   value={statusFilter}
                   onChange={e => setStatusFilter(e.target.value)}
-                  style={{ padding: '10px 14px', border: '1px solid #cbd5e1', borderRadius: 8, fontSize: 14, background: '#fff' }}
+                  style={{ padding: '10px 14px', border: '1px solid var(--surface-muted)', borderRadius: 8, fontSize: 14, background: 'var(--surface)' }}
                 >
                   <option value="All">All Statuses</option>
                   {STATUSES.map(s => <option key={s} value={s}>{s}</option>)}
@@ -510,7 +510,7 @@ export default function Inventory() {
             <div style={{ overflowX: 'auto' }}>
               <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: 14 }}>
                 <thead>
-                  <tr style={{ background: '#f8fafc', color: '#475569', borderBottom: '2px solid #e2e8f0' }}>
+                  <tr style={{ background: 'var(--surface)', color: 'var(--text-secondary)', borderBottom: '2px solid var(--surface-subtle)' }}>
                     <th style={{ padding: '14px 16px' }}>Item Details</th>
                     <th style={{ padding: '14px 16px' }}>Category</th>
                     <th style={{ padding: '14px 16px', textAlign: 'center' }}>Quantity</th>
@@ -523,7 +523,7 @@ export default function Inventory() {
                 <tbody>
                   {filteredItems.length === 0 ? (
                     <tr>
-                      <td colSpan={7} style={{ textAlign: 'center', padding: 40, color: '#64748b' }}>
+                      <td colSpan={7} style={{ textAlign: 'center', padding: 40, color: 'var(--text-secondary)' }}>
                         No inventory items found matching your filters.
                       </td>
                     </tr>
@@ -531,24 +531,24 @@ export default function Inventory() {
                     filteredItems.map(item => {
                       const isLow = (Number(item.quantity) || 0) <= (Number(item.minQuantity) || 5);
                       return (
-                        <tr key={item.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
+                        <tr key={item.id} style={{ borderBottom: '1px solid var(--border)' }}>
                           <td style={{ padding: '14px 16px' }}>
-                            <div style={{ fontWeight: 700, color: '#0f172a' }}>{item.name}</div>
-                            <div style={{ fontSize: 12, color: '#64748b' }}>SKU: {item.sku} | Loc: {item.location}</div>
+                            <div style={{ fontWeight: 700, color: 'var(--brand-dark)' }}>{item.name}</div>
+                            <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>SKU: {item.sku} | Loc: {item.location}</div>
                           </td>
-                          <td style={{ padding: '14px 16px', color: '#334155' }}>{item.category}</td>
+                          <td style={{ padding: '14px 16px', color: 'var(--text-secondary)' }}>{item.category}</td>
                           <td style={{ padding: '14px 16px', textAlign: 'center' }}>
                             <span style={{ 
                               fontWeight: 700, 
-                              color: isLow ? '#dc2626' : '#0f172a',
-                              background: isLow ? '#fee2e2' : '#f1f5f9',
+                              color: isLow ? 'var(--danger)' : 'var(--brand-dark)',
+                              background: isLow ? 'var(--surface-subtle)' : 'var(--surface-subtle)',
                               padding: '4px 10px',
                               borderRadius: 12
                             }}>
                               {item.quantity}
                             </span>
                           </td>
-                          <td style={{ padding: '14px 16px', textAlign: 'right', fontWeight: 600, color: '#059669' }}>
+                          <td style={{ padding: '14px 16px', textAlign: 'right', fontWeight: 600, color: 'var(--success)' }}>
                             {(Number(item.unitPrice) || 0).toLocaleString()}
                           </td>
                           <td style={{ padding: '14px 16px', textAlign: 'center' }}>
@@ -557,14 +557,14 @@ export default function Inventory() {
                               fontWeight: 600,
                               padding: '4px 8px',
                               borderRadius: 6,
-                              background: item.condition === 'New' ? '#dcfce7' : item.condition === 'Good' ? '#e0f2fe' : '#fee2e2',
-                              color: item.condition === 'New' ? '#166534' : item.condition === 'Good' ? '#0369a1' : '#991b1b'
+                              background: item.condition === 'New' ? 'var(--surface-subtle)' : item.condition === 'Good' ? 'var(--surface-subtle)' : 'var(--surface-subtle)',
+                              color: item.condition === 'New' ? 'var(--success)' : item.condition === 'Good' ? 'var(--brand-primary)' : 'var(--danger)'
                             }}>
                               {item.condition}
                             </span>
                           </td>
                           <td style={{ padding: '14px 16px', textAlign: 'center' }}>
-                            <span style={{ fontSize: 12, fontWeight: 600, color: '#475569' }}>
+                            <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-secondary)' }}>
                               {item.status}
                             </span>
                           </td>
@@ -573,21 +573,21 @@ export default function Inventory() {
                               <button
                                 onClick={() => handleOpenAdjustModal(item)}
                                 title="Adjust Stock"
-                                style={{ background: '#e0e7ff', color: '#3730a3', border: 'none', padding: '6px 10px', borderRadius: 6, cursor: 'pointer', fontSize: 12, fontWeight: 600 }}
+                                style={{ background: 'var(--surface-subtle)', color: 'var(--brand-primary)', border: 'none', padding: '6px 10px', borderRadius: 6, cursor: 'pointer', fontSize: 12, fontWeight: 600 }}
                               >
                                 <i className="fas fa-sliders-h"></i> Adjust
                               </button>
                               <button
                                 onClick={() => handleOpenEditModal(item)}
                                 title="Edit Item"
-                                style={{ background: '#f1f5f9', color: '#334155', border: 'none', padding: '6px 10px', borderRadius: 6, cursor: 'pointer', fontSize: 12 }}
+                                style={{ background: 'var(--surface-subtle)', color: 'var(--text-secondary)', border: 'none', padding: '6px 10px', borderRadius: 6, cursor: 'pointer', fontSize: 12 }}
                               >
                                 <i className="fas fa-edit"></i>
                               </button>
                               <button
                                 onClick={() => handleDeleteItem(item.id)}
                                 title="Delete Item"
-                                style={{ background: '#fee2e2', color: '#dc2626', border: 'none', padding: '6px 10px', borderRadius: 6, cursor: 'pointer', fontSize: 12 }}
+                                style={{ background: 'var(--surface-subtle)', color: 'var(--danger)', border: 'none', padding: '6px 10px', borderRadius: 6, cursor: 'pointer', fontSize: 12 }}
                               >
                                 <i className="fas fa-trash"></i>
                               </button>
@@ -605,21 +605,21 @@ export default function Inventory() {
 
         {/* LOGS TAB */}
         {activeTab === 'logs' && (
-          <div style={{ background: '#fff', borderRadius: 12, boxShadow: '0 2px 8px rgba(0,0,0,0.05)', padding: 24 }}>
-            <h3 style={{ fontSize: 18, fontWeight: 700, color: '#0f172a', marginBottom: 16 }}>Inventory Activity & Stock Logs</h3>
+          <div style={{ background: 'var(--surface)', borderRadius: 12, boxShadow: '0 2px 8px color-mix(in srgb, var(--text) 5%, transparent)', padding: 24 }}>
+            <h3 style={{ fontSize: 18, fontWeight: 700, color: 'var(--brand-dark)', marginBottom: 16 }}>Inventory Activity & Stock Logs</h3>
             {logs.length === 0 ? (
-              <div style={{ textAlign: 'center', padding: 40, color: '#64748b' }}>
+              <div style={{ textAlign: 'center', padding: 40, color: 'var(--text-secondary)' }}>
                 <p>No inventory activity logs recorded yet.</p>
               </div>
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                 {logs.map((log, idx) => (
-                  <div key={idx} style={{ padding: 14, background: '#f8fafc', borderRadius: 8, borderLeft: '4px solid #1a237e', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <div key={idx} style={{ padding: 14, background: 'var(--surface)', borderRadius: 8, borderLeft: '4px solid var(--brand-primary)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <div>
-                      <div style={{ fontWeight: 700, color: '#0f172a', fontSize: 14 }}>{log.itemName} - <span style={{ color: '#1a237e' }}>{log.action}</span></div>
-                      <div style={{ fontSize: 12, color: '#64748b', marginTop: 2 }}>Reason: {log.reason} | By: {log.user}</div>
+                      <div style={{ fontWeight: 700, color: 'var(--brand-dark)', fontSize: 14 }}>{log.itemName} - <span style={{ color: 'var(--brand-primary)' }}>{log.action}</span></div>
+                      <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 2 }}>Reason: {log.reason} | By: {log.user}</div>
                     </div>
-                    <div style={{ fontSize: 12, color: '#64748b' }}>
+                    <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
                       {log.timestamp ? new Date(log.timestamp).toLocaleString() : 'Just now'}
                     </div>
                   </div>
@@ -632,120 +632,120 @@ export default function Inventory() {
 
       {/* ADD / EDIT ITEM MODAL */}
       {showItemModal && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1100, padding: 20 }}>
-          <div style={{ background: '#fff', borderRadius: 16, width: '100%', maxWidth: 650, padding: 30, boxShadow: '0 20px 25px -5px rgba(0,0,0,0.1)', maxHeight: '90vh', overflowY: 'auto' }}>
-            <h2 style={{ fontSize: 20, fontWeight: 700, color: '#0f172a', marginBottom: 20 }}>
+        <div style={{ position: 'fixed', inset: 0, background: 'color-mix(in srgb, var(--text) 50%, transparent)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1100, padding: 20 }}>
+          <div style={{ background: 'var(--surface)', borderRadius: 16, width: '100%', maxWidth: 650, padding: 30, boxShadow: '0 20px 25px -5px color-mix(in srgb, var(--text) 10%, transparent)', maxHeight: '90vh', overflowY: 'auto' }}>
+            <h2 style={{ fontSize: 20, fontWeight: 700, color: 'var(--brand-dark)', marginBottom: 20 }}>
               {editingItem ? 'Edit Inventory Item' : 'Add New Inventory Item'}
             </h2>
             <form onSubmit={handleSaveItem} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
               <div style={{ gridColumn: 'span 2' }}>
-                <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#334155', marginBottom: 6 }}>Item Name *</label>
+                <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 6 }}>Item Name *</label>
                 <input
                   type="text"
                   required
                   value={itemForm.name}
                   onChange={e => setItemForm({ ...itemForm, name: e.target.value })}
                   placeholder="e.g. Physics Textbooks Form 3"
-                  style={{ width: '100%', padding: '10px 12px', border: '1px solid #cbd5e1', borderRadius: 8, fontSize: 14 }}
+                  style={{ width: '100%', padding: '10px 12px', border: '1px solid var(--surface-muted)', borderRadius: 8, fontSize: 14 }}
                 />
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#334155', marginBottom: 6 }}>Category</label>
+                <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 6 }}>Category</label>
                 <select
                   value={itemForm.category}
                   onChange={e => setItemForm({ ...itemForm, category: e.target.value })}
-                  style={{ width: '100%', padding: '10px 12px', border: '1px solid #cbd5e1', borderRadius: 8, fontSize: 14, background: '#fff' }}
+                  style={{ width: '100%', padding: '10px 12px', border: '1px solid var(--surface-muted)', borderRadius: 8, fontSize: 14, background: 'var(--surface)' }}
                 >
                   {CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}
                 </select>
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#334155', marginBottom: 6 }}>SKU / Barcode Code</label>
+                <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 6 }}>SKU / Barcode Code</label>
                 <input
                   type="text"
                   value={itemForm.sku}
                   onChange={e => setItemForm({ ...itemForm, sku: e.target.value })}
                   placeholder="e.g. TB-PHY-F3"
-                  style={{ width: '100%', padding: '10px 12px', border: '1px solid #cbd5e1', borderRadius: 8, fontSize: 14 }}
+                  style={{ width: '100%', padding: '10px 12px', border: '1px solid var(--surface-muted)', borderRadius: 8, fontSize: 14 }}
                 />
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#334155', marginBottom: 6 }}>Initial Quantity</label>
+                <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 6 }}>Initial Quantity</label>
                 <input
                   type="number"
                   min="0"
                   value={itemForm.quantity}
                   onChange={e => setItemForm({ ...itemForm, quantity: e.target.value })}
-                  style={{ width: '100%', padding: '10px 12px', border: '1px solid #cbd5e1', borderRadius: 8, fontSize: 14 }}
+                  style={{ width: '100%', padding: '10px 12px', border: '1px solid var(--surface-muted)', borderRadius: 8, fontSize: 14 }}
                 />
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#334155', marginBottom: 6 }}>Minimum Stock Alert Level</label>
+                <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 6 }}>Minimum Stock Alert Level</label>
                 <input
                   type="number"
                   min="0"
                   value={itemForm.minQuantity}
                   onChange={e => setItemForm({ ...itemForm, minQuantity: e.target.value })}
-                  style={{ width: '100%', padding: '10px 12px', border: '1px solid #cbd5e1', borderRadius: 8, fontSize: 14 }}
+                  style={{ width: '100%', padding: '10px 12px', border: '1px solid var(--surface-muted)', borderRadius: 8, fontSize: 14 }}
                 />
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#334155', marginBottom: 6 }}>Unit Price (KES)</label>
+                <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 6 }}>Unit Price (KES)</label>
                 <input
                   type="number"
                   min="0"
                   value={itemForm.unitPrice}
                   onChange={e => setItemForm({ ...itemForm, unitPrice: e.target.value })}
-                  style={{ width: '100%', padding: '10px 12px', border: '1px solid #cbd5e1', borderRadius: 8, fontSize: 14 }}
+                  style={{ width: '100%', padding: '10px 12px', border: '1px solid var(--surface-muted)', borderRadius: 8, fontSize: 14 }}
                 />
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#334155', marginBottom: 6 }}>Condition</label>
+                <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 6 }}>Condition</label>
                 <select
                   value={itemForm.condition}
                   onChange={e => setItemForm({ ...itemForm, condition: e.target.value })}
-                  style={{ width: '100%', padding: '10px 12px', border: '1px solid #cbd5e1', borderRadius: 8, fontSize: 14, background: '#fff' }}
+                  style={{ width: '100%', padding: '10px 12px', border: '1px solid var(--surface-muted)', borderRadius: 8, fontSize: 14, background: 'var(--surface)' }}
                 >
                   {CONDITIONS.map(cond => <option key={cond} value={cond}>{cond}</option>)}
                 </select>
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#334155', marginBottom: 6 }}>Status</label>
+                <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 6 }}>Status</label>
                 <select
                   value={itemForm.status}
                   onChange={e => setItemForm({ ...itemForm, status: e.target.value })}
-                  style={{ width: '100%', padding: '10px 12px', border: '1px solid #cbd5e1', borderRadius: 8, fontSize: 14, background: '#fff' }}
+                  style={{ width: '100%', padding: '10px 12px', border: '1px solid var(--surface-muted)', borderRadius: 8, fontSize: 14, background: 'var(--surface)' }}
                 >
                   {STATUSES.map(st => <option key={st} value={st}>{st}</option>)}
                 </select>
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#334155', marginBottom: 6 }}>Storage Location</label>
+                <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 6 }}>Storage Location</label>
                 <input
                   type="text"
                   value={itemForm.location}
                   onChange={e => setItemForm({ ...itemForm, location: e.target.value })}
                   placeholder="e.g. Main Store Room B"
-                  style={{ width: '100%', padding: '10px 12px', border: '1px solid #cbd5e1', borderRadius: 8, fontSize: 14 }}
+                  style={{ width: '100%', padding: '10px 12px', border: '1px solid var(--surface-muted)', borderRadius: 8, fontSize: 14 }}
                 />
               </div>
 
               <div style={{ gridColumn: 'span 2' }}>
-                <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#334155', marginBottom: 6 }}>Notes / Remarks</label>
+                <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 6 }}>Notes / Remarks</label>
                 <textarea
                   rows="2"
                   value={itemForm.notes}
                   onChange={e => setItemForm({ ...itemForm, notes: e.target.value })}
                   placeholder="Optional details..."
-                  style={{ width: '100%', padding: '10px 12px', border: '1px solid #cbd5e1', borderRadius: 8, fontSize: 14 }}
+                  style={{ width: '100%', padding: '10px 12px', border: '1px solid var(--surface-muted)', borderRadius: 8, fontSize: 14 }}
                 />
               </div>
 
@@ -753,13 +753,13 @@ export default function Inventory() {
                 <button
                   type="button"
                   onClick={() => setShowItemModal(false)}
-                  style={{ padding: '10px 20px', background: '#f1f5f9', color: '#334155', border: 'none', borderRadius: 8, fontWeight: 600, cursor: 'pointer' }}
+                  style={{ padding: '10px 20px', background: 'var(--surface-subtle)', color: 'var(--text-secondary)', border: 'none', borderRadius: 8, fontWeight: 600, cursor: 'pointer' }}
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  style={{ padding: '10px 20px', background: '#1a237e', color: '#fff', border: 'none', borderRadius: 8, fontWeight: 600, cursor: 'pointer' }}
+                  style={{ padding: '10px 20px', background: 'var(--brand-primary)', color: 'var(--surface)', border: 'none', borderRadius: 8, fontWeight: 600, cursor: 'pointer' }}
                 >
                   {editingItem ? 'Save Changes' : 'Save Item'}
                 </button>
@@ -771,19 +771,19 @@ export default function Inventory() {
 
       {/* STOCK ADJUSTMENT MODAL */}
       {showAdjustModal && adjustTarget && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1100, padding: 20 }}>
-          <div style={{ background: '#fff', borderRadius: 16, width: '100%', maxWidth: 450, padding: 30, boxShadow: '0 20px 25px -5px rgba(0,0,0,0.1)' }}>
-            <h2 style={{ fontSize: 18, fontWeight: 700, color: '#0f172a', marginBottom: 12 }}>Adjust Stock Quantity</h2>
-            <p style={{ fontSize: 14, color: '#64748b', marginBottom: 20 }}>
+        <div style={{ position: 'fixed', inset: 0, background: 'color-mix(in srgb, var(--text) 50%, transparent)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1100, padding: 20 }}>
+          <div style={{ background: 'var(--surface)', borderRadius: 16, width: '100%', maxWidth: 450, padding: 30, boxShadow: '0 20px 25px -5px color-mix(in srgb, var(--text) 10%, transparent)' }}>
+            <h2 style={{ fontSize: 18, fontWeight: 700, color: 'var(--brand-dark)', marginBottom: 12 }}>Adjust Stock Quantity</h2>
+            <p style={{ fontSize: 14, color: 'var(--text-secondary)', marginBottom: 20 }}>
               Item: <strong>{adjustTarget.name}</strong> (Current Qty: {adjustTarget.quantity})
             </p>
             <form onSubmit={handleSaveAdjustment} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
               <div>
-                <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#334155', marginBottom: 6 }}>Action Type</label>
+                <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 6 }}>Action Type</label>
                 <select
                   value={adjustType}
                   onChange={e => setAdjustType(e.target.value)}
-                  style={{ width: '100%', padding: '10px 12px', border: '1px solid #cbd5e1', borderRadius: 8, fontSize: 14, background: '#fff' }}
+                  style={{ width: '100%', padding: '10px 12px', border: '1px solid var(--surface-muted)', borderRadius: 8, fontSize: 14, background: 'var(--surface)' }}
                 >
                   <option value="add">Add Stock (Restock)</option>
                   <option value="remove">Remove Stock (Issue/Damage)</option>
@@ -792,26 +792,26 @@ export default function Inventory() {
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#334155', marginBottom: 6 }}>Quantity</label>
+                <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 6 }}>Quantity</label>
                 <input
                   type="number"
                   min="0"
                   required
                   value={adjustQty}
                   onChange={e => setAdjustQty(e.target.value)}
-                  style={{ width: '100%', padding: '10px 12px', border: '1px solid #cbd5e1', borderRadius: 8, fontSize: 14 }}
+                  style={{ width: '100%', padding: '10px 12px', border: '1px solid var(--surface-muted)', borderRadius: 8, fontSize: 14 }}
                 />
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#334155', marginBottom: 6 }}>Reason / Remarks</label>
+                <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 6 }}>Reason / Remarks</label>
                 <input
                   type="text"
                   required
                   placeholder="e.g. Received new shipment from supplier"
                   value={adjustReason}
                   onChange={e => setAdjustReason(e.target.value)}
-                  style={{ width: '100%', padding: '10px 12px', border: '1px solid #cbd5e1', borderRadius: 8, fontSize: 14 }}
+                  style={{ width: '100%', padding: '10px 12px', border: '1px solid var(--surface-muted)', borderRadius: 8, fontSize: 14 }}
                 />
               </div>
 
@@ -819,13 +819,13 @@ export default function Inventory() {
                 <button
                   type="button"
                   onClick={() => setShowAdjustModal(false)}
-                  style={{ padding: '10px 16px', background: '#f1f5f9', color: '#334155', border: 'none', borderRadius: 8, fontWeight: 600, cursor: 'pointer' }}
+                  style={{ padding: '10px 16px', background: 'var(--surface-subtle)', color: 'var(--text-secondary)', border: 'none', borderRadius: 8, fontWeight: 600, cursor: 'pointer' }}
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  style={{ padding: '10px 16px', background: '#1a237e', color: '#fff', border: 'none', borderRadius: 8, fontWeight: 600, cursor: 'pointer' }}
+                  style={{ padding: '10px 16px', background: 'var(--brand-primary)', color: 'var(--surface)', border: 'none', borderRadius: 8, fontWeight: 600, cursor: 'pointer' }}
                 >
                   Confirm Adjustment
                 </button>

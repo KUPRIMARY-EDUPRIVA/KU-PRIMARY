@@ -1177,7 +1177,7 @@ export default function Teachers() {
         .stat-card .stat-value { font-size: 28px; font-weight: 700; color: var(--secondary); margin-top: 5px; }
         .filters-section { background: white; border-radius: 12px; padding: 20px; box-shadow: var(--shadow); margin-bottom: 25px; display: flex; flex-wrap: wrap; gap: 15px; align-items: center; }
         .search-input { flex: 1; min-width: 200px; padding: 10px 15px; border: 2px solid var(--border); border-radius: 8px; font-size: 14px; transition: all 0.3s; background: white; color: var(--secondary); }
-        .search-input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(26, 35, 126, 0.1); }
+        .search-input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand-primary) 10%, transparent); }
         .filter-select { padding: 10px 15px; border: 2px solid var(--border); border-radius: 8px; font-size: 14px; background: white; cursor: pointer; min-width: 150px; color: var(--secondary); }
         .filter-select:focus { outline: none; border-color: var(--primary); }
         .btn { padding: 10px 20px; border: none; border-radius: 8px; font-weight: 600; cursor: pointer; transition: all 0.3s; display: inline-flex; align-items: center; gap: 8px; font-size: 14px; }
@@ -1194,7 +1194,7 @@ export default function Teachers() {
         th { padding: 15px 20px; text-align: left; font-size: 13px; font-weight: 600; color: var(--gray); text-transform: uppercase; letter-spacing: 0.5px; }
         td { padding: 15px 20px; border-bottom: 1px solid var(--border); font-size: 14px; vertical-align: top; }
         tr:hover { background: var(--light); }
-        .teacher-avatar { width: 40px; height: 40px; border-radius: 50%; background: #0284c7; color: white; display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 16px; flex-shrink: 0; }
+        .teacher-avatar { width: 40px; height: 40px; border-radius: 50%; background: var(--brand-primary); color: white; display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 16px; flex-shrink: 0; }
         .teacher-info { display: flex; align-items: center; gap: 12px; }
         .teacher-info .name { font-weight: 600; color: var(--secondary); }
         .teacher-info .email { font-size: 12px; color: var(--gray); }
@@ -1204,15 +1204,15 @@ export default function Teachers() {
         .assign-arrow { color: var(--gray); font-weight: 700; }
         .assign-sep { color: var(--gray); font-weight: 700; }
         .classes-inline { display: inline-flex; gap: 4px; flex-wrap: wrap; }
-        .level-tag { padding: 2px 10px; background: #eef2ff; border-radius: 12px; font-size: 11px; color: #3730a3; border: 1px solid #c7d2fe; white-space: nowrap; font-weight: 600; }
-        .level-tag-invalid { background: #fee2e2; color: #991b1b; border-color: #fecaca; }
+        .level-tag { padding: 2px 10px; background: var(--surface-subtle); border-radius: 12px; font-size: 11px; color: var(--brand-primary); border: 1px solid var(--border); white-space: nowrap; font-weight: 600; }
+        .level-tag-invalid { background: var(--surface-subtle); color: var(--danger); border-color: var(--border); }
         .subject-tag { padding: 2px 10px; background: var(--light); border-radius: 12px; font-size: 12px; color: var(--secondary); border: 1px solid var(--border); white-space: nowrap; }
-        .class-tag { padding: 2px 10px; background: #d1ecf1; border-radius: 12px; font-size: 12px; color: #0c5460; border: 1px solid #bee5eb; white-space: nowrap; }
+        .class-tag { padding: 2px 10px; background: var(--surface-subtle); border-radius: 12px; font-size: 12px; color: var(--brand-primary); border: 1px solid var(--border); white-space: nowrap; }
         .status-badge { padding: 4px 12px; border-radius: 20px; font-size: 12px; font-weight: 600; }
-        .status-badge.active { background: #d4edda; color: #155724; }
-        .status-badge.inactive { background: #f8d7da; color: #721c24; }
-        .status-badge.pending { background: #fff3cd; color: #856404; }
-        .status-badge.invited { background: #d1ecf1; color: #0c5460; }
+        .status-badge.active { background: var(--surface-subtle); color: var(--success); }
+        .status-badge.inactive { background: var(--surface-subtle); color: var(--danger); }
+        .status-badge.pending { background: var(--surface-subtle); color: var(--warning); }
+        .status-badge.invited { background: var(--surface-subtle); color: var(--brand-primary); }
         .action-btns { display: flex; gap: 8px; flex-wrap: wrap; }
         .action-btn { padding: 6px 12px; border: none; border-radius: 6px; cursor: pointer; font-size: 13px; transition: all 0.3s; }
         .action-btn.edit { background: var(--primary); color: white; }
@@ -1232,7 +1232,7 @@ export default function Teachers() {
         .empty-state i { font-size: 64px; color: var(--border); margin-bottom: 20px; }
         .empty-state h3 { font-size: 20px; color: var(--secondary); margin-bottom: 10px; }
         .empty-state p { color: var(--gray); max-width: 400px; margin: 0 auto 20px; }
-        .modal-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0, 0, 0, 0.5); z-index: 1000; display: none; align-items: center; justify-content: center; padding: 20px; }
+        .modal-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: color-mix(in srgb, var(--text) 50%, transparent); z-index: 1000; display: none; align-items: center; justify-content: center; padding: 20px; }
         .modal-overlay.active { display: flex; }
         .modal { background: white; border-radius: 16px; max-width: 700px; width: 100%; max-height: 90vh; overflow-y: auto; padding: 30px; }
         .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 25px; }
@@ -1249,7 +1249,7 @@ export default function Teachers() {
         .form-row-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 15px; }
         .modal-footer { display: flex; gap: 10px; justify-content: flex-end; margin-top: 25px; padding-top: 20px; border-top: 1px solid var(--border); }
         .help-text { font-size: 12px; color: var(--gray); margin-top: 5px; }
-        .spinner-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(255, 255, 255, 0.8); z-index: 9999; display: none; align-items: center; justify-content: center; flex-direction: column; gap: 20px; }
+        .spinner-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: color-mix(in srgb, var(--surface) 80%, transparent); z-index: 9999; display: none; align-items: center; justify-content: center; flex-direction: column; gap: 20px; }
         .spinner-overlay.active { display: flex; }
         .spinner { width: 50px; height: 50px; border: 3px solid var(--border); border-top-color: var(--primary); border-radius: 50%; animation: spin 1s linear infinite; }
         .spinner-text { color: var(--secondary); font-weight: 500; font-size: 16px; }
@@ -1257,7 +1257,7 @@ export default function Teachers() {
         .taken-pill {
           display: inline-flex; align-items: center; gap: 6px;
           padding: 3px 10px; font-size: 11px; font-weight: 600;
-          background: #fef3c7; color: #92400e; border: 1px solid #fde68a;
+          background: var(--surface-subtle); color: var(--warning); border: 1px solid var(--border);
           border-radius: 999px; white-space: nowrap;
         }
         @media (max-width: 768px) {
@@ -1275,7 +1275,7 @@ export default function Teachers() {
         @keyframes slideIn { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
         @keyframes slideOut { from { transform: translateX(0); opacity: 1; } to { transform: translateX(100%); opacity: 0; } }
         @keyframes spin { to { transform: rotate(360deg); } }
-        .custom-notification { position: fixed; top: 20px; right: 20px; padding: 15px 20px; border-radius: 8px; box-shadow: 0 5px 15px rgba(0,0,0,0.2); z-index: 10000; display: flex; align-items: center; gap: 10px; animation: slideIn 0.3s ease; max-width: 400px; word-wrap: break-word; color: white; font-family: 'Poppins', sans-serif; }
+        .custom-notification { position: fixed; top: 20px; right: 20px; padding: 15px 20px; border-radius: 8px; box-shadow: 0 5px 15px color-mix(in srgb, var(--text) 20%, transparent); z-index: 10000; display: flex; align-items: center; gap: 10px; animation: slideIn 0.3s ease; max-width: 400px; word-wrap: break-word; color: white; font-family: 'Poppins', sans-serif; }
         .selected-items { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 5px; }
         .selected-item { display: inline-flex; align-items: center; gap: 5px; padding: 2px 10px; background: var(--primary); color: white; border-radius: 12px; font-size: 12px; }
         .selected-item .remove-btn { background: none; border: none; color: white; cursor: pointer; font-size: 12px; padding: 0 4px; }
@@ -1290,7 +1290,7 @@ export default function Teachers() {
       )}
 
       {usingCachedData && isOnline && (
-        <div style={{ background: '#d1ecf1', color: '#0c5460', padding: '8px 16px', borderRadius: '8px', marginBottom: '20px', display: 'flex', alignItems: 'center', gap: '10px', fontSize: '13px', border: '1px solid #bee5eb' }}>
+        <div style={{ background: 'var(--surface-subtle)', color: 'var(--brand-primary)', padding: '8px 16px', borderRadius: '8px', marginBottom: '20px', display: 'flex', alignItems: 'center', gap: '10px', fontSize: '13px', border: '1px solid var(--surface-muted)' }}>
           <i className="fas fa-database"></i>
           <span>Showing cached data. Syncing in background...</span>
         </div>
@@ -1409,7 +1409,7 @@ export default function Teachers() {
                   <strong>School runs levels up to:</strong>{' '}
                   {LEVEL_DISPLAY_NAMES[schoolHighestLevel] || schoolHighestLevel}.
                   <br />
-                  <span style={{ color: '#92400e' }}>
+                  <span style={{ color: 'var(--warning)' }}>
                     A class can only be assigned to one teacher per subject. Classes already taken
                     for the selected subject are greyed out and marked "(taken)".
                   </span>
@@ -1428,7 +1428,7 @@ export default function Teachers() {
                             gap: 12,
                             padding: '10px 14px',
                             borderBottom: '1px solid var(--border)',
-                            background: levelInvalid ? '#fff5f5' : 'white'
+                            background: levelInvalid ? 'var(--surface)' : 'white'
                           }}
                         >
                           <div style={{ minWidth: 150, color: 'var(--secondary)', fontSize: 13 }}>
@@ -1448,12 +1448,12 @@ export default function Teachers() {
                           </div>
                           <div style={{ flex: 1, display: 'flex', flexWrap: 'wrap', gap: 6 }}>
                             {a.classes.map(c => (
-                              <span key={c} className="selected-item" style={{ background: '#d1ecf1', color: '#0c5460' }}>
+                              <span key={c} className="selected-item" style={{ background: 'var(--surface-subtle)', color: 'var(--brand-primary)' }}>
                                 {c}
                                 <button
                                   type="button"
                                   className="remove-btn"
-                                  style={{ color: '#0c5460' }}
+                                  style={{ color: 'var(--brand-primary)' }}
                                   onClick={() => handleRemoveClassFromAssignment(a.level, a.subject, c)}
                                   title={`Remove ${c}`}
                                 >×</button>
@@ -1547,7 +1547,7 @@ export default function Teachers() {
                           title={disabled
                             ? `Already assigned to ${holder?.teacherName || 'another teacher'} for ${newAssignmentSubject}`
                             : undefined}
-                          style={disabled ? { color: '#94a3b8', fontStyle: 'italic' } : undefined}
+                          style={disabled ? { color: 'var(--text-muted)', fontStyle: 'italic' } : undefined}
                         >
                           {cls}{disabled ? ` — (taken by ${holder?.teacherName || 'another teacher'})` : ''}
                         </option>

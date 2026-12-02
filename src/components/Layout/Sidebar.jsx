@@ -384,7 +384,7 @@ export default function Sidebar({ isOpen, onClose }) {
                             onError={(event) => {
                                 event.currentTarget.style.display = 'none';
                                 event.currentTarget.parentElement.innerHTML =
-                                    '<span style="font-size:24px;font-weight:700;color:#1a237e;">EP</span>';
+                                    '<span style="font-size:24px;font-weight:700;color:var(--brand-primary);">EP</span>';
                             }}
                         />
                     </div>

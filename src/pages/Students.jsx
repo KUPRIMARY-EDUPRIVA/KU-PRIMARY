@@ -1582,30 +1582,30 @@ export default function Students() {
                 .history-item .level-info { font-weight:600; color:var(--secondary); }
                 .history-item .date-info { color:var(--gray); font-size:12px; }
                 .modal { max-width:700px; }
-                .action-btn.restore { background:#16a085; color:white; }
+                .action-btn.restore { background:var(--brand-primary); color:white; }
                 .action-btn.restore:hover { opacity:0.9; }
-                .teacher-access-badge { background:#eef2ff; color:#3730a3; padding:10px 16px; border-radius:8px; margin-bottom:20px; font-size:13px; font-weight:500; display:inline-flex; align-items:center; gap:8px; border:1px solid #c7d2fe; }
+                .teacher-access-badge { background:var(--surface-subtle); color:var(--brand-primary); padding:10px 16px; border-radius:8px; margin-bottom:20px; font-size:13px; font-weight:500; display:inline-flex; align-items:center; gap:8px; border:1px solid var(--border); }
                 .btn-loading { opacity: 0.7; cursor: not-allowed !important; }
                 .inline-spinner {
                     display: inline-block; width: 14px; height: 14px;
-                    border: 2px solid rgba(255,255,255,0.4);
-                    border-top-color: #fff; border-radius: 50%;
+                    border: 2px solid color-mix(in srgb, var(--surface) 40%, transparent);
+                    border-top-color: var(--border); border-radius: 50%;
                     animation: spin 0.8s linear infinite;
                     margin-right: 6px; vertical-align: -2px;
                 }
                 @keyframes spin { to { transform: rotate(360deg); } }
-                .archive-row { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:12px 14px; border:1px solid var(--border); border-radius:10px; margin-bottom:8px; background:#fafbfc; }
+                .archive-row { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:12px 14px; border:1px solid var(--border); border-radius:10px; margin-bottom:8px; background:var(--surface); }
                 .archive-row .arch-name { font-weight:700; color:var(--secondary); }
                 .archive-row .arch-meta { font-size:12px; color:var(--gray); margin-top:2px; }
-                .archive-row .arch-reason { font-size:12px; color:#9a3412; margin-top:4px; }
+                .archive-row .arch-reason { font-size:12px; color:var(--warning); margin-top:4px; }
                 @media (max-width:768px) { .history-item { flex-direction:column; gap:5px; } }
             `}</style>
 
             {usingCachedData && isOnline && (
                 <div style={{
-                    background:'#d1ecf1', color:'#0c5460', padding:'8px 16px',
+                    background:'var(--surface-subtle)', color:'var(--brand-primary)', padding:'8px 16px',
                     borderRadius:8, marginBottom:20, display:'flex',
-                    alignItems:'center', gap:10, fontSize:13, border:'1px solid #bee5eb'
+                    alignItems:'center', gap:10, fontSize:13, border:'1px solid var(--surface-muted)'
                 }}>
                     <i className="fas fa-database"></i>
                     <span>Cached view — click Refresh to sync.</span>
@@ -1942,8 +1942,8 @@ export default function Students() {
                         </div>
 
                         <div style={{
-                            background: '#fff7ed', border: '1px solid #fdba74',
-                            borderRadius: 10, padding: 14, marginBottom: 16, color: '#7c2d12'
+                            background: 'var(--surface-subtle)', border: '1px solid var(--warning)',
+                            borderRadius: 10, padding: 14, marginBottom: 16, color: 'var(--border)'
                         }}>
                             <strong><i className="fas fa-triangle-exclamation"></i> What happens:</strong>
                             <ul style={{ margin: '6px 0 0 18px', padding: 0, fontSize: 13 }}>
@@ -1998,7 +1998,7 @@ export default function Students() {
                                 className={`btn btn-primary ${deleting ? 'btn-loading' : ''}`}
                                 onClick={confirmArchive}
                                 disabled={deleting || !deleteConfirmChecked || deleteReason.trim().length < 3}
-                                style={{ background: '#b91c1c', borderColor: '#b91c1c' }}
+                                style={{ background: 'var(--danger)', borderColor: 'var(--danger)' }}
                             >
                                 {deleting ? (
                                     <>
@@ -2040,8 +2040,8 @@ export default function Students() {
 
                         {!archivedLoading && archivedError && (
                             <div style={{
-                                padding: 12, borderRadius: 8, background: '#fef2f2',
-                                color: '#991b1b', border: '1px solid #fecaca', fontSize: 13
+                                padding: 12, borderRadius: 8, background: 'var(--surface)',
+                                color: 'var(--danger)', border: '1px solid var(--surface-subtle)', fontSize: 13
                             }}>
                                 {archivedError}
                             </div>
@@ -2065,7 +2065,7 @@ export default function Students() {
                                                     <span style={{
                                                         marginLeft: 8, fontSize: 10, fontWeight: 700,
                                                         padding: '2px 8px', borderRadius: 8,
-                                                        background: '#eef2ff', color: 'var(--primary)'
+                                                        background: 'var(--surface-subtle)', color: 'var(--primary)'
                                                     }}>
                                                         Promotion snapshot
                                                     </span>
@@ -2229,8 +2229,8 @@ export default function Students() {
 
                                 {terminal && (
                                     <div style={{
-                                        padding:12, background:'#e8f5e9', border:'1px solid #81c784',
-                                        borderRadius:8, marginBottom:15, color:'#1b5e20'
+                                        padding:12, background:'var(--surface-subtle)', border:'1px solid var(--text-muted)',
+                                        borderRadius:8, marginBottom:15, color:'var(--border)'
                                     }}>
                                         <i className="fas fa-graduation-cap"></i>{' '}
                                         This is the school's terminal class. The student will be marked as
@@ -2289,8 +2289,8 @@ export default function Students() {
 
                         {isInTerminalClass(bulkPromoteLevel, bulkPromoteClass, schoolHighestLevel, getLevelClasses) && (
                             <div style={{
-                                padding:12, background:'#e8f5e9', border:'1px solid #81c784',
-                                borderRadius:8, marginBottom:15, color:'#1b5e20'
+                                padding:12, background:'var(--surface-subtle)', border:'1px solid var(--text-muted)',
+                                borderRadius:8, marginBottom:15, color:'var(--border)'
                             }}>
                                 <i className="fas fa-graduation-cap"></i> These students will be marked as <strong>graduated</strong>.
                             </div>
@@ -2323,7 +2323,7 @@ export default function Students() {
                         <p><strong>Skipped (errors):</strong> {importResults.errors.length}</p>
                         {importResults.errors.length > 0 && (
                             <div style={{
-                                maxHeight:300, overflowY:'auto', background:'#f8f9fa',
+                                maxHeight:300, overflowY:'auto', background:'var(--surface)',
                                 padding:10, borderRadius:8, fontSize:13
                             }}>
                                 {importResults.errors.map((e, i) => <div key={i}>{e}</div>)}

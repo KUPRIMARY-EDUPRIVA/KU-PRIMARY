@@ -77,6 +77,17 @@ export const LEVEL_SUBJECTS = {
   ]
 };
 
+export function getExpectedSubjects(level, customSubjects = []) {
+  const builtIn = LEVEL_SUBJECTS[level] || [];
+  const custom = Array.isArray(customSubjects)
+    ? customSubjects
+        .filter((subject) => subject?.level === level && typeof subject.name === 'string')
+        .map((subject) => subject.name.trim())
+        .filter(Boolean)
+    : [];
+  return [...new Set([...builtIn, ...custom])];
+}
+
 // CBC Grading System
 export const CBC_GRADING_SYSTEM = {
   'EE1': { level: 'EE', label: 'Exceeding Expectation', min: 90, max: 100, points: 8.0 },

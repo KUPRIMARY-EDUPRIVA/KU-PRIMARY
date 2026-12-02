@@ -1,6 +1,6 @@
 const assert = require("node:assert/strict");
 const test = require("node:test");
-const { _test, handler } = require("./migrate-firebase-password");
+const { _test, handler } = require("../../netlify/functions/migrate-firebase-password");
 
 const validEnv = {
   AUTH_MIGRATION_SOURCE: "ku",

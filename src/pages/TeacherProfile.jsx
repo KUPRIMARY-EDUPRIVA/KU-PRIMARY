@@ -350,7 +350,7 @@ export default function TeacherProfile() {
                 background: 'white',
                 borderRadius: '16px',
                 padding: '30px',
-                boxShadow: '0 10px 25px rgba(0,0,0,0.1)',
+                boxShadow: '0 10px 25px color-mix(in srgb, var(--text) 10%, transparent)',
                 marginBottom: '30px',
                 maxWidth: '900px',
                 margin: '0 auto'
@@ -362,17 +362,17 @@ export default function TeacherProfile() {
                     gap: '30px',
                     marginBottom: '30px',
                     paddingBottom: '20px',
-                    borderBottom: '1px solid #e0e6ed'
+                    borderBottom: '1px solid var(--border)'
                 }}>
                     <div className="profile-avatar" style={{
                         width: '120px',
                         height: '120px',
                         borderRadius: '50%',
                         overflow: 'hidden',
-                        background: '#f8f9fa',
+                        background: 'var(--surface)',
                         position: 'relative',
                         flexShrink: '0',
-                        border: '3px solid #1a237e'
+                        border: '3px solid var(--border)'
                     }}>
                         <img 
                             src={profileImage || `https://ui-avatars.com/api/?name=${encodeURIComponent(formData.firstName || 'Teacher')}&background=1a237e&color=fff&size=120`} 
@@ -397,7 +397,7 @@ export default function TeacherProfile() {
                                 bottom: 0,
                                 left: 0,
                                 right: 0,
-                                background: 'rgba(0,0,0,0.6)',
+                                background: 'color-mix(in srgb, var(--text) 60%, transparent)',
                                 padding: '8px',
                                 textAlign: 'center',
                                 color: 'white',
@@ -424,7 +424,7 @@ export default function TeacherProfile() {
                                 left: 0,
                                 right: 0,
                                 bottom: 0,
-                                background: 'rgba(0,0,0,0.5)',
+                                background: 'color-mix(in srgb, var(--text) 50%, transparent)',
                                 display: 'flex',
                                 alignItems: 'center',
                                 justifyContent: 'center',
@@ -439,20 +439,20 @@ export default function TeacherProfile() {
                     <div className="profile-info">
                         <h2 style={{
                             fontSize: '24px',
-                            color: '#2c3e50',
+                            color: 'var(--brand-dark)',
                             marginBottom: '5px'
                         }}>
                             {formData.firstName} {formData.lastName}
                         </h2>
                         <div className="teacher-id" style={{
                             fontSize: '14px',
-                            color: '#95a5a6'
+                            color: 'var(--text-muted)'
                         }}>
                             Teacher ID: {teacherData.teacherId || 'N/A'}
                         </div>
                         <div className="teacher-email" style={{
                             fontSize: '14px',
-                            color: '#95a5a6'
+                            color: 'var(--text-muted)'
                         }}>
                             {formData.email}
                         </div>
@@ -463,10 +463,10 @@ export default function TeacherProfile() {
                             fontSize: '13px',
                             fontWeight: '600',
                             marginTop: '8px',
-                            background: formData.status === 'active' ? '#d4edda' : 
-                                      formData.status === 'inactive' ? '#f8d7da' : '#fff3cd',
-                            color: formData.status === 'active' ? '#155724' : 
-                                   formData.status === 'inactive' ? '#721c24' : '#856404'
+                            background: formData.status === 'active' ? 'var(--surface-subtle)' :
+                                      formData.status === 'inactive' ? 'var(--surface-subtle)' : 'var(--surface-subtle)',
+                            color: formData.status === 'active' ? 'var(--success)' :
+                                   formData.status === 'inactive' ? 'var(--danger)' : 'var(--warning)'
                         }}>
                             {formData.status.charAt(0).toUpperCase() + formData.status.slice(1)}
                         </span>
@@ -478,10 +478,10 @@ export default function TeacherProfile() {
                     <div className="form-section" style={{marginTop: '20px'}}>
                         <h3 style={{
                             fontSize: '18px',
-                            color: '#2c3e50',
+                            color: 'var(--brand-dark)',
                             marginBottom: '20px',
                             paddingBottom: '10px',
-                            borderBottom: '2px solid #e0e6ed'
+                            borderBottom: '2px solid var(--border)'
                         }}>Personal Information</h3>
                         <div className="form-row" style={{
                             display: 'grid',
@@ -493,10 +493,10 @@ export default function TeacherProfile() {
                                     display: 'block',
                                     fontSize: '14px',
                                     fontWeight: '600',
-                                    color: '#2c3e50',
+                                    color: 'var(--brand-dark)',
                                     marginBottom: '5px'
                                 }}>
-                                    First Name <span style={{color: '#e74c3c'}}>*</span>
+                                    First Name <span style={{color: 'var(--danger)'}}>*</span>
                                 </label>
                                 <input 
                                     type="text" 
@@ -507,7 +507,7 @@ export default function TeacherProfile() {
                                     style={{
                                         width: '100%',
                                         padding: '10px 15px',
-                                        border: '2px solid #e0e6ed',
+                                        border: '2px solid var(--border)',
                                         borderRadius: '8px',
                                         fontSize: '14px',
                                         transition: 'all 0.3s',
@@ -520,10 +520,10 @@ export default function TeacherProfile() {
                                     display: 'block',
                                     fontSize: '14px',
                                     fontWeight: '600',
-                                    color: '#2c3e50',
+                                    color: 'var(--brand-dark)',
                                     marginBottom: '5px'
                                 }}>
-                                    Last Name <span style={{color: '#e74c3c'}}>*</span>
+                                    Last Name <span style={{color: 'var(--danger)'}}>*</span>
                                 </label>
                                 <input 
                                     type="text" 
@@ -534,7 +534,7 @@ export default function TeacherProfile() {
                                     style={{
                                         width: '100%',
                                         padding: '10px 15px',
-                                        border: '2px solid #e0e6ed',
+                                        border: '2px solid var(--border)',
                                         borderRadius: '8px',
                                         fontSize: '14px',
                                         transition: 'all 0.3s',
@@ -548,10 +548,10 @@ export default function TeacherProfile() {
                                 display: 'block',
                                 fontSize: '14px',
                                 fontWeight: '600',
-                                color: '#2c3e50',
+                                color: 'var(--brand-dark)',
                                 marginBottom: '5px'
                             }}>
-                                Email Address <span style={{color: '#e74c3c'}}>*</span>
+                                Email Address <span style={{color: 'var(--danger)'}}>*</span>
                             </label>
                             <input 
                                 type="email" 
@@ -562,7 +562,7 @@ export default function TeacherProfile() {
                                 style={{
                                     width: '100%',
                                     padding: '10px 15px',
-                                    border: '2px solid #e0e6ed',
+                                    border: '2px solid var(--border)',
                                     borderRadius: '8px',
                                     fontSize: '14px',
                                     transition: 'all 0.3s',
@@ -571,7 +571,7 @@ export default function TeacherProfile() {
                             />
                             <div className="help-text" style={{
                                 fontSize: '12px',
-                                color: '#95a5a6',
+                                color: 'var(--text-muted)',
                                 marginTop: '5px'
                             }}>This email is used for login and notifications</div>
                         </div>
@@ -580,7 +580,7 @@ export default function TeacherProfile() {
                                 display: 'block',
                                 fontSize: '14px',
                                 fontWeight: '600',
-                                color: '#2c3e50',
+                                color: 'var(--brand-dark)',
                                 marginBottom: '5px'
                             }}>Phone Number</label>
                             <input 
@@ -592,7 +592,7 @@ export default function TeacherProfile() {
                                 style={{
                                     width: '100%',
                                     padding: '10px 15px',
-                                    border: '2px solid #e0e6ed',
+                                    border: '2px solid var(--border)',
                                     borderRadius: '8px',
                                     fontSize: '14px',
                                     transition: 'all 0.3s',
@@ -605,17 +605,17 @@ export default function TeacherProfile() {
                     <div className="form-section" style={{marginTop: '20px'}}>
                         <h3 style={{
                             fontSize: '18px',
-                            color: '#2c3e50',
+                            color: 'var(--brand-dark)',
                             marginBottom: '20px',
                             paddingBottom: '10px',
-                            borderBottom: '2px solid #e0e6ed'
+                            borderBottom: '2px solid var(--border)'
                         }}>Professional Information</h3>
                         <div className="form-group" style={{marginBottom: '20px'}}>
                             <label htmlFor="qualification" style={{
                                 display: 'block',
                                 fontSize: '14px',
                                 fontWeight: '600',
-                                color: '#2c3e50',
+                                color: 'var(--brand-dark)',
                                 marginBottom: '5px'
                             }}>Qualifications</label>
                             <textarea 
@@ -627,7 +627,7 @@ export default function TeacherProfile() {
                                 style={{
                                     width: '100%',
                                     padding: '10px 15px',
-                                    border: '2px solid #e0e6ed',
+                                    border: '2px solid var(--border)',
                                     borderRadius: '8px',
                                     fontSize: '14px',
                                     transition: 'all 0.3s',
@@ -646,7 +646,7 @@ export default function TeacherProfile() {
                                     display: 'block',
                                     fontSize: '14px',
                                     fontWeight: '600',
-                                    color: '#2c3e50',
+                                    color: 'var(--brand-dark)',
                                     marginBottom: '5px'
                                 }}>Subjects Taught</label>
                                 <input 
@@ -658,7 +658,7 @@ export default function TeacherProfile() {
                                     style={{
                                         width: '100%',
                                         padding: '10px 15px',
-                                        border: '2px solid #e0e6ed',
+                                        border: '2px solid var(--border)',
                                         borderRadius: '8px',
                                         fontSize: '14px',
                                         transition: 'all 0.3s',
@@ -667,7 +667,7 @@ export default function TeacherProfile() {
                                 />
                                 <div className="help-text" style={{
                                     fontSize: '12px',
-                                    color: '#95a5a6',
+                                    color: 'var(--text-muted)',
                                     marginTop: '5px'
                                 }}>Separate multiple subjects with commas</div>
                             </div>
@@ -676,7 +676,7 @@ export default function TeacherProfile() {
                                     display: 'block',
                                     fontSize: '14px',
                                     fontWeight: '600',
-                                    color: '#2c3e50',
+                                    color: 'var(--brand-dark)',
                                     marginBottom: '5px'
                                 }}>Years of Experience</label>
                                 <input 
@@ -689,7 +689,7 @@ export default function TeacherProfile() {
                                     style={{
                                         width: '100%',
                                         padding: '10px 15px',
-                                        border: '2px solid #e0e6ed',
+                                        border: '2px solid var(--border)',
                                         borderRadius: '8px',
                                         fontSize: '14px',
                                         transition: 'all 0.3s',
@@ -703,7 +703,7 @@ export default function TeacherProfile() {
                                 display: 'block',
                                 fontSize: '14px',
                                 fontWeight: '600',
-                                color: '#2c3e50',
+                                color: 'var(--brand-dark)',
                                 marginBottom: '5px'
                             }}>Short Bio</label>
                             <textarea 
@@ -715,7 +715,7 @@ export default function TeacherProfile() {
                                 style={{
                                     width: '100%',
                                     padding: '10px 15px',
-                                    border: '2px solid #e0e6ed',
+                                    border: '2px solid var(--border)',
                                     borderRadius: '8px',
                                     fontSize: '14px',
                                     transition: 'all 0.3s',
@@ -729,10 +729,10 @@ export default function TeacherProfile() {
                     <div className="form-section" style={{marginTop: '20px'}}>
                         <h3 style={{
                             fontSize: '18px',
-                            color: '#2c3e50',
+                            color: 'var(--brand-dark)',
                             marginBottom: '20px',
                             paddingBottom: '10px',
-                            borderBottom: '2px solid #e0e6ed'
+                            borderBottom: '2px solid var(--border)'
                         }}>Account Settings</h3>
                         <div className="form-row" style={{
                             display: 'grid',
@@ -744,7 +744,7 @@ export default function TeacherProfile() {
                                     display: 'block',
                                     fontSize: '14px',
                                     fontWeight: '600',
-                                    color: '#2c3e50',
+                                    color: 'var(--brand-dark)',
                                     marginBottom: '5px'
                                 }}>Account Status</label>
                                 <select 
@@ -754,7 +754,7 @@ export default function TeacherProfile() {
                                     style={{
                                         width: '100%',
                                         padding: '10px 15px',
-                                        border: '2px solid #e0e6ed',
+                                        border: '2px solid var(--border)',
                                         borderRadius: '8px',
                                         fontSize: '14px',
                                         transition: 'all 0.3s',
@@ -771,7 +771,7 @@ export default function TeacherProfile() {
                                     display: 'block',
                                     fontSize: '14px',
                                     fontWeight: '600',
-                                    color: '#2c3e50',
+                                    color: 'var(--brand-dark)',
                                     marginBottom: '5px'
                                 }}>Role</label>
                                 <select 
@@ -781,11 +781,11 @@ export default function TeacherProfile() {
                                     style={{
                                         width: '100%',
                                         padding: '10px 15px',
-                                        border: '2px solid #e0e6ed',
+                                        border: '2px solid var(--border)',
                                         borderRadius: '8px',
                                         fontSize: '14px',
                                         transition: 'all 0.3s',
-                                        background: '#f8f9fa',
+                                        background: 'var(--surface)',
                                         cursor: 'not-allowed'
                                     }}
                                 >
@@ -800,7 +800,7 @@ export default function TeacherProfile() {
                         gap: '10px',
                         marginTop: '25px',
                         paddingTop: '20px',
-                        borderTop: '1px solid #e0e6ed'
+                        borderTop: '1px solid var(--border)'
                     }}>
                         <button 
                             type="submit" 
@@ -816,7 +816,7 @@ export default function TeacherProfile() {
                                 alignItems: 'center',
                                 gap: '8px',
                                 fontSize: '14px',
-                                background: '#1a237e',
+                                background: 'var(--brand-primary)',
                                 color: 'white'
                             }}
                             disabled={saving}
@@ -828,7 +828,7 @@ export default function TeacherProfile() {
                             className="btn btn-outline"
                             style={{
                                 padding: '10px 20px',
-                                border: '2px solid #e0e6ed',
+                                border: '2px solid var(--border)',
                                 borderRadius: '8px',
                                 fontWeight: '600',
                                 cursor: 'pointer',
@@ -838,7 +838,7 @@ export default function TeacherProfile() {
                                 gap: '8px',
                                 fontSize: '14px',
                                 background: 'transparent',
-                                color: '#2c3e50'
+                                color: 'var(--brand-dark)'
                             }}
                             onClick={handleCancel}
                         >
@@ -862,7 +862,7 @@ export default function TeacherProfile() {
                     transition: all 0.3s;
                 }
                 .profile-card:hover {
-                    box-shadow: 0 15px 35px rgba(0,0,0,0.12);
+                    box-shadow: 0 15px 35px color-mix(in srgb, var(--text) 12%, transparent);
                 }
                 .profile-avatar .upload-overlay {
                     opacity: 0;
@@ -872,17 +872,17 @@ export default function TeacherProfile() {
                     opacity: 1;
                 }
                 .btn-primary:hover {
-                    background: #0d1445 !important;
+                    background: var(--navy-800) !important;
                     transform: translateY(-2px);
-                    box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+                    box-shadow: 0 10px 25px color-mix(in srgb, var(--text) 10%, transparent);
                 }
                 .btn-outline:hover {
-                    border-color: #1a237e;
-                    color: #1a237e;
+                    border-color: var(--border);
+                    color: var(--brand-primary);
                 }
                 input:focus, select:focus, textarea:focus {
                     outline: none;
-                    border-color: #1a237e !important;
+                    border-color: var(--border) !important;
                 }
                 @media (max-width: 768px) {
                     .profile-header {

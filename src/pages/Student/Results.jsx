@@ -231,20 +231,20 @@ export default function StudentResults() {
                     font-weight: 700;
                 }
                 .grade-badge.EE {
-                    background: #d4edda;
-                    color: #155724;
+                    background: var(--surface-subtle);
+                    color: var(--success);
                 }
                 .grade-badge.ME {
-                    background: #d1ecf1;
-                    color: #0c5460;
+                    background: var(--surface-subtle);
+                    color: var(--brand-primary);
                 }
                 .grade-badge.AE {
-                    background: #fff3cd;
-                    color: #856404;
+                    background: var(--surface-subtle);
+                    color: var(--warning);
                 }
                 .grade-badge.BE {
-                    background: #f8d7da;
-                    color: #721c24;
+                    background: var(--surface-subtle);
+                    color: var(--danger);
                 }
                 .subject-score {
                     padding: 8px 12px;
@@ -583,8 +583,8 @@ export default function StudentResults() {
                                                         borderRadius: '20px',
                                                         fontSize: '11px',
                                                         fontWeight: '600',
-                                                        background: result.status === 'published' ? '#d4edda' : '#fff3cd',
-                                                        color: result.status === 'published' ? '#155724' : '#856404'
+                                                        background: result.status === 'published' ? 'var(--surface-subtle)' : 'var(--surface-subtle)',
+                                                        color: result.status === 'published' ? 'var(--success)' : 'var(--warning)'
                                                     }}>
                                                         {result.status ? result.status.charAt(0).toUpperCase() + result.status.slice(1) : 'Pending'}
                                                     </span>
@@ -605,13 +605,13 @@ export default function StudentResults() {
                 <div style={{
                     marginTop: '30px',
                     padding: '20px',
-                    background: '#fff3e0',
+                    background: 'var(--surface-subtle)',
                     borderRadius: '12px',
-                    border: '2px dashed #ff9800',
+                    border: '2px dashed var(--border)',
                     textAlign: 'center'
                 }}>
-                    <i className="fas fa-exclamation-triangle" style={{ fontSize: '24px', color: '#e65100', marginBottom: '10px', display: 'block' }}></i>
-                    <p style={{ margin: '0', fontSize: '14px', color: '#e65100', fontWeight: '600' }}>
+                    <i className="fas fa-exclamation-triangle" style={{ fontSize: '24px', color: 'var(--warning)', marginBottom: '10px', display: 'block' }}></i>
+                    <p style={{ margin: '0', fontSize: '14px', color: 'var(--warning)', fontWeight: '600' }}>
                         This is a computer-generated document. It is not official unless signed and stamped by the school.
                     </p>
                     <div style={{ 
@@ -622,30 +622,30 @@ export default function StudentResults() {
                         flexWrap: 'wrap'
                     }}>
                         <div style={{ textAlign: 'center' }}>
-                            <div style={{ borderTop: '2px solid #333', width: '150px', marginTop: '20px' }}></div>
-                            <p style={{ margin: '5px 0 0', fontSize: '12px', color: '#666' }}>Signature</p>
+                            <div style={{ borderTop: '2px solid var(--border)', width: '150px', marginTop: '20px' }}></div>
+                            <p style={{ margin: '5px 0 0', fontSize: '12px', color: 'var(--text-secondary)' }}>Signature</p>
                         </div>
                         <div style={{ textAlign: 'center' }}>
-                            <div style={{ borderTop: '2px solid #333', width: '150px', marginTop: '20px' }}></div>
-                            <p style={{ margin: '5px 0 0', fontSize: '12px', color: '#666' }}>Date</p>
+                            <div style={{ borderTop: '2px solid var(--border)', width: '150px', marginTop: '20px' }}></div>
+                            <p style={{ margin: '5px 0 0', fontSize: '12px', color: 'var(--text-secondary)' }}>Date</p>
                         </div>
                         <div style={{ textAlign: 'center' }}>
-                            <div style={{ 
-                                border: '2px solid #333', 
-                                width: '80px', 
-                                height: '80px', 
-                                margin: '0 auto', 
+                            <div style={{
+                                border: '2px solid var(--border)',
+                                width: '80px',
+                                height: '80px',
+                                margin: '0 auto',
                                 borderRadius: '4px',
                                 display: 'flex',
                                 alignItems: 'center',
                                 justifyContent: 'center',
                                 fontSize: '12px',
-                                color: '#666',
+                                color: 'var(--text-secondary)',
                                 fontWeight: '600'
                             }}>
                                 SCHOOL<br/>STAMP
                             </div>
-                            <p style={{ margin: '5px 0 0', fontSize: '12px', color: '#666' }}>School Stamp</p>
+                            <p style={{ margin: '5px 0 0', fontSize: '12px', color: 'var(--text-secondary)' }}>School Stamp</p>
                         </div>
                     </div>
                 </div>

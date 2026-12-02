@@ -25,12 +25,12 @@ const STATUSES = ['Open', 'Under review', 'Resolved'];
 const isoDate = () => new Date().toISOString().slice(0, 10);
 
 const inputStyle = {
-    width: '100%', padding: '10px 12px', border: '1px solid #d7deea',
-    borderRadius: 8, background: '#fff', color: '#182230', fontSize: 14,
+    width: '100%', padding: '10px 12px', border: '1px solid var(--surface-subtle)',
+    borderRadius: 8, background: 'var(--border)', color: 'var(--border)', fontSize: 14,
 };
-const buttonStyle = (color = '#1a237e') => ({
+const buttonStyle = (color = 'var(--brand-primary)') => ({
     border: 0, borderRadius: 8, padding: '10px 14px', background: color,
-    color: '#fff', fontWeight: 700, cursor: 'pointer',
+    color: 'var(--surface)', fontWeight: 700, cursor: 'pointer',
 });
 
 export default function Discipline() {
@@ -303,7 +303,7 @@ export default function Discipline() {
     if (!isAdmin) {
         return (
             <Layout title="Discipline">
-                <div role="alert" style={{ background: '#fff', borderRadius: 12, padding: 24 }}>
+                <div role="alert" style={{ background: 'var(--surface)', borderRadius: 12, padding: 24 }}>
                     Administrator access is required to view or manage student discipline records.
                 </div>
             </Layout>
@@ -314,35 +314,35 @@ export default function Discipline() {
         <Layout title="Discipline">
             <style>{`
                 .discipline-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin:0 0 22px}
-                .discipline-card{background:#fff;padding:18px;border-radius:12px;box-shadow:0 2px 10px #172b4d12}
-                .discipline-card small{display:block;color:#64748b;text-transform:uppercase;font-size:11px;font-weight:700;letter-spacing:.05em}
-                .discipline-card strong{display:block;color:#172554;font-size:26px;margin-top:6px}
-                .discipline-form,.discipline-table{background:#fff;padding:20px;border-radius:12px;box-shadow:0 2px 10px #172b4d12;margin-bottom:20px}
+                .discipline-card{background:var(--surface);padding:18px;border-radius:12px;box-shadow:0 2px 10px color-mix(in srgb, var(--navy-800) 7%, transparent)}
+                .discipline-card small{display:block;color:var(--text-secondary);text-transform:uppercase;font-size:11px;font-weight:700;letter-spacing:.05em}
+                .discipline-card strong{display:block;color:var(--brand-dark);font-size:26px;margin-top:6px}
+                .discipline-form,.discipline-table{background:var(--surface);padding:20px;border-radius:12px;box-shadow:0 2px 10px color-mix(in srgb, var(--navy-800) 7%, transparent);margin-bottom:20px}
                 .discipline-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px}
-                .discipline-fields label{display:grid;gap:6px;color:#334155;font-weight:600;font-size:13px}
+                .discipline-fields label{display:grid;gap:6px;color:var(--text-secondary);font-weight:600;font-size:13px}
                 .discipline-fields textarea{min-height:88px;resize:vertical}
                 .discipline-scroll{overflow:auto}
                 .discipline-scroll table{width:100%;border-collapse:collapse;min-width:850px}
-                .discipline-scroll th,.discipline-scroll td{padding:11px 9px;border-bottom:1px solid #e8edf4;text-align:left;vertical-align:top;font-size:13px}
-                .discipline-scroll th{font-size:11px;color:#64748b;text-transform:uppercase}
+                .discipline-scroll th,.discipline-scroll td{padding:11px 9px;border-bottom:1px solid var(--border);text-align:left;vertical-align:top;font-size:13px}
+                .discipline-scroll th{font-size:11px;color:var(--text-secondary);text-transform:uppercase}
                 @media(max-width:640px){.discipline-form,.discipline-table{padding:14px}}
             `}</style>
             <section className="discipline-grid" aria-label="Discipline statistics">
                 {[
-                    ['Cases in view', stats.total, '#172554'],
-                    ['Open', stats.open, '#b45309'],
-                    ['Resolved', stats.resolved, '#15803d'],
-                    ['High / Critical', stats.serious, '#b91c1c'],
+                    ['Cases in view', stats.total, 'var(--brand-dark)'],
+                    ['Open', stats.open, 'var(--warning)'],
+                    ['Resolved', stats.resolved, 'var(--success)'],
+                    ['High / Critical', stats.serious, 'var(--danger)'],
                 ].map(([label, value, color]) => (
                     <div className="discipline-card" key={label}><small>{label}</small><strong style={{ color }}>{value}</strong></div>
                 ))}
             </section>
 
-            {error && <div role="alert" style={{ background: '#fee2e2', color: '#991b1b', padding: 12, borderRadius: 8, marginBottom: 16 }}>{error}</div>}
-            {notice && <div role="status" style={{ background: '#dcfce7', color: '#166534', padding: 12, borderRadius: 8, marginBottom: 16 }}>{notice}</div>}
+            {error && <div role="alert" style={{ background: 'var(--surface-subtle)', color: 'var(--danger)', padding: 12, borderRadius: 8, marginBottom: 16 }}>{error}</div>}
+            {notice && <div role="status" style={{ background: 'var(--surface-subtle)', color: 'var(--success)', padding: 12, borderRadius: 8, marginBottom: 16 }}>{notice}</div>}
 
             <form className="discipline-form" onSubmit={saveRecord}>
-                <h2 style={{ marginTop: 0, color: '#172554' }}>Record an incident</h2>
+                <h2 style={{ marginTop: 0, color: 'var(--brand-dark)' }}>Record an incident</h2>
                 <div className="discipline-fields">
                     <label style={{ gridColumn: '1 / -1' }}>Student (admission number first)
                         <StudentPicker
@@ -381,14 +381,14 @@ export default function Discipline() {
                 </div>
                 <div style={{ display: 'flex', gap: 12, alignItems: 'center', marginTop: 16, flexWrap: 'wrap' }}>
                     <button type="submit" style={buttonStyle()} disabled={saving}>{saving ? 'Saving…' : 'Save record'}</button>
-                    <span style={{ color: '#64748b', fontSize: 12 }}>Incident details are kept in the school record and are not included in SMS messages.</span>
+                    <span style={{ color: 'var(--text-secondary)', fontSize: 12 }}>Incident details are kept in the school record and are not included in SMS messages.</span>
                 </div>
             </form>
 
             <section className="discipline-table">
                 <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'center', flexWrap: 'wrap', marginBottom: 14 }}>
-                    <h2 style={{ margin: 0, color: '#172554' }}>Records & reports</h2>
-                    <button type="button" style={buttonStyle('#166534')} onClick={exportReport}>Export PDF</button>
+                    <h2 style={{ margin: 0, color: 'var(--brand-dark)' }}>Records & reports</h2>
+                    <button type="button" style={buttonStyle('var(--success)')} onClick={exportReport}>Export PDF</button>
                 </div>
                 <div className="discipline-fields" style={{ marginBottom: 16 }}>
                     <label>Search
@@ -412,14 +412,14 @@ export default function Discipline() {
                     <label>From date<input type="date" style={inputStyle} value={fromDate} onChange={(event) => setFromDate(event.target.value)} /></label>
                     <label>To date<input type="date" style={inputStyle} value={toDate} onChange={(event) => setToDate(event.target.value)} /></label>
                 </div>
-                {records.length >= 2000 && <p role="status" style={{ color: '#9a3412' }}>Showing the 2,000 most recently loaded records. Narrow the date range to export a smaller report.</p>}
+                {records.length >= 2000 && <p role="status" style={{ color: 'var(--warning)' }}>Showing the 2,000 most recently loaded records. Narrow the date range to export a smaller report.</p>}
                 <div className="discipline-scroll">
                     <table>
                         <thead><tr>{['Date', 'Student', 'Class', 'Incident', 'Severity', 'Status', 'Parent', 'Actions'].map((label) => <th key={label}>{label}</th>)}</tr></thead>
                         <tbody>{filteredRecords.map((record) => (
                             <tr key={record.id}>
                                 <td>{record.incidentDate}</td>
-                                <td><strong>{record.studentName}</strong><br /><span style={{ color: '#64748b' }}>{record.admissionNumber}</span></td>
+                                <td><strong>{record.studentName}</strong><br /><span style={{ color: 'var(--text-secondary)' }}>{record.admissionNumber}</span></td>
                                 <td>{record.className || '—'}</td>
                                 <td><strong>{record.category}</strong><br />{record.summary}</td>
                                 <td>{record.severity}</td>
@@ -429,11 +429,11 @@ export default function Discipline() {
                                     </select>
                                 </td>
                                 <td>{record.parentNotified ? 'Contacted' : 'Not contacted'}</td>
-                                <td><button type="button" style={buttonStyle('#0f766e')} disabled={sendingId === record.id} onClick={() => notifyParent(record)}>{sendingId === record.id ? 'Sending…' : 'SMS parent'}</button></td>
+                                <td><button type="button" style={buttonStyle('var(--brand-primary)')} disabled={sendingId === record.id} onClick={() => notifyParent(record)}>{sendingId === record.id ? 'Sending…' : 'SMS parent'}</button></td>
                             </tr>
                         ))}</tbody>
                     </table>
-                    {!filteredRecords.length && <p style={{ color: '#64748b', textAlign: 'center', padding: 24 }}>No discipline records match these filters.</p>}
+                    {!filteredRecords.length && <p style={{ color: 'var(--text-secondary)', textAlign: 'center', padding: 24 }}>No discipline records match these filters.</p>}
                 </div>
             </section>
         </Layout>

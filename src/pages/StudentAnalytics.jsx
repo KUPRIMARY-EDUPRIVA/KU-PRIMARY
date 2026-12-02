@@ -11,7 +11,7 @@ import {
 } from 'recharts';
 import { LEVEL_ORDER, getLevelDisplayName } from '../utils/constants';
 
-const COLORS = ['#0088FE', '#00C49F', '#FFBB28', '#FF8042', '#8884D8', '#82CA9D'];
+const COLORS = ['var(--brand-primary)', 'var(--brand-primary)', 'var(--brand-primary)', 'var(--brand-primary)', 'var(--brand-primary)', 'var(--brand-primary)'];
 
 export default function StudentAnalytics() {
     const { userData } = useAuth();
@@ -121,7 +121,7 @@ export default function StudentAnalytics() {
                                     <XAxis dataKey="name" tick={{fontSize: 12}} />
                                     <YAxis allowDecimals={false} />
                                     <RechartsTooltip />
-                                    <Bar dataKey="count" fill="#4f46e5" radius={[4, 4, 0, 0]} />
+                                    <Bar dataKey="count" fill="var(--brand-primary)" radius={[4, 4, 0, 0]} />
                                 </BarChart>
                             </ResponsiveContainer>
                         </div>
@@ -133,7 +133,7 @@ export default function StudentAnalytics() {
                         <div style={{ height: '300px' }}>
                             <ResponsiveContainer width="100%" height="100%">
                                 <PieChart>
-                                    <Pie data={genderDistribution} cx="50%" cy="50%" outerRadius={100} fill="#8884d8" dataKey="value" label>
+                                    <Pie data={genderDistribution} cx="50%" cy="50%" outerRadius={100} fill="var(--surface-muted)" dataKey="value" label>
                                         {genderDistribution.map((entry, index) => (
                                             <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
                                         ))}
@@ -151,13 +151,13 @@ export default function StudentAnalytics() {
                         <div style={{ height: '300px' }}>
                             <ResponsiveContainer width="100%" height="100%">
                                 <PieChart>
-                                    <Pie data={feeStatusData} cx="50%" cy="50%" innerRadius={60} outerRadius={100} fill="#82ca9d" dataKey="value" label>
+                                    <Pie data={feeStatusData} cx="50%" cy="50%" innerRadius={60} outerRadius={100} fill="var(--text-muted)" dataKey="value" label>
                                         {feeStatusData.map((entry, index) => {
-                                            let color = '#8884d8';
-                                            if (entry.name === 'Fully Paid') color = '#10b981';
-                                            if (entry.name === 'Partial Payment') color = '#f59e0b';
-                                            if (entry.name === 'Pending / Unpaid') color = '#ef4444';
-                                            if (entry.name === 'No Invoices') color = '#9ca3af';
+                                            let color = 'var(--surface-muted)';
+                                            if (entry.name === 'Fully Paid') color = 'var(--success)';
+                                            if (entry.name === 'Partial Payment') color = 'var(--warning)';
+                                            if (entry.name === 'Pending / Unpaid') color = 'var(--danger)';
+                                            if (entry.name === 'No Invoices') color = 'var(--text-muted)';
                                             return <Cell key={`cell-${index}`} fill={color} />;
                                         })}
                                     </Pie>
@@ -178,7 +178,7 @@ export default function StudentAnalytics() {
                                     <XAxis dataKey="year" />
                                     <YAxis allowDecimals={false} />
                                     <RechartsTooltip />
-                                    <Line type="monotone" dataKey="admissions" stroke="#8b5cf6" strokeWidth={3} dot={{ r: 6 }} />
+                                    <Line type="monotone" dataKey="admissions" stroke="var(--brand-primary)" strokeWidth={3} dot={{ r: 6 }} />
                                 </LineChart>
                             </ResponsiveContainer>
                         </div>

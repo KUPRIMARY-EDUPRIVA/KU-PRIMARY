@@ -6,6 +6,10 @@ const TABLES = {
     student_scores: 'edupriva_student_scores',
     students: 'edupriva_students',
     teachers: 'edupriva_teachers',
+    invoices: 'edupriva_invoices',
+    fee_transactions: 'edupriva_fee_transactions',
+    mpesa_pending_transactions: 'edupriva_mpesa_pending_transactions',
+    student_balances: 'edupriva_student_balances',
 };
 const PAGE_SIZE = 500;
 

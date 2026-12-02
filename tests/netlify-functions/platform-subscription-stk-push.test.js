@@ -3,8 +3,8 @@ const test = require("node:test");
 const {
   _test,
   handler,
-} = require("./platform-subscription-stk-push");
-const { authorizeSchoolBilling } = require("./_lib/platformBilling");
+} = require("../../netlify/functions/platform-subscription-stk-push");
+const { authorizeSchoolBilling } = require("../../netlify/functions/_lib/platformBilling");
 
 const requestId = "c1583afe-1674-4f4a-9b35-949ec00883c2";
 const billingEnv = {

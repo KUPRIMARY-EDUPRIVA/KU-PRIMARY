@@ -5,7 +5,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
 
-const { _test } = require("./generate-attendance-pdf");
+const { _test } = require("../../netlify/functions/generate-attendance-pdf");
 
 function response(data, status = 200) {
   return {
@@ -104,6 +104,9 @@ test("attendance PDF authorization rejects another class and student roles", asy
 });
 
 test("attendance PDF function no longer initializes or queries Firebase", () => {
-  const source = fs.readFileSync(path.join(__dirname, "generate-attendance-pdf.js"), "utf8");
+  const source = fs.readFileSync(
+    path.join(__dirname, "../../netlify/functions/generate-attendance-pdf.js"),
+    "utf8",
+  );
   assert.doesNotMatch(source, /firebase-admin|firebase\/(app|auth|firestore)/);
 });

@@ -19,13 +19,13 @@ import { loadStudentRoster } from '../services/studentRosterService';
 // ---------- constants ----------
 const LEVEL_ORDER = ['pre-primary', 'lower-primary', 'upper-primary', 'junior-school', 'senior-school'];
 const LEVEL_COLORS = {
-    'pre-primary':    '#f59e0b',
-    'lower-primary':  '#3b82f6',
-    'upper-primary':  '#8b5cf6',
-    'junior-school':  '#ec4899',
-    'senior-school':  '#10b981'
+    'pre-primary':    'var(--warning)',
+    'lower-primary':  'var(--brand-primary)',
+    'upper-primary':  'var(--brand-primary)',
+    'junior-school':  'var(--brand-primary)',
+    'senior-school':  'var(--success)'
 };
-const CHART_COLORS = ['#4f46e5', '#3b82f6', '#10b981', '#f59e0b', '#ec4899', '#8b5cf6', '#14b8a6'];
+const CHART_COLORS = ['var(--brand-primary)', 'var(--brand-primary)', 'var(--brand-primary)', 'var(--brand-primary)', 'var(--brand-primary)', 'var(--brand-primary)', 'var(--brand-primary)'];
 
 const TERMS = ['Term 1', 'Term 2', 'Term 3'];
 const currentYear = new Date().getFullYear();
@@ -284,7 +284,7 @@ export default function Reports() {
                 name: LEVEL_DISPLAY_NAMES[level] || level,
                 averageScore: entry.scores.length ? Number(mean(entry.scores).toFixed(1)) : 0,
                 studentsCount: entry.students.size,
-                color: LEVEL_COLORS[level] || '#4f46e5',
+                color: LEVEL_COLORS[level] || 'var(--brand-primary)',
                 hasData: entry.scores.length > 0
             };
         });
@@ -689,10 +689,10 @@ export default function Reports() {
                                 <div className="rp-chart-body">
                                     <ResponsiveContainer width="100%" height="100%">
                                         <BarChart data={levelChartData} margin={{ top: 10, right: 10, left: -20, bottom: 25 }}>
-                                            <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
+                                            <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--surface-subtle)" />
                                             <XAxis dataKey="name" angle={-15} textAnchor="end" tick={{ fontSize: 11 }} />
                                             <YAxis domain={[0, 100]} tick={{ fontSize: 11 }} />
-                                            <Tooltip contentStyle={{ borderRadius: 12, border: 'none', boxShadow: '0 10px 25px rgba(0,0,0,0.1)' }} />
+                                            <Tooltip contentStyle={{ borderRadius: 12, border: 'none', boxShadow: '0 10px 25px color-mix(in srgb, var(--text) 10%, transparent)' }} />
                                             <Bar dataKey="averageScore" radius={[8, 8, 0, 0]} name="Average (%)">
                                                 {levelChartData.map((d, i) => <Cell key={i} fill={d.color} />)}
                                             </Bar>
@@ -719,11 +719,11 @@ export default function Reports() {
                                 <div className="rp-chart-body">
                                     <ResponsiveContainer width="100%" height="100%">
                                         <BarChart data={subjectChartData} layout="vertical" margin={{ top: 10, right: 20, left: 40, bottom: 10 }}>
-                                            <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="#e2e8f0" />
+                                            <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="var(--surface-subtle)" />
                                             <XAxis type="number" domain={[0, 100]} tick={{ fontSize: 11 }} />
                                             <YAxis type="category" dataKey="subject" tick={{ fontSize: 11 }} width={120} />
-                                            <Tooltip contentStyle={{ borderRadius: 12, border: 'none', boxShadow: '0 10px 25px rgba(0,0,0,0.1)' }} />
-                                            <Bar dataKey="average" fill="#10b981" radius={[0, 8, 8, 0]} name="Average (%)" />
+                                            <Tooltip contentStyle={{ borderRadius: 12, border: 'none', boxShadow: '0 10px 25px color-mix(in srgb, var(--text) 10%, transparent)' }} />
+                                            <Bar dataKey="average" fill="var(--success)" radius={[0, 8, 8, 0]} name="Average (%)" />
                                         </BarChart>
                                     </ResponsiveContainer>
                                 </div>
@@ -750,11 +750,11 @@ export default function Reports() {
                                 <div className="rp-chart-body">
                                     <ResponsiveContainer width="100%" height="100%">
                                         <LineChart data={trendData} margin={{ top: 10, right: 20, left: -20, bottom: 5 }}>
-                                            <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
+                                            <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--surface-subtle)" />
                                             <XAxis dataKey="term" tick={{ fontSize: 11 }} />
                                             <YAxis domain={[0, 100]} tick={{ fontSize: 11 }} />
-                                            <Tooltip contentStyle={{ borderRadius: 12, border: 'none', boxShadow: '0 10px 25px rgba(0,0,0,0.1)' }} />
-                                            <Line type="monotone" dataKey="average" stroke="#4f46e5" strokeWidth={3} dot={{ r: 6, fill: '#4f46e5' }} name="Average (%)" />
+                                            <Tooltip contentStyle={{ borderRadius: 12, border: 'none', boxShadow: '0 10px 25px color-mix(in srgb, var(--text) 10%, transparent)' }} />
+                                            <Line type="monotone" dataKey="average" stroke="var(--brand-primary)" strokeWidth={3} dot={{ r: 6, fill: 'var(--brand-primary)' }} name="Average (%)" />
                                         </LineChart>
                                     </ResponsiveContainer>
                                 </div>
@@ -792,7 +792,7 @@ export default function Reports() {
                                                     <Cell key={i} fill={CHART_COLORS[i % CHART_COLORS.length]} />
                                                 ))}
                                             </Pie>
-                                            <Tooltip contentStyle={{ borderRadius: 12, border: 'none', boxShadow: '0 10px 25px rgba(0,0,0,0.1)' }} />
+                                            <Tooltip contentStyle={{ borderRadius: 12, border: 'none', boxShadow: '0 10px 25px color-mix(in srgb, var(--text) 10%, transparent)' }} />
                                             <Legend wrapperStyle={{ fontSize: 11 }} />
                                         </PieChart>
                                     </ResponsiveContainer>
@@ -936,7 +936,7 @@ const RP_STYLES = `
 .rp-page { padding: 0; }
 .rp-page-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 20px; flex-wrap: wrap; margin-bottom: 20px; }
 .rp-header-badges { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-.rp-badge-primary { padding: 4px 12px; background: #eef2ff; color: var(--primary); font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; border-radius: 20px; border: 1px solid #c7d2fe; }
+.rp-badge-primary { padding: 4px 12px; background: var(--surface-subtle); color: var(--primary); font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; border-radius: 20px; border: 1px solid var(--border); }
 .rp-header-sub { font-size: 12px; color: var(--gray); font-weight: 500; }
 .rp-page-title { font-size: 26px; font-weight: 700; color: var(--secondary); margin: 6px 0 4px; }
 .rp-page-sub { font-size: 14px; color: var(--gray); margin: 0; }
@@ -944,9 +944,9 @@ const RP_STYLES = `
 .rp-header-actions .btn { padding: 10px 18px; font-size: 13px; }
 
 .rp-feedback { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-radius: 10px; font-size: 13px; font-weight: 500; margin-bottom: 16px; border: 1px solid; }
-.rp-feedback-success { background: #f0fdf4; border-color: #a7f3d0; color: #166534; }
-.rp-feedback-error { background: #fef2f2; border-color: #fecaca; color: #991b1b; }
-.rp-feedback-warning { background: #fffbeb; border-color: #fde68a; color: #92400e; }
+.rp-feedback-success { background: var(--surface-subtle); border-color: var(--border); color: var(--success); }
+.rp-feedback-error { background: var(--surface); border-color: var(--border); color: var(--danger); }
+.rp-feedback-warning { background: var(--surface-subtle); border-color: var(--border); color: var(--warning); }
 
 .rp-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)) auto; gap: 14px; background: white; border: 1px solid var(--border); border-radius: 14px; padding: 16px; margin-bottom: 20px; align-items: end; }
 .rp-filter-group { display: flex; flex-direction: column; gap: 6px; }
@@ -955,7 +955,7 @@ const RP_STYLES = `
 .rp-filter-group select:focus { outline: none; border-color: var(--primary); }
 .rp-clear-btn { align-self: end; padding: 9px 16px; font-size: 13px; }
 
-.rp-empty-banner { display: flex; gap: 12px; padding: 16px 20px; background: #fffbeb; border: 1px solid #fde68a; border-radius: 12px; color: #92400e; margin-bottom: 20px; }
+.rp-empty-banner { display: flex; gap: 12px; padding: 16px 20px; background: var(--surface-subtle); border: 1px solid var(--border); border-radius: 12px; color: var(--warning); margin-bottom: 20px; }
 .rp-empty-banner i { font-size: 20px; margin-top: 2px; }
 .rp-empty-banner strong { font-size: 14px; display: block; margin-bottom: 4px; }
 .rp-empty-banner p { margin: 0; font-size: 13px; }
@@ -964,7 +964,7 @@ const RP_STYLES = `
 
 .rp-branded-header { display: none; }
 @media print {
-    .rp-branded-header { display: flex !important; justify-content: space-between; align-items: center; gap: 20px; border-bottom: 2px solid #1e293b; padding-bottom: 16px; margin-bottom: 20px; flex-wrap: wrap; }
+    .rp-branded-header { display: flex !important; justify-content: space-between; align-items: center; gap: 20px; border-bottom: 2px solid var(--border); padding-bottom: 16px; margin-bottom: 20px; flex-wrap: wrap; }
 }
 
 .rp-kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
@@ -974,17 +974,17 @@ const RP_STYLES = `
 .rp-kpi-value { font-size: 28px; font-weight: 800; color: var(--secondary); margin: 6px 0 3px; line-height: 1.1; }
 .rp-kpi-sub { font-size: 12px; color: var(--gray); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rp-kpi-icon { width: 54px; height: 54px; border-radius: 16px; display: flex; align-items: center; justify-content: center; font-size: 22px; flex-shrink: 0; }
-.rp-kpi-icon.tone-indigo  { background: #eef2ff; color: #4f46e5; }
-.rp-kpi-icon.tone-emerald { background: #ecfdf5; color: #059669; }
-.rp-kpi-icon.tone-purple  { background: #faf5ff; color: #7c3aed; }
-.rp-kpi-icon.tone-amber   { background: #fffbeb; color: #d97706; }
+.rp-kpi-icon.tone-indigo  { background: var(--surface-subtle); color: var(--brand-primary); }
+.rp-kpi-icon.tone-emerald { background: var(--surface-subtle); color: var(--success); }
+.rp-kpi-icon.tone-purple  { background: var(--surface); color: var(--brand-primary); }
+.rp-kpi-icon.tone-amber   { background: var(--surface-subtle); color: var(--warning); }
 
-.rp-highlight { background: #4f46e5; color: white; border-radius: 16px; padding: 22px 26px; display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; box-shadow: var(--shadow-lg); }
+.rp-highlight { background: var(--brand-primary); color: white; border-radius: 16px; padding: 22px 26px; display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; box-shadow: var(--shadow-lg); }
 .rp-highlight-left { display: flex; align-items: center; gap: 16px; }
-.rp-highlight-icon { width: 54px; height: 54px; border-radius: 16px; background: rgba(255,255,255,0.2); display: flex; align-items: center; justify-content: center; font-size: 22px; flex-shrink: 0; }
-.rp-highlight-label { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: rgba(255,255,255,0.8); }
+.rp-highlight-icon { width: 54px; height: 54px; border-radius: 16px; background: color-mix(in srgb, var(--surface) 20%, transparent); display: flex; align-items: center; justify-content: center; font-size: 22px; flex-shrink: 0; }
+.rp-highlight-label { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: color-mix(in srgb, var(--surface) 80%, transparent); }
 .rp-highlight-title { font-size: 22px; font-weight: 800; margin-top: 3px; }
-.rp-highlight-sub { font-size: 12px; color: rgba(255,255,255,0.85); margin-top: 3px; }
+.rp-highlight-sub { font-size: 12px; color: color-mix(in srgb, var(--surface) 85%, transparent); margin-top: 3px; }
 .rp-highlight-right { text-align: right; }
 .rp-highlight-value { font-size: 30px; font-weight: 800; margin-top: 2px; }
 
@@ -998,42 +998,42 @@ const RP_STYLES = `
 .rp-chart-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 16px; }
 .rp-chart-header h3 { font-size: 15px; font-weight: 700; color: var(--secondary); margin: 0; }
 .rp-chart-sub { font-size: 11px; color: var(--gray); margin: 2px 0 0; }
-.rp-chart-badge { padding: 4px 12px; background: #f1f5f9; color: var(--secondary); font-size: 11px; font-weight: 700; border-radius: 8px; white-space: nowrap; }
+.rp-chart-badge { padding: 4px 12px; background: var(--surface-subtle); color: var(--secondary); font-size: 11px; font-weight: 700; border-radius: 8px; white-space: nowrap; }
 .rp-chart-body { height: 300px; width: 100%; }
-.rp-chart-empty { height: 300px; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #94a3b8; gap: 10px; }
-.rp-chart-empty i { font-size: 40px; color: #cbd5e1; }
+.rp-chart-empty { height: 300px; display: flex; flex-direction: column; align-items: center; justify-content: center; color: var(--text-muted); gap: 10px; }
+.rp-chart-empty i { font-size: 40px; color: var(--surface-muted); }
 .rp-chart-empty p { font-size: 13px; margin: 0; }
 
 .rp-card { background: white; border: 1px solid var(--border); border-radius: 16px; box-shadow: var(--shadow); overflow: hidden; }
-.rp-card-header { padding: 20px 22px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; background: #f8fafc; }
+.rp-card-header { padding: 20px 22px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; background: var(--surface); }
 .rp-card-header h3 { font-size: 15px; font-weight: 700; color: var(--secondary); margin: 0; }
 .rp-card-sub { font-size: 11px; color: var(--gray); margin: 2px 0 0; }
 .rp-table-wrap { overflow-x: auto; }
 .rp-table { width: 100%; border-collapse: collapse; font-size: 13px; }
-.rp-table thead th { background: #f1f5f9; color: var(--gray); padding: 12px 16px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; text-align: left; border-bottom: 1px solid var(--border); }
+.rp-table thead th { background: var(--surface-subtle); color: var(--gray); padding: 12px 16px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; text-align: left; border-bottom: 1px solid var(--border); }
 .rp-table tbody td { padding: 13px 16px; border-bottom: 1px solid var(--border); vertical-align: middle; }
 .rp-table tbody tr:last-child td { border-bottom: none; }
-.rp-table tbody tr:hover td { background: #f8fafc; }
+.rp-table tbody tr:hover td { background: var(--surface); }
 .rp-bold { font-weight: 700; }
 .rp-primary { color: var(--primary); }
 .rp-muted { color: var(--gray); font-size: 12px; }
 .rp-mono { font-family: 'Courier New', monospace; font-size: 12px; color: var(--secondary); }
 .rp-center { text-align: center !important; }
 .rp-capitalize { text-transform: capitalize; }
-.rp-table-footer { padding: 12px 22px; background: #f8fafc; font-size: 12px; color: var(--gray); text-align: center; border-top: 1px solid var(--border); }
+.rp-table-footer { padding: 12px 22px; background: var(--surface); font-size: 12px; color: var(--gray); text-align: center; border-top: 1px solid var(--border); }
 
 .rp-rank-medal { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; border-radius: 50%; font-weight: 800; font-size: 14px; }
-.rp-rank-medal.rank-1 { background: #fef3c7; }
-.rp-rank-medal.rank-2 { background: #e2e8f0; }
-.rp-rank-medal.rank-3 { background: #ffedd5; }
+.rp-rank-medal.rank-1 { background: var(--surface-subtle); }
+.rp-rank-medal.rank-2 { background: var(--surface-subtle); }
+.rp-rank-medal.rank-3 { background: var(--surface-subtle); }
 .rp-rank-plain { font-weight: 700; color: var(--gray); }
 
 .rp-band { display: inline-block; padding: 4px 12px; border-radius: 20px; font-size: 11px; font-weight: 700; border: 1px solid; white-space: nowrap; }
-.rp-band-ee { background: #ecfdf5; color: #047857; border-color: #a7f3d0; }
-.rp-band-me { background: #eff6ff; color: #1d4ed8; border-color: #bfdbfe; }
-.rp-band-ae { background: #fffbeb; color: #b45309; border-color: #fde68a; }
-.rp-band-be { background: #fef2f2; color: #b91c1c; border-color: #fecaca; }
-.rp-band-na { background: #f1f5f9; color: #475569; border-color: #e2e8f0; }
+.rp-band-ee { background: var(--surface-subtle); color: var(--success); border-color: var(--border); }
+.rp-band-me { background: var(--surface-subtle); color: var(--brand-primary); border-color: var(--border); }
+.rp-band-ae { background: var(--surface-subtle); color: var(--warning); border-color: var(--border); }
+.rp-band-be { background: var(--surface); color: var(--danger); border-color: var(--border); }
+.rp-band-na { background: var(--surface-subtle); color: var(--text-secondary); border-color: var(--border); }
 
 .rp-empty { padding: 60px 20px; text-align: center; color: var(--gray); }
 .rp-empty i { font-size: 44px; color: var(--border); display: block; margin-bottom: 12px; }

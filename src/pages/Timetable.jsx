@@ -47,7 +47,7 @@ const TABS = [
   { id: 'settings', label: 'Settings',           icon: 'fa-cog' },
 ];
 
-const EVENT_COLORS = ['#d4a017', '#1e3a8a', '#059669', '#dc2626', '#7c3aed', '#0891b2'];
+const EVENT_COLORS = ['var(--brand-primary)', 'var(--brand-primary)', 'var(--brand-primary)', 'var(--brand-primary)', 'var(--brand-primary)', 'var(--brand-primary)'];
 
 const LEVEL_DISPLAY = {
   'pre-primary': 'Pre-Primary',
@@ -1012,7 +1012,7 @@ export default function Timetable() {
                               key={day}
                               onClick={() => !isEvent && isAdmin && openSlotEditor(day, period.id)}
                               className={`tt-cell ${slot ? colorCls : 'tt-cell-empty'} ${isEvent ? 'tt-cell-event' : ''} ${!isAdmin ? 'tt-cell-readonly' : ''}`}
-                              style={isEvent ? { borderLeft: `3px solid ${slot.eventColor || '#d4a017'}` } : {}}
+                              style={isEvent ? { borderLeft: `3px solid ${slot.eventColor || 'var(--warning)'}` } : {}}
                             >
                               {slot ? (
                                 <div className="tt-cell-inner">
@@ -1408,10 +1408,10 @@ export default function Timetable() {
             <div
               key={ev.id}
               className="tt-event-card"
-              style={{ borderLeftColor: ev.color || '#d4a017' }}
+              style={{ borderLeftColor: ev.color || 'var(--border)' }}
             >
               <div className="tt-event-card-header">
-                <div className="tt-event-color" style={{ background: ev.color || '#d4a017' }} />
+                <div className="tt-event-color" style={{ background: ev.color || 'var(--warning)' }} />
                 <div className="tt-event-card-title">{ev.title}</div>
                 <div className="tt-event-card-actions">
                   {isAdmin && (

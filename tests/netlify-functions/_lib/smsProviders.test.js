@@ -6,7 +6,7 @@ const {
   validateNumbers,
   sendWithCelcom,
   sendWithAfricaTalking,
-} = require("./smsProviders");
+} = require("../../../netlify/functions/_lib/smsProviders");
 
 test("normalizes Kenyan numbers and rejects invalid batches", () => {
   assert.deepEqual(validateNumbers(["0712345678", "+254712345678"]), ["254712345678"]);

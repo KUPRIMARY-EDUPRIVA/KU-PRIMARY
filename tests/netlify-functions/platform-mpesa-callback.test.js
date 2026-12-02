@@ -1,6 +1,6 @@
 const assert = require("node:assert/strict");
 const test = require("node:test");
-const { _test, handler } = require("./platform-mpesa-callback");
+const { _test, handler } = require("../../netlify/functions/platform-mpesa-callback");
 
 test("reads callback metadata without treating absent values as successful", () => {
   const items = [

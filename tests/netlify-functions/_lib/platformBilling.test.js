@@ -2,7 +2,7 @@
 
 const assert = require("node:assert/strict");
 const test = require("node:test");
-const { authorizePlatformAdmin } = require("./platformBilling");
+const { authorizePlatformAdmin } = require("../../../netlify/functions/_lib/platformBilling");
 
 const env = {
   SUPABASE_URL: "https://example.supabase.co",

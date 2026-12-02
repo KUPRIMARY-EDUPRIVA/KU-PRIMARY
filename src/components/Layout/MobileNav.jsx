@@ -491,7 +491,7 @@ export default function MobileNav() {
                     right: '20px',
                     background: 'white',
                     borderRadius: '12px',
-                    boxShadow: '0 10px 30px rgba(0,0,0,0.2)',
+                    boxShadow: '0 10px 30px color-mix(in srgb, var(--text) 20%, transparent)',
                     zIndex: 1001,
                     minWidth: '220px',
                     overflow: 'hidden',
@@ -568,7 +568,7 @@ export default function MobileNav() {
                     justify-content: space-around;
                     align-items: center;
                     padding: 8px 0 env(safe-area-inset-bottom);
-                    box-shadow: 0 -2px 10px rgba(0,0,0,0.08);
+                    box-shadow: 0 -2px 10px color-mix(in srgb, var(--text) 8%, transparent);
                     z-index: 1000;
                     border-top: 1px solid var(--border);
                     height: 60px;

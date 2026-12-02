@@ -1475,9 +1475,9 @@ export default function Fees() {
        Render helpers (admin)
        ========================================================= */
     const renderBalanceCard = (balance) => {
-        const statusColor = balance.status === 'paid' ? '#27ae60' :
-            balance.status === 'partial' ? '#f39c12' :
-            balance.status === 'no_invoice' ? '#95a5a6' : '#e74c3c';
+        const statusColor = balance.status === 'paid' ? 'var(--success)' :
+            balance.status === 'partial' ? 'var(--warning)' :
+            balance.status === 'no_invoice' ? 'var(--text-muted)' : 'var(--danger)';
         const statusLabel = balance.status === 'paid' ? 'Paid' :
             balance.status === 'partial' ? 'Partial' :
             balance.status === 'no_invoice' ? 'No Invoice' : 'Pending';
@@ -1485,7 +1485,7 @@ export default function Fees() {
         return (
             <div className="balance-card" key={balance.studentId} style={{
                 background: 'white', borderRadius: '12px', padding: '15px',
-                boxShadow: '0 2px 8px rgba(0,0,0,0.06)',
+                boxShadow: '0 2px 8px color-mix(in srgb, var(--text) 6%, transparent)',
                 borderLeft: `4px solid ${statusColor}`, marginBottom: '10px', transition: 'all 0.3s'
             }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -1516,13 +1516,13 @@ export default function Fees() {
                     <button type="button" className="btn btn-sm btn-primary" onClick={() => openFeeModal(balance.studentId, balance)} style={smallBtn('var(--primary)')}>
                         <i className="fas fa-plus"></i> Pay
                     </button>
-                    <button type="button" className="btn btn-sm btn-success" onClick={() => openMpesaModal(balance.studentId, balance)} style={smallBtn('#25D366')}>
+                    <button type="button" className="btn btn-sm btn-success" onClick={() => openMpesaModal(balance.studentId, balance)} style={smallBtn('var(--success)')}>
                         <i className="fas fa-mobile-alt"></i> M-Pesa
                     </button>
                     <button type="button" className="btn btn-sm btn-info" onClick={() => navigate(`/student-fees/${balance.studentId}`)} style={smallBtn('var(--info)')}>
                         <i className="fas fa-history"></i> History
                     </button>
-                    <button type="button" className="btn btn-sm btn-secondary" onClick={() => handleGenerateReceipt(balance.studentId)} style={smallBtn('#6c757d')}>
+                    <button type="button" className="btn btn-sm btn-secondary" onClick={() => handleGenerateReceipt(balance.studentId)} style={smallBtn('var(--text-secondary)')}>
                         <i className="fas fa-receipt"></i> Receipt
                     </button>
                     <button type="button" className="btn btn-sm btn-outline" title="Reconcile Student Balance"
@@ -1533,7 +1533,7 @@ export default function Fees() {
                             } catch (err) {
                                 showNotification(`Reconciliation failed: ${err.message}`, 'error');
                             }
-                        }} style={smallBtn('#4b5563')}>
+                        }} style={smallBtn('var(--text-secondary)')}>
                         <i className="fas fa-sync-alt"></i> Reconcile
                     </button>
                 </div>
@@ -1604,9 +1604,9 @@ export default function Fees() {
                 <Layout title="My Fees">
                     <div style={{
                         background: 'white', borderRadius: 16, padding: 40,
-                        textAlign: 'center', boxShadow: '0 4px 6px rgba(0,0,0,0.07)',
+                        textAlign: 'center', boxShadow: '0 4px 6px color-mix(in srgb, var(--text) 7%, transparent)',
                     }}>
-                        <i className="fas fa-user-slash" style={{ fontSize: 56, color: '#e0e6ed', marginBottom: 16 }}></i>
+                        <i className="fas fa-user-slash" style={{ fontSize: 56, color: 'var(--surface-subtle)', marginBottom: 16 }}></i>
                         <h2 style={{ color: 'var(--secondary)', marginBottom: 8 }}>Student record not found</h2>
                         <p style={{ color: 'var(--gray)', maxWidth: 480, margin: '0 auto' }}>
                             We couldn't locate your student record for this school.
@@ -1634,14 +1634,14 @@ export default function Fees() {
                 <div className="fees-container">
                     {/* Header card */}
                     <div style={{
-                        background: 'linear-gradient(135deg, #1a237e, #3949ab)',
+                        background: 'linear-gradient(135deg, var(--brand-primary), var(--brand-primary))',
                         color: 'white', borderRadius: 16, padding: 24,
                         marginBottom: 20, display: 'flex', gap: 20,
                         alignItems: 'center', flexWrap: 'wrap',
                     }}>
                         <div style={{
                             width: 64, height: 64, borderRadius: 16,
-                            background: 'rgba(255,255,255,0.18)',
+                            background: 'color-mix(in srgb, var(--surface) 18%, transparent)',
                             display: 'flex', alignItems: 'center', justifyContent: 'center',
                             fontSize: 24, fontWeight: 700,
                         }}>
@@ -1665,7 +1665,7 @@ export default function Fees() {
                                 type="button"
                                 className="btn btn-whatsapp"
                                 onClick={openStudentMpesaModal}
-                                style={{ background: '#25D366', color: 'white', padding: '12px 20px', borderRadius: 10, border: 'none', fontWeight: 700, fontSize: 14, display: 'inline-flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}
+                                style={{ background: 'var(--success)', color: 'white', padding: '12px 20px', borderRadius: 10, border: 'none', fontWeight: 700, fontSize: 14, display: 'inline-flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}
                             >
                                 <i className="fas fa-mobile-alt"></i> Pay with M-Pesa
                             </button>
@@ -1709,9 +1709,9 @@ export default function Fees() {
                         <div style={{
                             background: 'white', borderRadius: 12, padding: 30,
                             textAlign: 'center', color: 'var(--gray)',
-                            boxShadow: '0 2px 8px rgba(0,0,0,0.06)', marginBottom: 20,
+                            boxShadow: '0 2px 8px color-mix(in srgb, var(--text) 6%, transparent)', marginBottom: 20,
                         }}>
-                            <i className="fas fa-inbox" style={{ fontSize: 32, display: 'block', marginBottom: 10, color: '#e0e6ed' }}></i>
+                            <i className="fas fa-inbox" style={{ fontSize: 32, display: 'block', marginBottom: 10, color: 'var(--surface-subtle)' }}></i>
                             No invoices on file yet.
                         </div>
                     ) : (
@@ -1724,7 +1724,7 @@ export default function Fees() {
                                         key={inv.id}
                                         style={{
                                             background: 'white', borderRadius: 12, padding: 16,
-                                            boxShadow: '0 2px 8px rgba(0,0,0,0.06)',
+                                            boxShadow: '0 2px 8px color-mix(in srgb, var(--text) 6%, transparent)',
                                             display: 'flex', justifyContent: 'space-between',
                                             alignItems: 'center', flexWrap: 'wrap', gap: 10,
                                         }}
@@ -1773,17 +1773,17 @@ export default function Fees() {
                         <div style={{
                             background: 'white', borderRadius: 12, padding: 30,
                             textAlign: 'center', color: 'var(--gray)',
-                            boxShadow: '0 2px 8px rgba(0,0,0,0.06)',
+                            boxShadow: '0 2px 8px color-mix(in srgb, var(--text) 6%, transparent)',
                         }}>
-                            <i className="fas fa-receipt" style={{ fontSize: 32, display: 'block', marginBottom: 10, color: '#e0e6ed' }}></i>
+                            <i className="fas fa-receipt" style={{ fontSize: 32, display: 'block', marginBottom: 10, color: 'var(--surface-subtle)' }}></i>
                             No payments recorded yet.
                         </div>
                     ) : (
-                        <div style={{ background: 'white', borderRadius: 12, boxShadow: '0 2px 8px rgba(0,0,0,0.06)', overflow: 'hidden' }}>
+                        <div style={{ background: 'white', borderRadius: 12, boxShadow: '0 2px 8px color-mix(in srgb, var(--text) 6%, transparent)', overflow: 'hidden' }}>
                             <div style={{ overflowX: 'auto' }}>
                                 <table style={{ width: '100%', borderCollapse: 'collapse' }}>
                                     <thead>
-                                        <tr style={{ background: '#f8f9fb' }}>
+                                        <tr style={{ background: 'var(--surface)' }}>
                                             {['Date', 'Description', 'Method', 'Reference', 'Amount'].map(h => (
                                                 <th key={h} style={{
                                                     textAlign: 'left', padding: '10px 14px',
@@ -1822,7 +1822,7 @@ export default function Fees() {
                 {showMpesaModal && (
                     <Modal
                         onClose={() => setShowMpesaModal(false)}
-                        title={<><i className="fas fa-mobile-alt" style={{ color: '#25D366' }}></i> Pay Fees via M-Pesa</>}
+                        title={<><i className="fas fa-mobile-alt" style={{ color: 'var(--success)' }}></i> Pay Fees via M-Pesa</>}
                     >
                         <MpesaPaymentForm
                             form={mpesaForm}
@@ -1919,7 +1919,7 @@ export default function Fees() {
                 <div className="fee-actions">
                     <button type="button" className="btn btn-primary" onClick={() => openFeeModal()}><i className="fas fa-plus"></i> Record Payment</button>
                     <button type="button" className="btn btn-success" onClick={() => setShowInvoiceModal(true)}><i className="fas fa-file-invoice"></i> Create Invoice</button>
-                    <button type="button" className="btn btn-info" onClick={() => navigate('/fee-structure')} style={{ background: '#4f46e5', color: '#fff' }}><i className="fas fa-layer-group"></i> Fee Schedules</button>
+                    <button type="button" className="btn btn-info" onClick={() => navigate('/fee-structure')} style={{ background: 'var(--brand-primary)', color: 'var(--surface)' }}><i className="fas fa-layer-group"></i> Fee Schedules</button>
                     <button type="button" className="btn btn-warning" onClick={() => setShowBulkFeeModal(true)}><i className="fas fa-users"></i> Bulk Fee Entry</button>
                     <button type="button" className="btn btn-whatsapp" onClick={() => setShowMpesaModal(true)}><i className="fas fa-mobile-alt"></i> M-Pesa STK Push</button>
                     <button type="button" className="btn btn-danger" onClick={() => setShowReconcileModal(true)}><i className="fas fa-credit-card"></i> Reconcile Statement</button>
@@ -1927,7 +1927,7 @@ export default function Fees() {
                     <button type="button" className="btn btn-outline" onClick={handleExportDefaulters} style={{ borderColor: 'var(--danger)', color: 'var(--danger)' }}>
                         <i className="fas fa-file-csv"></i> Export Defaulters
                     </button>
-                    <button type="button" className="btn btn-outline" onClick={handleSendBulkReminders} disabled={isProcessing} style={{ borderColor: '#f39c12', color: '#f39c12' }}>
+                    <button type="button" className="btn btn-outline" onClick={handleSendBulkReminders} disabled={isProcessing} style={{ borderColor: 'var(--border)', color: 'var(--border)' }}>
                         <i className="fas fa-bell"></i> {isProcessing ? 'Sending...' : 'Send All Reminders'}
                     </button>
                 </div>
@@ -1985,7 +1985,7 @@ export default function Fees() {
                 )}
 
                 {loadingAllStudents && (
-                    <div style={{ padding: '10px 16px', background: '#eef2ff', color: '#3730a3', borderRadius: 8, marginBottom: 16, fontSize: 13 }}>
+                    <div style={{ padding: '10px 16px', background: 'var(--surface-subtle)', color: 'var(--brand-primary)', borderRadius: 8, marginBottom: 16, fontSize: 13 }}>
                         <i className="fas fa-spinner fa-spin" style={{ marginRight: 8 }}></i>
                         Loading full roster for bulk operation…
                     </div>
@@ -2205,7 +2205,7 @@ export default function Fees() {
                                     <label style={{ margin: 0 }}>Invoice Items <span className="required">*</span></label>
                                     <button type="button" onClick={handleLoadFeeStructureIntoInvoice}
                                         style={{
-                                            background: '#e0e7ff', color: '#3730a3', border: '1px solid #c7d2fe',
+                                            background: 'var(--surface-subtle)', color: 'var(--brand-primary)', border: '1px solid var(--surface-subtle)',
                                             borderRadius: '6px', padding: '4px 10px', fontSize: '12px',
                                             fontWeight: 600, cursor: 'pointer', display: 'inline-flex',
                                             alignItems: 'center', gap: '5px'
@@ -2273,7 +2273,7 @@ export default function Fees() {
                 {showBulkFeeModal && (
                     <Modal onClose={() => setShowBulkFeeModal(false)} title="Bulk Fee Entry">
                         <form onSubmit={handleBulkFeeSubmit}>
-                            <div style={{ padding: 12, background: '#eef2ff', color: '#3730a3', borderRadius: 8, marginBottom: 16, fontSize: 13 }}>
+                            <div style={{ padding: 12, background: 'var(--surface-subtle)', color: 'var(--brand-primary)', borderRadius: 8, marginBottom: 16, fontSize: 13 }}>
                                 <i className="fas fa-info-circle" style={{ marginRight: 8 }}></i>
                                 Bulk entry applies to the <strong>entire roster</strong> (all pages), filtered by level/class below.
                             </div>
@@ -2314,7 +2314,7 @@ export default function Fees() {
                 )}
 
                 {showMpesaModal && (
-                    <Modal onClose={() => setShowMpesaModal(false)} title={<><i className="fas fa-mobile-alt" style={{ color: '#25D366' }}></i> M-Pesa STK Push</>}>
+                    <Modal onClose={() => setShowMpesaModal(false)} title={<><i className="fas fa-mobile-alt" style={{ color: 'var(--success)' }}></i> M-Pesa STK Push</>}>
                         <MpesaPaymentForm
                             form={mpesaForm}
                             onChange={handleMpesaFormChange}
@@ -2493,7 +2493,7 @@ function MpesaPaymentForm({
         <form onSubmit={onSubmit}>
             {isStudent ? (
                 <div style={{
-                    background: '#f0f9ff', border: '1px solid #bae6fd', color: '#075985',
+                    background: 'var(--surface)', border: '1px solid var(--surface-subtle)', color: 'var(--navy-800)',
                     borderRadius: 10, padding: 12, marginBottom: 16, fontSize: 13,
                 }}>
                     <i className="fas fa-info-circle" style={{ marginRight: 8 }}></i>
@@ -2582,7 +2582,7 @@ function MpesaPaymentForm({
                     type="submit"
                     className="btn btn-whatsapp"
                     disabled={isProcessing || phoneInvalid || overBalance}
-                    style={{ background: '#25D366', color: '#fff', opacity: (phoneInvalid || overBalance) ? 0.6 : 1 }}
+                    style={{ background: 'var(--success)', color: 'var(--surface)', opacity: (phoneInvalid || overBalance) ? 0.6 : 1 }}
                 >
                     {isProcessing ? 'Sending...' : <><i className="fas fa-paper-plane"></i> Send STK Push</>}
                 </button>
@@ -2671,7 +2671,7 @@ const feesStyles = `
     .fee-stat-card .stat-sub { font-size: 12px; color: var(--gray); margin-top: 5px; }
     .search-toggle { display: flex; gap: 5px; padding: 4px; background: var(--light); border-radius: 8px; border: 1px solid var(--border); }
     .search-toggle button { padding: 6px 14px; border: none; border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: 500; transition: all 0.3s; background: transparent; color: var(--gray); }
-    .search-toggle button.active { background: white; color: var(--primary); box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
+    .search-toggle button.active { background: white; color: var(--primary); box-shadow: 0 2px 8px color-mix(in srgb, var(--text) 8%, transparent); }
     .search-toggle button:hover:not(.active) { color: var(--secondary); }
     .fee-actions { display: flex; gap: 10px; margin-bottom: 25px; flex-wrap: wrap; }
     .fee-actions .btn { padding: 10px 20px; border: none; border-radius: 8px; font-weight: 600; cursor: pointer; transition: all 0.3s; display: inline-flex; align-items: center; gap: 8px; font-size: 14px; }
@@ -2685,8 +2685,8 @@ const feesStyles = `
     .fee-actions .btn-danger:hover { opacity: 0.9; transform: translateY(-2px); }
     .fee-actions .btn-outline { background: transparent; border: 2px solid var(--border); color: var(--secondary); }
     .fee-actions .btn-outline:hover { border-color: var(--primary); color: var(--primary); }
-    .fee-actions .btn-whatsapp { background: #25D366; color: white; }
-    .fee-actions .btn-whatsapp:hover { background: #128C7E; transform: translateY(-2px); }
+    .fee-actions .btn-whatsapp { background: var(--success); color: white; }
+    .fee-actions .btn-whatsapp:hover { background: var(--brand-primary); transform: translateY(-2px); }
     .filters-section { background: white; border-radius: 12px; padding: 20px; box-shadow: var(--shadow); margin-bottom: 25px; display: flex; flex-wrap: wrap; gap: 15px; align-items: center; }
     .search-input { flex: 1; min-width: 200px; padding: 10px 15px; border: 2px solid var(--border); border-radius: 8px; font-size: 14px; transition: all 0.3s; background: white; color: var(--secondary); }
     .search-input:focus { outline: none; border-color: var(--primary); }
@@ -2695,7 +2695,7 @@ const feesStyles = `
     .balance-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: 15px; }
     .balance-card { transition: all 0.3s; }
     .balance-card:hover { transform: translateY(-2px); box-shadow: var(--shadow-lg); }
-    .modal-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.5); z-index: 1000; display: none; align-items: center; justify-content: center; padding: 20px; }
+    .modal-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: color-mix(in srgb, var(--text) 50%, transparent); z-index: 1000; display: none; align-items: center; justify-content: center; padding: 20px; }
     .modal-overlay.active { display: flex; }
     .modal { background: white; border-radius: 16px; max-width: 700px; width: 100%; max-height: 90vh; overflow-y: auto; padding: 30px; }
     .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 25px; }
@@ -2719,7 +2719,7 @@ const feesStyles = `
     .invoice-item-row { display: grid; grid-template-columns: 1fr 100px 30px; gap: 10px; margin-bottom: 8px; align-items: center; }
     .invoice-item-row input { padding: 8px 12px; border: 1px solid var(--border); border-radius: 6px; font-size: 13px; }
     .invoice-item-row .remove-btn { background: none; border: none; color: var(--danger); cursor: pointer; font-size: 18px; padding: 4px; }
-    .invoice-item-row .remove-btn:hover { color: #c0392b; }
+    .invoice-item-row .remove-btn:hover { color: var(--danger); }
     .reconciliation-summary { background: var(--light); border-radius: 12px; padding: 20px; margin: 15px 0; }
     .reconciliation-summary .stat { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid var(--border); }
     .reconciliation-summary .stat:last-child { border-bottom: none; }
@@ -2732,11 +2732,11 @@ const feesStyles = `
     .invoice-detail-item .label { font-weight: 500; color: var(--gray); }
     .invoice-detail-item .value { font-weight: 600; color: var(--secondary); }
     .status-badge { padding: 3px 12px; border-radius: 20px; font-size: 12px; font-weight: 600; }
-    .status-badge.paid { background: #d4edda; color: #155724; }
-    .status-badge.pending { background: #fff3cd; color: #856404; }
-    .status-badge.overdue { background: #f8d7da; color: #721c24; }
-    .status-badge.partial { background: #d1ecf1; color: #0c5460; }
-    .status-badge.draft { background: #e2e3e5; color: #383d41; }
+    .status-badge.paid { background: var(--surface-subtle); color: var(--success); }
+    .status-badge.pending { background: var(--surface-subtle); color: var(--warning); }
+    .status-badge.overdue { background: var(--surface-subtle); color: var(--danger); }
+    .status-badge.partial { background: var(--surface-subtle); color: var(--brand-primary); }
+    .status-badge.draft { background: var(--surface-subtle); color: var(--text); }
     @media (max-width: 768px) {
         .fee-stats-grid { grid-template-columns: repeat(2, 1fr); }
         .balance-list { grid-template-columns: 1fr; }

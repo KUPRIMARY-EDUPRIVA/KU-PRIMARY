@@ -1363,7 +1363,7 @@ export default function Transfer() {
           padding: '20px',
           marginBottom: '15px',
           boxShadow:
-            '0 2px 8px rgba(0,0,0,0.08)',
+            '0 2px 8px color-mix(in srgb, var(--text) 8%, transparent)',
           borderLeft:
             `4px solid ${statusColor}`
         }}
@@ -1515,7 +1515,7 @@ export default function Transfer() {
             style={{
               marginTop: '10px',
               padding: '10px',
-              background: '#f8f9fa',
+              background: 'var(--surface)',
               borderRadius: '8px',
               fontSize: '13px'
             }}
@@ -1544,7 +1544,7 @@ export default function Transfer() {
             style={{
               marginTop: '10px',
               padding: '10px',
-              background: '#fff3cd',
+              background: 'var(--surface-subtle)',
               borderRadius: '8px',
               borderLeft:
                 '3px solid var(--warning)',
@@ -1848,13 +1848,13 @@ export default function Transfer() {
         }
 
         .badge.incoming {
-          background: #d1ecf1;
-          color: #0c5460;
+          background: var(--surface-subtle);
+          color: var(--brand-primary);
         }
 
         .badge.outgoing {
-          background: #fff3cd;
-          color: #856404;
+          background: var(--surface-subtle);
+          color: var(--warning);
         }
 
         .transfer-form-section {
@@ -2033,7 +2033,7 @@ export default function Transfer() {
         .modal-overlay {
           position: fixed;
           inset: 0;
-          background: rgba(0,0,0,0.5);
+          background: color-mix(in srgb, var(--text) 50%, transparent);
           z-index: 1000;
           display: none;
           align-items: center;
@@ -2097,15 +2097,15 @@ export default function Transfer() {
         }
 
         .student-verified {
-          background: #e8f5e9;
-          border: 1px solid #c8e6c9;
+          background: var(--surface-subtle);
+          border: 1px solid var(--border);
         }
 
         .student-notice {
           padding: 12px;
-          background: #fff3cd;
+          background: var(--surface-subtle);
           border-radius: 8px;
-          color: #856404;
+          color: var(--warning);
           font-size: 13px;
           margin-top: 15px;
         }

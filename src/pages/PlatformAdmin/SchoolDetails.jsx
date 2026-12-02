@@ -311,11 +311,11 @@ export default function SchoolDetails() {
 
     const getStatusColor = (status) => {
         switch (status) {
-            case 'active': return '#27ae60';
-            case 'trial': return '#3498db';
-            case 'pending': return '#f39c12';
-            case 'inactive': return '#e74c3c';
-            default: return '#95a5a6';
+            case 'active': return 'var(--success)';
+            case 'trial': return 'var(--brand-primary)';
+            case 'pending': return 'var(--warning)';
+            case 'inactive': return 'var(--danger)';
+            default: return 'var(--text-muted)';
         }
     };
 
@@ -341,9 +341,9 @@ export default function SchoolDetails() {
         return (
             <Layout title="School Not Found">
                 <div style={{ textAlign: 'center', padding: '60px 20px' }}>
-                    <i className="fas fa-school" style={{ fontSize: '64px', color: '#e0e6ed', marginBottom: '20px' }}></i>
-                    <h3 style={{ fontSize: '20px', color: '#2c3e50', marginBottom: '10px' }}>School Not Found</h3>
-                    <p style={{ color: '#95a5a6' }}>The school you're looking for could not be found.</p>
+                    <i className="fas fa-school" style={{ fontSize: '64px', color: 'var(--surface-subtle)', marginBottom: '20px' }}></i>
+                    <h3 style={{ fontSize: '20px', color: 'var(--brand-dark)', marginBottom: '10px' }}>School Not Found</h3>
+                    <p style={{ color: 'var(--text-muted)' }}>The school you're looking for could not be found.</p>
                     <button className="btn btn-primary" onClick={() => navigate('/platform-admin/schools')} style={{ marginTop: '20px' }}>
                         <i className="fas fa-arrow-left"></i> Back to Schools
                     </button>
@@ -503,7 +503,7 @@ export default function SchoolDetails() {
                 }
 
                 .feature-toggle:hover {
-                    background: #e8ecf1;
+                    background: var(--surface-subtle);
                 }
 
                 .feature-toggle .feature-info {
@@ -548,7 +548,7 @@ export default function SchoolDetails() {
                     left: 0;
                     right: 0;
                     bottom: 0;
-                    background-color: #ccc;
+                    background-color: var(--surface-muted);
                     transition: 0.4s;
                     border-radius: 34px;
                 }
@@ -750,7 +750,7 @@ export default function SchoolDetails() {
                     left: 0;
                     right: 0;
                     bottom: 0;
-                    background: rgba(0, 0, 0, 0.5);
+                    background: color-mix(in srgb, var(--text) 50%, transparent);
                     z-index: 1000;
                     display: none;
                     align-items: center;
@@ -963,13 +963,13 @@ export default function SchoolDetails() {
                 }
 
                 .feature-enabled-badge.active {
-                    background: #d4edda;
-                    color: #155724;
+                    background: var(--surface-subtle);
+                    color: var(--success);
                 }
 
                 .feature-enabled-badge.inactive {
-                    background: #f8d7da;
-                    color: #721c24;
+                    background: var(--surface-subtle);
+                    color: var(--danger);
                 }
             `}</style>
 
@@ -1317,9 +1317,9 @@ export default function SchoolDetails() {
                             </button>
                         </div>
 
-                        <div style={{ marginTop: '15px', padding: '15px', background: '#e8f4fd', borderRadius: '8px', border: '1px solid #bee5eb' }}>
-                            <i className="fas fa-info-circle" style={{ color: '#0c5460', marginRight: '10px' }}></i>
-                            <span style={{ color: '#0c5460', fontSize: '13px' }}>
+                        <div style={{ marginTop: '15px', padding: '15px', background: 'var(--surface-subtle)', borderRadius: '8px', border: '1px solid var(--surface-muted)' }}>
+                            <i className="fas fa-info-circle" style={{ color: 'var(--brand-primary)', marginRight: '10px' }}></i>
+                            <span style={{ color: 'var(--brand-primary)', fontSize: '13px' }}>
                                 <strong>Note:</strong> Click "Save Features" to apply changes. Features will be hidden from the school's sidebar navigation.
                             </span>
                         </div>

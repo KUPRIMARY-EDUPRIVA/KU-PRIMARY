@@ -34,10 +34,10 @@ const SESSIONS = [
 ];
 
 const STATUSES = [
-    { value: 'present', label: 'Present', color: '#16a34a', bg: '#dcfce7' },
-    { value: 'absent',  label: 'Absent',  color: '#dc2626', bg: '#fee2e2' },
-    { value: 'late',    label: 'Late',    color: '#d97706', bg: '#fef3c7' },
-    { value: 'excused', label: 'Excused', color: '#2563eb', bg: '#dbeafe' },
+    { value: 'present', label: 'Present', color: 'var(--success)', bg: 'var(--surface-subtle)' },
+    { value: 'absent',  label: 'Absent',  color: 'var(--danger)', bg: 'var(--surface-subtle)' },
+    { value: 'late',    label: 'Late',    color: 'var(--warning)', bg: 'var(--surface-subtle)' },
+    { value: 'excused', label: 'Excused', color: 'var(--brand-primary)', bg: 'var(--surface-subtle)' },
 ];
 
 const STATUS_MAP = STATUSES.reduce((acc, s) => {
@@ -911,9 +911,9 @@ export default function Attendance() {
                 <Layout title="My Attendance">
                     <div style={{
                         background: 'white', borderRadius: 12, padding: 40,
-                        textAlign: 'center', boxShadow: '0 4px 6px rgba(0,0,0,0.07)',
+                        textAlign: 'center', boxShadow: '0 4px 6px color-mix(in srgb, var(--text) 7%, transparent)',
                     }}>
-                        <i className="fas fa-user-slash" style={{ fontSize: 64, color: '#e0e6ed', marginBottom: 20 }}></i>
+                        <i className="fas fa-user-slash" style={{ fontSize: 64, color: 'var(--surface-subtle)', marginBottom: 20 }}></i>
                         <h2 style={{ color: 'var(--secondary)', marginBottom: 10 }}>
                             Student record not found
                         </h2>
@@ -935,10 +935,10 @@ export default function Attendance() {
             <Layout title="My Attendance">
                 <style>{`
                     .att-stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:15px; margin-bottom:25px; }
-                    .att-stat { background:white; border-radius:12px; padding:18px; box-shadow:0 4px 6px rgba(0,0,0,0.07); }
+                    .att-stat { background:white; border-radius:12px; padding:18px; box-shadow:0 4px 6px color-mix(in srgb, var(--text) 7%, transparent); }
                     .att-stat-label { font-size:11px; text-transform:uppercase; color:var(--gray); letter-spacing:.5px; font-weight:600; }
                     .att-stat-value { font-size:26px; font-weight:700; margin-top:4px; }
-                    .att-panel { background:white; border-radius:12px; padding:22px; box-shadow:0 4px 6px rgba(0,0,0,0.07); }
+                    .att-panel { background:white; border-radius:12px; padding:22px; box-shadow:0 4px 6px color-mix(in srgb, var(--text) 7%, transparent); }
                     .att-btn { padding:10px 18px; border-radius:8px; font-weight:600; border:none; cursor:pointer; display:inline-flex; align-items:center; gap:8px; font-size:14px; }
                     .att-btn-primary { background:var(--primary); color:white; }
                     .att-btn-outline { background:transparent; border:2px solid var(--border); color:var(--secondary); }
@@ -950,14 +950,14 @@ export default function Attendance() {
 
                 {/* Header card */}
                 <div style={{
-                    background: 'linear-gradient(135deg, #1a237e, #3949ab)',
+                    background: 'linear-gradient(135deg, var(--brand-primary), var(--brand-primary))',
                     color: 'white', borderRadius: 16, padding: 24,
                     marginBottom: 20, display: 'flex', gap: 20,
                     alignItems: 'center', flexWrap: 'wrap',
                 }}>
                     <div style={{
                         width: 64, height: 64, borderRadius: 16,
-                        background: 'rgba(255,255,255,0.18)',
+                        background: 'color-mix(in srgb, var(--surface) 18%, transparent)',
                         display: 'flex', alignItems: 'center', justifyContent: 'center',
                         fontSize: 24, fontWeight: 700,
                     }}>
@@ -979,10 +979,10 @@ export default function Attendance() {
                     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 8 }}>
                         <div style={{
                             fontSize: 32, fontWeight: 800,
-                            color: myStats.rate >= 90 ? '#86efac'
-                                : myStats.rate >= 75 ? '#fde68a'
-                                : myStats.rate > 0 ? '#fecaca'
-                                : 'rgba(255,255,255,0.7)'
+                            color: myStats.rate >= 90 ? 'var(--success)'
+                                : myStats.rate >= 75 ? 'var(--warning)'
+                                : myStats.rate > 0 ? 'var(--surface-subtle)'
+                                : 'color-mix(in srgb, var(--surface) 70%, transparent)'
                         }}>
                             {myLoading ? '…' : `${myStats.rate}%`}
                         </div>
@@ -993,7 +993,7 @@ export default function Attendance() {
                 {/* Range picker */}
                 <div style={{
                     background: 'white', borderRadius: 12, padding: 16,
-                    boxShadow: '0 4px 6px rgba(0,0,0,0.07)', marginBottom: 20,
+                    boxShadow: '0 4px 6px color-mix(in srgb, var(--text) 7%, transparent)', marginBottom: 20,
                 }}>
                     <div className="att-grid" style={{ marginBottom: 12 }}>
                         <div className="att-field">
@@ -1033,23 +1033,23 @@ export default function Attendance() {
                     </div>
                     <div className="att-stat">
                         <div className="att-stat-label">Sessions</div>
-                        <div className="att-stat-value" style={{ color: '#1a237e' }}>{myStats.marks}</div>
+                        <div className="att-stat-value" style={{ color: 'var(--brand-primary)' }}>{myStats.marks}</div>
                     </div>
                     <div className="att-stat">
                         <div className="att-stat-label">Present</div>
-                        <div className="att-stat-value" style={{ color: '#16a34a' }}>{myStats.present}</div>
+                        <div className="att-stat-value" style={{ color: 'var(--success)' }}>{myStats.present}</div>
                     </div>
                     <div className="att-stat">
                         <div className="att-stat-label">Absent</div>
-                        <div className="att-stat-value" style={{ color: '#dc2626' }}>{myStats.absent}</div>
+                        <div className="att-stat-value" style={{ color: 'var(--danger)' }}>{myStats.absent}</div>
                     </div>
                     <div className="att-stat">
                         <div className="att-stat-label">Late</div>
-                        <div className="att-stat-value" style={{ color: '#d97706' }}>{myStats.late}</div>
+                        <div className="att-stat-value" style={{ color: 'var(--warning)' }}>{myStats.late}</div>
                     </div>
                     <div className="att-stat">
                         <div className="att-stat-label">Excused</div>
-                        <div className="att-stat-value" style={{ color: '#2563eb' }}>{myStats.excused}</div>
+                        <div className="att-stat-value" style={{ color: 'var(--brand-primary)' }}>{myStats.excused}</div>
                     </div>
                 </div>
 
@@ -1062,7 +1062,7 @@ export default function Attendance() {
                         <div className="att-panel" style={{ padding: 0, overflowX: 'auto', marginBottom: 20 }}>
                             <table style={{ width: '100%', borderCollapse: 'collapse' }}>
                                 <thead>
-                                    <tr style={{ background: '#f8fafc' }}>
+                                    <tr style={{ background: 'var(--surface)' }}>
                                         {['Month', 'Sessions', 'Present', 'Absent', 'Late', 'Excused', 'Rate'].map((h) => (
                                             <th key={h} style={{
                                                 padding: 10, textAlign: 'left',
@@ -1077,10 +1077,10 @@ export default function Attendance() {
                                         <tr key={m.key} style={{ borderTop: '1px solid var(--border)' }}>
                                             <td style={{ padding: 10, fontWeight: 600 }}>{m.label}</td>
                                             <td style={{ padding: 10 }}>{m.marks}</td>
-                                            <td style={{ padding: 10, color: '#16a34a', fontWeight: 600 }}>{m.present}</td>
-                                            <td style={{ padding: 10, color: '#dc2626', fontWeight: 600 }}>{m.absent}</td>
-                                            <td style={{ padding: 10, color: '#d97706', fontWeight: 600 }}>{m.late}</td>
-                                            <td style={{ padding: 10, color: '#2563eb', fontWeight: 600 }}>{m.excused}</td>
+                                            <td style={{ padding: 10, color: 'var(--success)', fontWeight: 600 }}>{m.present}</td>
+                                            <td style={{ padding: 10, color: 'var(--danger)', fontWeight: 600 }}>{m.absent}</td>
+                                            <td style={{ padding: 10, color: 'var(--warning)', fontWeight: 600 }}>{m.late}</td>
+                                            <td style={{ padding: 10, color: 'var(--brand-primary)', fontWeight: 600 }}>{m.excused}</td>
                                             <td style={{ padding: 10, fontWeight: 700, color: 'var(--primary)' }}>{m.rate}%</td>
                                         </tr>
                                     ))}
@@ -1101,14 +1101,14 @@ export default function Attendance() {
                     </div>
                 ) : myRecords.length === 0 ? (
                     <div className="att-panel" style={{ textAlign: 'center', padding: 40, color: 'var(--gray)' }}>
-                        <i className="fas fa-calendar-times" style={{ fontSize: 48, display: 'block', marginBottom: 12, color: '#e0e6ed' }}></i>
+                        <i className="fas fa-calendar-times" style={{ fontSize: 48, display: 'block', marginBottom: 12, color: 'var(--surface-subtle)' }}></i>
                         No attendance records found for this range.
                     </div>
                 ) : (
                     <div className="att-panel" style={{ padding: 0, overflowX: 'auto' }}>
                         <table style={{ width: '100%', borderCollapse: 'collapse' }}>
                             <thead>
-                                <tr style={{ background: '#f8fafc' }}>
+                                <tr style={{ background: 'var(--surface)' }}>
                                     {['Date', 'Session', 'Status', 'Note'].map((h) => (
                                         <th key={h} style={{
                                             padding: 10, textAlign: 'left',
@@ -1161,9 +1161,9 @@ export default function Attendance() {
             <Layout title="Attendance">
                 <div style={{
                     background: 'white', borderRadius: 12, padding: 40,
-                    textAlign: 'center', boxShadow: '0 4px 6px rgba(0,0,0,0.07)',
+                    textAlign: 'center', boxShadow: '0 4px 6px color-mix(in srgb, var(--text) 7%, transparent)',
                 }}>
-                    <i className="fas fa-user-lock" style={{ fontSize: 64, color: '#e0e6ed', marginBottom: 20 }}></i>
+                    <i className="fas fa-user-lock" style={{ fontSize: 64, color: 'var(--surface-subtle)', marginBottom: 20 }}></i>
                     <h2 style={{ color: 'var(--secondary)', marginBottom: 10 }}>
                         Access Restricted
                     </h2>
@@ -1181,26 +1181,26 @@ export default function Attendance() {
         <Layout title="Attendance">
             <style>{`
                 .att-stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:15px; margin-bottom:25px; }
-                .att-stat { background:white; border-radius:12px; padding:18px; box-shadow:0 4px 6px rgba(0,0,0,0.07); }
+                .att-stat { background:white; border-radius:12px; padding:18px; box-shadow:0 4px 6px color-mix(in srgb, var(--text) 7%, transparent); }
                 .att-stat-label { font-size:11px; text-transform:uppercase; color:var(--gray); letter-spacing:.5px; font-weight:600; }
                 .att-stat-value { font-size:26px; font-weight:700; margin-top:4px; }
                 .att-tabs { display:flex; gap:6px; border-bottom:2px solid var(--border); margin-bottom:20px; flex-wrap:wrap; }
                 .att-tab { padding:10px 18px; border:none; background:transparent; font-weight:600; font-size:14px; color:var(--gray); cursor:pointer; border-bottom:3px solid transparent; margin-bottom:-2px; }
                 .att-tab.active { color:var(--primary); border-bottom-color:var(--primary); }
-                .att-panel { background:white; border-radius:12px; padding:22px; box-shadow:0 4px 6px rgba(0,0,0,0.07); }
+                .att-panel { background:white; border-radius:12px; padding:22px; box-shadow:0 4px 6px color-mix(in srgb, var(--text) 7%, transparent); }
                 .att-row { display:flex; align-items:center; gap:10px; padding:10px 12px; border-bottom:1px solid var(--border); }
                 .att-row:last-child { border-bottom:none; }
                 .att-name { flex:1; font-weight:500; }
                 .att-adm { font-size:12px; color:var(--gray); }
                 .status-pill { padding:6px 12px; border-radius:20px; border:1px solid transparent; font-size:12px; font-weight:600; cursor:pointer; transition:all .15s; }
                 .status-pill:hover { transform:translateY(-1px); }
-                .status-pill.selected { box-shadow:0 0 0 2px rgba(26,35,126,.25); }
+                .status-pill.selected { box-shadow:0 0 0 2px color-mix(in srgb, var(--brand-primary) 25%, transparent); }
                 .att-input { padding:8px 12px; border:2px solid var(--border); border-radius:8px; font-size:14px; }
                 .att-btn { padding:10px 18px; border-radius:8px; font-weight:600; border:none; cursor:pointer; display:inline-flex; align-items:center; gap:8px; font-size:14px; }
                 .att-btn-primary { background:var(--primary); color:white; }
                 .att-btn-outline { background:transparent; border:2px solid var(--border); color:var(--secondary); }
-                .att-btn-success { background:#16a34a; color:white; }
-                .att-btn-danger { background:#e11d48; color:white; }
+                .att-btn-success { background:var(--success); color:white; }
+                .att-btn-danger { background:var(--danger); color:white; }
                 .att-btn:disabled { opacity:.6; cursor:not-allowed; }
                 .att-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:15px; margin-bottom:15px; }
                 .att-field label { display:block; font-size:13px; font-weight:600; color:var(--secondary); margin-bottom:5px; }
@@ -1218,10 +1218,10 @@ export default function Attendance() {
                 .att-search-input:focus { outline:none; border-color: var(--primary); }
                 .att-search-clear {
                     position:absolute; right:8px; top:50%; transform:translateY(-50%);
-                    width:24px; height:24px; border:none; background:#eef2ff; color:var(--primary);
+                    width:24px; height:24px; border:none; background:var(--surface-subtle); color:var(--primary);
                     border-radius:50%; cursor:pointer; font-size:11px; display:flex; align-items:center; justify-content:center;
                 }
-                .att-search-clear:hover { background:#dbeafe; }
+                .att-search-clear:hover { background:var(--surface-subtle); }
                 .att-search-meta { font-size:12px; color:var(--gray); white-space: nowrap; }
 
                 @media(max-width:640px) {
@@ -1312,7 +1312,7 @@ export default function Attendance() {
                         </button>
                         {existingRecord && (
                             <span style={{
-                                padding: '10px 14px', background: '#dbeafe', color: '#1e40af',
+                                padding: '10px 14px', background: 'var(--surface-subtle)', color: 'var(--brand-primary)',
                                 borderRadius: 8, fontSize: 13,
                             }}>
                                 <i className="fas fa-info-circle"></i>{' '}
@@ -1324,7 +1324,7 @@ export default function Attendance() {
                     <div className="att-panel">
                         {roster.length === 0 ? (
                             <div style={{ textAlign: 'center', padding: 40, color: 'var(--gray)' }}>
-                                <i className="fas fa-users" style={{ fontSize: 48, display: 'block', marginBottom: 12, color: '#e0e6ed' }}></i>
+                                <i className="fas fa-users" style={{ fontSize: 48, display: 'block', marginBottom: 12, color: 'var(--surface-subtle)' }}></i>
                                 {selectedClass
                                     ? 'No students in this class.'
                                     : 'Select a class to begin.'}
@@ -1363,9 +1363,9 @@ export default function Attendance() {
                                 {filteredRoster.length === 0 ? (
                                     <div style={{
                                         textAlign: 'center', padding: 30, color: 'var(--gray)',
-                                        background: '#f8fafc', borderRadius: 10,
+                                        background: 'var(--surface)', borderRadius: 10,
                                     }}>
-                                        <i className="fas fa-search-minus" style={{ fontSize: 28, display: 'block', marginBottom: 8, color: '#cbd5e1' }}></i>
+                                        <i className="fas fa-search-minus" style={{ fontSize: 28, display: 'block', marginBottom: 8, color: 'var(--surface-muted)' }}></i>
                                         No students match “{rosterSearch}”.
                                     </div>
                                 ) : (
@@ -1375,7 +1375,7 @@ export default function Attendance() {
                                             <div key={s.id} className="att-row">
                                                 <div style={{
                                                     width: 36, height: 36, borderRadius: '50%',
-                                                    background: '#1a237e', color: 'white',
+                                                    background: 'var(--brand-primary)', color: 'white',
                                                     display: 'flex', alignItems: 'center', justifyContent: 'center',
                                                     fontWeight: 600, fontSize: 14, flexShrink: 0,
                                                 }}>
@@ -1476,7 +1476,7 @@ export default function Attendance() {
                     <div className="att-panel">
                         {historyRecords.length === 0 ? (
                             <div style={{ textAlign: 'center', padding: 40, color: 'var(--gray)' }}>
-                                <i className="fas fa-inbox" style={{ fontSize: 48, display: 'block', marginBottom: 12, color: '#e0e6ed' }}></i>
+                                <i className="fas fa-inbox" style={{ fontSize: 48, display: 'block', marginBottom: 12, color: 'var(--surface-subtle)' }}></i>
                                 No records found for this range.
                             </div>
                         ) : (
@@ -1513,16 +1513,16 @@ export default function Attendance() {
                                 {filteredHistory.length === 0 ? (
                                     <div style={{
                                         textAlign: 'center', padding: 30, color: 'var(--gray)',
-                                        background: '#f8fafc', borderRadius: 10,
+                                        background: 'var(--surface)', borderRadius: 10,
                                     }}>
-                                        <i className="fas fa-search-minus" style={{ fontSize: 28, display: 'block', marginBottom: 8, color: '#cbd5e1' }}></i>
+                                        <i className="fas fa-search-minus" style={{ fontSize: 28, display: 'block', marginBottom: 8, color: 'var(--surface-muted)' }}></i>
                                         No records match “{historySearch}”.
                                     </div>
                                 ) : (
                                     <div style={{ overflowX: 'auto' }}>
                                         <table style={{ width: '100%', borderCollapse: 'collapse' }}>
                                             <thead>
-                                                <tr style={{ background: '#f8fafc' }}>
+                                                <tr style={{ background: 'var(--surface)' }}>
                                                     {['Date', 'Class', 'Session', 'Present', 'Absent', 'Late', 'Excused', 'Taken By'].map((h) => (
                                                         <th key={h} style={{ textAlign: 'left', padding: '10px 12px', fontSize: 12, textTransform: 'uppercase', color: 'var(--gray)' }}>{h}</th>
                                                     ))}
@@ -1534,10 +1534,10 @@ export default function Attendance() {
                                                         <td style={{ padding: '10px 12px' }}>{r.date}</td>
                                                         <td style={{ padding: '10px 12px' }}>{r.class}</td>
                                                         <td style={{ padding: '10px 12px', textTransform: 'capitalize' }}>{r.session}</td>
-                                                        <td style={{ padding: '10px 12px', color: '#16a34a', fontWeight: 600 }}>{r.counts?.present || 0}</td>
-                                                        <td style={{ padding: '10px 12px', color: '#dc2626', fontWeight: 600 }}>{r.counts?.absent || 0}</td>
-                                                        <td style={{ padding: '10px 12px', color: '#d97706', fontWeight: 600 }}>{r.counts?.late || 0}</td>
-                                                        <td style={{ padding: '10px 12px', color: '#2563eb', fontWeight: 600 }}>{r.counts?.excused || 0}</td>
+                                                        <td style={{ padding: '10px 12px', color: 'var(--success)', fontWeight: 600 }}>{r.counts?.present || 0}</td>
+                                                        <td style={{ padding: '10px 12px', color: 'var(--danger)', fontWeight: 600 }}>{r.counts?.absent || 0}</td>
+                                                        <td style={{ padding: '10px 12px', color: 'var(--warning)', fontWeight: 600 }}>{r.counts?.late || 0}</td>
+                                                        <td style={{ padding: '10px 12px', color: 'var(--brand-primary)', fontWeight: 600 }}>{r.counts?.excused || 0}</td>
                                                         <td style={{ padding: '10px 12px', fontSize: 13, color: 'var(--gray)' }}>{r.takenByName || '—'}</td>
                                                     </tr>
                                                 ))}
@@ -1593,7 +1593,12 @@ export default function Attendance() {
                         {isAdmin ? (
                             <div className="att-field">
                                 <label>Report scope</label>
-                                <input type="text" value="All classes — school-wide statistics" disabled />
+                                <select value={reportClass} onChange={(e) => setReportClass(e.target.value)}>
+                                    <option value="__all__">All classes — school-wide statistics</option>
+                                    {allClassesFromSchool(schoolData).map((cls) => (
+                                        <option key={cls} value={cls}>{cls}</option>
+                                    ))}
+                                </select>
                             </div>
                         ) : (
                             <div className="att-field">
@@ -1678,10 +1683,10 @@ export default function Attendance() {
                         <div style={{ marginTop: 20 }}>
                             <div className="att-stats">
                                 {[
-                                    ['Class sessions', classReportStats.sessions, '#1a237e'],
-                                    ['Present', classReportStats.present, '#16a34a'],
-                                    ['Absent', classReportStats.absent, '#dc2626'],
-                                    ['Attendance rate', `${classReportStats.rate}%`, '#2563eb'],
+                                    ['Class sessions', classReportStats.sessions, 'var(--brand-primary)'],
+                                    ['Present', classReportStats.present, 'var(--success)'],
+                                    ['Absent', classReportStats.absent, 'var(--danger)'],
+                                    ['Attendance rate', `${classReportStats.rate}%`, 'var(--brand-primary)'],
                                 ].map(([label, value, color]) => (
                                     <div className="att-stat" key={label}>
                                         <div className="att-stat-label">{label}</div>
@@ -1691,7 +1696,7 @@ export default function Attendance() {
                             </div>
                             <div className="att-panel" style={{ padding: 0, overflowX: 'auto' }}>
                                 <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-                                    <thead><tr style={{ background: '#f8fafc' }}>
+                                    <thead><tr style={{ background: 'var(--surface)' }}>
                                         {['Class', 'Sessions', 'Present', 'Absent', 'Late', 'Excused', 'Rate'].map((heading) => (
                                             <th key={heading} style={{ padding: 10, textAlign: 'left', fontSize: 12 }}>{heading}</th>
                                         ))}
@@ -1712,12 +1717,12 @@ export default function Attendance() {
                         <div style={{ marginTop: 20 }}>
                             <div className="att-stats">
                                 {[
-                                    ['Sessions', classScopeView.sessions, '#1a237e'],
-                                    ['Present', classScopeView.present, '#16a34a'],
-                                    ['Absent', classScopeView.absent, '#dc2626'],
-                                    ['Late', classScopeView.late, '#d97706'],
-                                    ['Excused', classScopeView.excused, '#2563eb'],
-                                    ['Attendance rate', `${classScopeView.rate}%`, '#2563eb'],
+                                    ['Sessions', classScopeView.sessions, 'var(--brand-primary)'],
+                                    ['Present', classScopeView.present, 'var(--success)'],
+                                    ['Absent', classScopeView.absent, 'var(--danger)'],
+                                    ['Late', classScopeView.late, 'var(--warning)'],
+                                    ['Excused', classScopeView.excused, 'var(--brand-primary)'],
+                                    ['Attendance rate', `${classScopeView.rate}%`, 'var(--brand-primary)'],
                                 ].map(([label, value, color]) => (
                                     <div className="att-stat" key={label}>
                                         <div className="att-stat-label">{label}</div>
@@ -1734,7 +1739,7 @@ export default function Attendance() {
                             {classScopeView.records.length > 0 && (
                                 <div className="att-panel" style={{ padding: 0, overflowX: 'auto' }}>
                                     <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-                                        <thead><tr style={{ background: '#f8fafc' }}>
+                                        <thead><tr style={{ background: 'var(--surface)' }}>
                                             {['Date', 'Session', 'Present', 'Absent', 'Late', 'Excused', 'Taken by'].map((heading) => (
                                                 <th key={heading} style={{ padding: 10, textAlign: 'left', fontSize: 12 }}>{heading}</th>
                                             ))}
@@ -1744,10 +1749,10 @@ export default function Attendance() {
                                                 <tr key={r.id} style={{ borderTop: '1px solid var(--border)' }}>
                                                     <td style={{ padding: 10 }}>{r.date}</td>
                                                     <td style={{ padding: 10, textTransform: 'capitalize' }}>{r.session}</td>
-                                                    <td style={{ padding: 10, color: '#16a34a', fontWeight: 600 }}>{r.counts?.present || 0}</td>
-                                                    <td style={{ padding: 10, color: '#dc2626', fontWeight: 600 }}>{r.counts?.absent || 0}</td>
-                                                    <td style={{ padding: 10, color: '#d97706', fontWeight: 600 }}>{r.counts?.late || 0}</td>
-                                                    <td style={{ padding: 10, color: '#2563eb', fontWeight: 600 }}>{r.counts?.excused || 0}</td>
+                                                    <td style={{ padding: 10, color: 'var(--success)', fontWeight: 600 }}>{r.counts?.present || 0}</td>
+                                                    <td style={{ padding: 10, color: 'var(--danger)', fontWeight: 600 }}>{r.counts?.absent || 0}</td>
+                                                    <td style={{ padding: 10, color: 'var(--warning)', fontWeight: 600 }}>{r.counts?.late || 0}</td>
+                                                    <td style={{ padding: 10, color: 'var(--brand-primary)', fontWeight: 600 }}>{r.counts?.excused || 0}</td>
                                                     <td style={{ padding: 10, color: 'var(--gray)', fontSize: 13 }}>{r.takenByName || '—'}</td>
                                                 </tr>
                                             ))}

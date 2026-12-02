@@ -22,11 +22,11 @@ export default function ResultsTable({
     const totalPages = Math.ceil(sorted.length / pageSize);
 
     if (students.length === 0) {
-        return <div style={{ textAlign: 'center', padding: 60, color: '#95a5a6' }}>No students.</div>;
+        return <div style={{ textAlign: 'center', padding: 60, color: 'var(--text-muted)' }}>No students.</div>;
     }
 
     return (
-        <div style={{ background: 'white', borderRadius: 12, boxShadow: '0 4px 6px rgba(0,0,0,0.07)' }}>
+        <div style={{ background: 'white', borderRadius: 12, boxShadow: '0 4px 6px color-mix(in srgb, var(--text) 7%, transparent)' }}>
             <div style={{ display: 'flex', gap: 10, padding: 15, borderBottom: '1px solid var(--border)', flexWrap: 'wrap' }}>
                 <button
                     onClick={onSaveAll}
@@ -78,9 +78,9 @@ export default function ResultsTable({
                                     <td style={{ padding: '10px 15px' }}>{grade.points.toFixed(1)}</td>
                                     <td style={{ padding: '10px 15px' }}>{s.status}</td>
                                     <td style={{ padding: '10px 15px', display: 'flex', gap: 5, flexWrap: 'wrap' }}>
-                                        <button onClick={() => onViewScores(s)} title="History" style={btn('#3498db')}><i className="fas fa-history"></i></button>
+                                        <button onClick={() => onViewScores(s)} title="History" style={btn('var(--brand-primary)')}><i className="fas fa-history"></i></button>
                                         <button onClick={() => onGenerateReport(s)} title="Report" style={btn('var(--primary)')}><i className="fas fa-file-alt"></i></button>
-                                        <button onClick={() => onDownloadPDF(s)} title="PDF" style={btn('#e74c3c')}><i className="fas fa-file-pdf"></i></button>
+                                        <button onClick={() => onDownloadPDF(s)} title="PDF" style={btn('var(--danger)')}><i className="fas fa-file-pdf"></i></button>
                                         {s.status === 'pending' && s.average !== null && !isReadOnly && (
                                             <button onClick={() => onPublish(s.id)} title="Publish" style={btn('var(--warning)')}><i className="fas fa-check"></i></button>
                                         )}

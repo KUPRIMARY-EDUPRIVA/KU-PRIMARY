@@ -110,13 +110,13 @@ export default function ScoreHistoryModal({ student, scores, context, onClose })
 }
 
 function badgeBg(level) {
-    return level === 'EE' ? '#d4edda' : level === 'ME' ? '#d1ecf1' : level === 'AE' ? '#fff3cd' : '#f8d7da';
+    return level === 'EE' ? 'var(--surface-subtle)' : level === 'ME' ? 'var(--surface-subtle)' : level === 'AE' ? 'var(--surface-subtle)' : 'var(--surface-subtle)';
 }
 function badgeColor(level) {
-    return level === 'EE' ? '#155724' : level === 'ME' ? '#0c5460' : level === 'AE' ? '#856404' : '#721c24';
+    return level === 'EE' ? 'var(--success)' : level === 'ME' ? 'var(--brand-primary)' : level === 'AE' ? 'var(--warning)' : 'var(--danger)';
 }
 
-const overlay = { position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 };
+const overlay = { position: 'fixed', inset: 0, background: 'color-mix(in srgb, var(--text) 50%, transparent)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 };
 const modal = { background: 'white', borderRadius: 16, maxWidth: 900, width: '100%', maxHeight: '90vh', overflowY: 'auto', padding: 30 };
 const closeBtn = { width: 40, height: 40, border: 'none', borderRadius: '50%', background: 'var(--light)', cursor: 'pointer', fontSize: 18 };
 const th = { padding: '10px 12px', textAlign: 'left' };

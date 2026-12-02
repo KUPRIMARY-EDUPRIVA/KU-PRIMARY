@@ -26,7 +26,7 @@
 .tt-csp-header p,
 .tt-csp-card > p {
   margin: 0.2rem 0 0.75rem;
-  color: var(--gray, #5d6878);
+  color: var(--gray, var(--text-secondary));
 }
 
 .tt-csp-header-actions {
@@ -41,24 +41,24 @@
 }
 
 .tt-csp-warning {
-  color: #713f12;
-  background: #fff7df;
-  border: 1px solid #f0d58b;
+  color: var(--warning);
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
 }
 
 .tt-csp-error {
-  color: #8a1c1c;
-  background: #fff0f0;
-  border: 1px solid #e8b0b0;
+  color: var(--danger);
+  background: var(--surface);
+  border: 1px solid var(--border);
 }
 
 .tt-csp-card {
   min-width: 0;
   padding: 1rem;
-  background: var(--card-bg, #fff);
-  border: 1px solid var(--border-color, #dce2ea);
+  background: var(--card-bg, var(--surface));
+  border: 1px solid var(--border-color, var(--border));
   border-radius: 0.75rem;
-  box-shadow: 0 2px 8px rgb(20 30 50 / 5%);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--navy-800) 5%, transparent);
 }
 
 .tt-csp-form-grid {
@@ -82,9 +82,9 @@
   width: 100%;
   min-height: 2.5rem;
   padding: 0.5rem 0.6rem;
-  color: var(--text-color, #182230);
-  background: var(--input-bg, #fff);
-  border: 1px solid var(--border-color, #cbd3de);
+  color: var(--text-color, var(--brand-dark));
+  background: var(--input-bg, var(--surface));
+  border: 1px solid var(--border-color, var(--border));
   border-radius: 0.45rem;
 }
 
@@ -114,20 +114,20 @@
 .tt-csp-table th,
 .tt-csp-table td {
   padding: 0.65rem 0.55rem;
-  border-bottom: 1px solid var(--border-color, #e1e5eb);
+  border-bottom: 1px solid var(--border-color, var(--border));
   text-align: left;
   vertical-align: middle;
 }
 
 .tt-csp-table th {
-  color: var(--text-color, #263449);
-  background: var(--table-header-bg, #f5f7fa);
+  color: var(--text-color, var(--brand-dark));
+  background: var(--table-header-bg, var(--surface));
   font-size: 0.82rem;
 }
 
 .tt-csp-remove,
 .tt-csp-block-list button {
-  color: #a12626;
+  color: var(--danger);
   background: transparent;
   border: 0;
   cursor: pointer;
@@ -147,7 +147,7 @@
   align-items: flex-start;
   flex-wrap: wrap;
   margin-top: 0.8rem;
-  color: var(--gray, #5d6878);
+  color: var(--gray, var(--text-secondary));
 }
 
 .tt-csp-chip {
@@ -156,8 +156,8 @@
   gap: 0.4rem;
   max-width: 100%;
   padding: 0.35rem 0.55rem;
-  color: var(--text-color, #263449);
-  background: var(--muted-bg, #f1f4f8);
+  color: var(--text-color, var(--brand-dark));
+  background: var(--muted-bg, var(--surface-subtle));
   border-radius: 999px;
   font-size: 0.82rem;
 }
@@ -182,7 +182,7 @@
 }
 
 .tt-csp-footnote {
-  color: var(--gray, #5d6878);
+  color: var(--gray, var(--text-secondary));
 }
 
 @media (max-width: 640px) {

@@ -27,7 +27,7 @@ import RankingModal from '../components/Results/RankingModal';
 import ScoreHistoryModal from '../components/Results/ScoreHistoryModal';
 import PaperConfigModal from '../components/Results/PaperConfigModal';
 import {
-    LEVEL_CLASSES, LEVEL_DISPLAY_NAMES, LEVEL_ORDER, LEVEL_SUBJECTS, getCBCGrade, ASSESSMENT_TYPES,
+    LEVEL_CLASSES, LEVEL_DISPLAY_NAMES, LEVEL_ORDER, getExpectedSubjects, getCBCGrade, ASSESSMENT_TYPES,
     computeScorePercentage
 } from '../utils/constants';
 
@@ -285,8 +285,10 @@ export default function Results() {
     }, [isAdmin, selectedLevel, teacherAccess.classes, getLevelClasses]);
 
     const availableSubjects = useMemo(() => (
-        isAdmin ? (LEVEL_SUBJECTS[selectedLevel] || []) : (teacherAccess.subjects || [])
-    ), [isAdmin, selectedLevel, teacherAccess.subjects]);
+        isAdmin
+            ? getExpectedSubjects(selectedLevel, schoolProfileData?.customSubjects)
+            : (teacherAccess.subjects || [])
+    ), [isAdmin, selectedLevel, teacherAccess.subjects, schoolProfileData?.customSubjects]);
 
     const isLevelOpen = selectedLevel ? (levelPermissions[selectedLevel]?.[assessmentType] !== false) : true;
     const isReadOnly = !isLevelOpen && !isAdmin;
@@ -388,7 +390,7 @@ export default function Results() {
         setCurrentPage(1);
 
         try {
-            const cacheKey = `students_${schoolId}_${selectedLevel}_${selectedClass}`;
+            const cacheKey = `students_${schoolId}_${selectedLevel}_${selectedClass}_${selectedTerm}_${assessmentType}`;
             let cached = await idbGet(cacheKey);
             if (!cached?.length) {
                 const roster = await getCachedStudentRoster(schoolId);
@@ -398,11 +400,15 @@ export default function Results() {
             }
             if (cached && cached.length) { setStudents(cached); }
 
-            const [studentsData, scoresMap] = await Promise.all([
+            const expectedSubjects = getExpectedSubjects(selectedLevel, schoolProfileData?.customSubjects);
+            const [studentsData, scoresMap, expectedSubjectMaps] = await Promise.all([
                 cached?.length
                     ? Promise.resolve(cached)
                     : getStudents(schoolId, selectedLevel, selectedClass),
-                getScores(schoolId, selectedLevel, selectedClass, selectedSubject, selectedTerm, assessmentType)
+                getScores(schoolId, selectedLevel, selectedClass, selectedSubject, selectedTerm, assessmentType),
+                Promise.all(expectedSubjects.map((subject) => getScores(
+                    schoolId, selectedLevel, selectedClass, subject, selectedTerm, assessmentType
+                )))
             ]);
 
             if (studentsData.length === 0) {
@@ -410,10 +416,28 @@ export default function Results() {
                 setStudents([]); setStudentScores({}); setLoading(false); return;
             }
 
+            const totalsByStudent = new Map(studentsData.map((student) => [student.id, 0]));
+            expectedSubjectMaps.forEach((subjectMap) => {
+                studentsData.forEach((student) => {
+                    const score = (subjectMap[student.id] || []).find((item) =>
+                        item.term === selectedTerm && item.assessmentType === assessmentType
+                    );
+                    const percentage = score?.computedPercentage != null
+                        ? Number(score.computedPercentage)
+                        : score?.score != null
+                            ? (Number(score.score) / (Number(score.maxScore) || 100)) * 100
+                            : 0;
+                    if (Number.isFinite(percentage)) {
+                        totalsByStudent.set(student.id, totalsByStudent.get(student.id) + percentage);
+                    }
+                });
+            });
+
             const enriched = studentsData.map(s => {
                 const scores = scoresMap[s.id] || [];
-                const total = scores.reduce((a, sc) => a + (sc.score || 0), 0);
-                const average = scores.length ? Math.round(total / scores.length) : null;
+                const average = expectedSubjects.length
+                    ? Math.round(totalsByStudent.get(s.id) / expectedSubjects.length)
+                    : 0;
                 const status = scores.some(sc => sc.status === 'published') ? 'published' : 'pending';
                 const currentRecord = scores.find(sc =>
                     sc.subject === selectedSubject &&
@@ -724,7 +748,7 @@ export default function Results() {
 
         setCombinedRankingLoading(true);
         try {
-            const allSubjects = LEVEL_SUBJECTS[selectedLevel] || [];
+            const allSubjects = getExpectedSubjects(selectedLevel, schoolProfileData?.customSubjects);
             if (allSubjects.length === 0) {
                 showNotification('No subjects defined for this level', 'warning');
                 setCombinedRankingLoading(false);
@@ -803,8 +827,9 @@ export default function Results() {
                 return {
                     ...s,
                     totalMarks: total,
+                    expectedTotalMarks: allSubjects.length * 100,
                     assessedCount: count,
-                    average: count ? Math.round(total / count) : 0,
+                    average: allSubjects.length ? Math.round(total / allSubjects.length) : 0,
                 };
             });
 
@@ -851,7 +876,7 @@ export default function Results() {
                 schoolEmail: userData?.schoolEmail || '',
                 level: LEVEL_DISPLAY_NAMES[selectedLevel] || selectedLevel,
                 cls: selectedClass, term: selectedTerm, year: ACADEMIC_YEAR,
-                assessmentType, subjects: LEVEL_SUBJECTS[selectedLevel] || []
+                assessmentType, subjects: getExpectedSubjects(selectedLevel, schoolProfileData?.customSubjects)
             });
             showNotification(`Report saved${result?.uri ? ' to Downloads/EduPriva' : ''}${result?.filename ? ` as ${result.filename}` : ''}.`, 'success');
         } catch (e) { console.error(e); showNotification('PDF generation failed', 'error'); }
@@ -880,7 +905,7 @@ export default function Results() {
                 showNotification('No combined ranking data to download', 'warning');
                 return;
             }
-            const allSubjects = LEVEL_SUBJECTS[selectedLevel] || [];
+            const allSubjects = getExpectedSubjects(selectedLevel, schoolProfileData?.customSubjects);
             const result = await downloadRankingPDF(combinedRankingData, {
                 schoolName, schoolMotto,
                 level: LEVEL_DISPLAY_NAMES[selectedLevel] || selectedLevel,
@@ -958,7 +983,7 @@ export default function Results() {
             showNotification('No combined ranking data to export', 'warning');
             return;
         }
-        const allSubjects = LEVEL_SUBJECTS[selectedLevel] || [];
+        const allSubjects = getExpectedSubjects(selectedLevel, schoolProfileData?.customSubjects);
         const data = combinedRankingData.map((student, index) => {
             const subjectScores = {};
             allSubjects.forEach(subject => {
@@ -1089,9 +1114,9 @@ export default function Results() {
         <Layout title="Results (CBC)">
             {!isLevelOpen && (
                 <div style={{
-                    background: '#f8d7da', color: '#721c24', padding: '10px 20px',
+                    background: 'var(--surface-subtle)', color: 'var(--danger)', padding: '10px 20px',
                     borderRadius: '8px', marginBottom: '20px', display: 'flex',
-                    alignItems: 'center', gap: '10px', fontSize: '14px', border: '1px solid #f5c6cb'
+                    alignItems: 'center', gap: '10px', fontSize: '14px', border: '1px solid var(--surface-subtle)'
                 }}>
                     <i className="fas fa-lock"></i>
                     <span><strong>Level Closed for Entry!</strong> Result entry is currently closed for this level. Scores are read-only.</span>
@@ -1107,7 +1132,7 @@ export default function Results() {
 
             <div className="selection-area" style={{
                 background: 'white', borderRadius: '12px', padding: '25px',
-                boxShadow: '0 4px 6px rgba(0,0,0,0.07)', marginBottom: '25px',
+                boxShadow: '0 4px 6px color-mix(in srgb, var(--text) 7%, transparent)', marginBottom: '25px',
                 display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
                 gap: '15px', alignItems: 'end'
             }}>
@@ -1152,7 +1177,7 @@ export default function Results() {
                                 title="Configure papers for this subject"
                                 style={{
                                     padding: '8px 12px', border: '2px solid var(--primary)',
-                                    borderRadius: 8, background: '#eef2ff', color: 'var(--primary)',
+                                    borderRadius: 8, background: 'var(--border)', color: 'var(--primary)',
                                     cursor: 'pointer', fontWeight: 600, fontSize: 13
                                 }}
                             >
@@ -1210,7 +1235,7 @@ export default function Results() {
             {isAdmin && (
                 <div style={{
                     background: 'white', borderRadius: '12px', padding: '20px',
-                    boxShadow: '0 4px 6px rgba(0,0,0,0.07)', marginBottom: '25px',
+                    boxShadow: '0 4px 6px color-mix(in srgb, var(--text) 7%, transparent)', marginBottom: '25px',
                     border: '2px solid var(--primary)', borderLeft: '4px solid var(--primary)'
                 }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '15px', flexWrap: 'wrap', gap: '15px' }}>
@@ -1233,17 +1258,17 @@ export default function Results() {
                             return (
                                 <div key={lvl} style={{
                                     padding: '15px',
-                                    background: isOpen ? '#f0fdf4' : '#fef2f2',
+                                    background: isOpen ? 'var(--surface-subtle)' : 'var(--surface)',
                                     borderRadius: '10px',
-                                    border: `1px solid ${isOpen ? '#bbf7d0' : '#fecaca'}`,
+                                    border: `1px solid ${isOpen ? 'var(--surface-subtle)' : 'var(--surface-subtle)'}`,
                                     display: 'flex', flexDirection: 'column',
                                     justifyContent: 'space-between', gap: '10px'
                                 }}>
                                     <div>
-                                        <div style={{ fontWeight: 'bold', fontSize: '14px', color: '#1e293b' }}>
+                                        <div style={{ fontWeight: 'bold', fontSize: '14px', color: 'var(--brand-dark)' }}>
                                             {LEVEL_DISPLAY_NAMES[lvl] || lvl}
                                         </div>
-                                        <div style={{ fontSize: '12px', color: isOpen ? '#166534' : '#991b1b', marginTop: '2px' }}>
+                                        <div style={{ fontSize: '12px', color: isOpen ? 'var(--success)' : 'var(--danger)', marginTop: '2px' }}>
                                             Status: <strong>{isOpen ? 'OPEN FOR ENTRY' : 'CLOSED'}</strong>
                                         </div>
                                     </div>
@@ -1251,7 +1276,7 @@ export default function Results() {
                                         style={{
                                             padding: '8px 12px', border: 'none', borderRadius: '6px',
                                             fontWeight: '600', fontSize: '13px', cursor: 'pointer',
-                                            background: isOpen ? '#dc2626' : '#16a34a', color: 'white',
+                                            background: isOpen ? 'var(--danger)' : 'var(--success)', color: 'white',
                                             display: 'inline-flex', alignItems: 'center',
                                             justifyContent: 'center', gap: '6px'
                                         }}>
@@ -1268,7 +1293,7 @@ export default function Results() {
             {stats.totalStudents > 0 && (
                 <div style={{
                     background: 'white', borderRadius: '12px', padding: '15px 20px',
-                    boxShadow: '0 4px 6px rgba(0,0,0,0.07)', marginBottom: '25px',
+                    boxShadow: '0 4px 6px color-mix(in srgb, var(--text) 7%, transparent)', marginBottom: '25px',
                     display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '15px'
                 }}>
                     {[
@@ -1330,7 +1355,7 @@ export default function Results() {
                         style={{
                             padding: '10px 20px', border: 'none', borderRadius: '8px', fontWeight: '600',
                             cursor: 'pointer', display: 'inline-flex', alignItems: 'center',
-                            gap: '8px', fontSize: '14px', background: '#e67e22', color: 'white'
+                            gap: '8px', fontSize: '14px', background: 'var(--warning)', color: 'white'
                         }}
                         onClick={generateCombinedRanking}
                         disabled={combinedRankingLoading || !selectedLevel || !selectedClass}
@@ -1358,7 +1383,7 @@ export default function Results() {
                         style={{
                             padding: '10px 20px', border: 'none', borderRadius: '8px', fontWeight: '600',
                             cursor: 'pointer', display: 'inline-flex', alignItems: 'center',
-                            gap: '8px', fontSize: '14px', background: '#6c757d', color: 'white'
+                            gap: '8px', fontSize: '14px', background: 'var(--text-secondary)', color: 'white'
                         }}
                         onClick={handleDownloadCombinedRankingPDF}
                     >
@@ -1371,7 +1396,7 @@ export default function Results() {
                         style={{
                             padding: '10px 20px', border: 'none', borderRadius: '8px', fontWeight: '600',
                             cursor: 'pointer', display: 'inline-flex', alignItems: 'center',
-                            gap: '8px', fontSize: '14px', background: '#6c757d', color: 'white'
+                            gap: '8px', fontSize: '14px', background: 'var(--text-secondary)', color: 'white'
                         }}
                         onClick={exportRankingCSV}
                         disabled={students.length === 0}
@@ -1385,7 +1410,7 @@ export default function Results() {
                         style={{
                             padding: '10px 20px', border: 'none', borderRadius: '8px', fontWeight: '600',
                             cursor: 'pointer', display: 'inline-flex', alignItems: 'center',
-                            gap: '8px', fontSize: '14px', background: '#6c757d', color: 'white'
+                            gap: '8px', fontSize: '14px', background: 'var(--text-secondary)', color: 'white'
                         }}
                         onClick={exportCombinedRankingCSV}
                     >
@@ -1416,7 +1441,7 @@ export default function Results() {
                                 padding: '10px 20px', border: '2px dashed var(--primary)',
                                 borderRadius: '8px', fontWeight: '600', cursor: 'pointer',
                                 display: 'inline-flex', alignItems: 'center', gap: '8px',
-                                fontSize: '14px', background: '#f0f2ff', color: 'var(--primary)'
+                                fontSize: '14px', background: 'var(--surface)', color: 'var(--primary)'
                             }}>
                             <i className="fas fa-upload"></i> Import Results
                         </label>
@@ -1460,7 +1485,7 @@ export default function Results() {
                         schoolName, schoolMotto,
                         level: LEVEL_DISPLAY_NAMES[selectedLevel] || selectedLevel,
                         cls: selectedClass, term: selectedTerm, assessmentType,
-                        subjects: LEVEL_SUBJECTS[selectedLevel] || []
+                        subjects: getExpectedSubjects(selectedLevel, schoolProfileData?.customSubjects)
                     }}
                     onClose={() => setShowReportModal(false)}
                     onDownloadPDF={() => handleDownloadReportPDF(reportStudent)}
@@ -1494,7 +1519,7 @@ export default function Results() {
                         level: LEVEL_DISPLAY_NAMES[selectedLevel] || selectedLevel,
                         cls: selectedClass, term: selectedTerm,
                         assessmentType,
-                        subjects: LEVEL_SUBJECTS[selectedLevel] || [],
+                        subjects: getExpectedSubjects(selectedLevel, schoolProfileData?.customSubjects),
                         scope: 'all-subjects',
                         isCombined: true,
                     }}
@@ -1516,8 +1541,8 @@ export default function Results() {
 
             <style>{`
                 .stat-card { transition: all 0.3s; }
-                .stat-card:hover { transform: translateY(-2px); box-shadow: 0 10px 25px rgba(0,0,0,0.1); }
-                .score-input:focus { outline: none; border-color: var(--primary) !important; box-shadow: 0 0 0 3px rgba(26, 35, 126, 0.1); }
+                .stat-card:hover { transform: translateY(-2px); box-shadow: 0 10px 25px color-mix(in srgb, var(--text) 10%, transparent); }
+                .score-input:focus { outline: none; border-color: var(--primary) !important; box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand-primary) 10%, transparent); }
                 .btn-primary:hover { background: var(--primary-dark) !important; transform: translateY(-2px); }
                 .btn-success:hover { opacity: 0.9; transform: translateY(-2px); }
                 .btn-warning:hover { opacity: 0.9; transform: translateY(-2px); }

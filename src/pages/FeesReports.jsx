@@ -236,9 +236,9 @@ export default function FeesReports() {
 
             // 2. Status Distribution (Pie Chart)
             const statusDistribution = [
-                { name: 'Fully Paid', value: fullyPaid, color: '#27ae60' },
-                { name: 'Partial', value: partialPaid, color: '#f39c12' },
-                { name: 'Pending', value: pending, color: '#e74c3c' }
+                { name: 'Fully Paid', value: fullyPaid, color: 'var(--success)' },
+                { name: 'Partial', value: partialPaid, color: 'var(--warning)' },
+                { name: 'Pending', value: pending, color: 'var(--danger)' }
             ].filter(d => d.value > 0);
 
             // 3. Debt Distribution (Bar Chart)
@@ -306,10 +306,10 @@ export default function FeesReports() {
 
     const getStatusColor = (status) => {
         switch (status) {
-            case 'paid': return '#27ae60';
-            case 'partial': return '#f39c12';
-            case 'pending': return '#e74c3c';
-            default: return '#95a5a6';
+            case 'paid': return 'var(--success)';
+            case 'partial': return 'var(--warning)';
+            case 'pending': return 'var(--danger)';
+            default: return 'var(--text-muted)';
         }
     };
 
@@ -384,7 +384,7 @@ export default function FeesReports() {
                 <!-- Header -->
                 <div style="
                     text-align: center;
-                    border-bottom: 3px double #1a237e;
+                    border-bottom: 3px double var(--border);
                     padding-bottom: 20px;
                     margin-bottom: 30px;
                 ">
@@ -393,13 +393,13 @@ export default function FeesReports() {
                         margin-bottom: 10px;
                     " />
                     <h1 style="
-                        color: #1a237e;
+                        color: var(--brand-primary);
                         font-size: 28px;
                         letter-spacing: 2px;
                         margin: 5px 0;
                     ">${schoolName}</h1>
                     <p style="
-                        color: #666;
+                        color: var(--text-secondary);
                         font-size: 14px;
                         margin: 0;
                     ">Fee Management Report</p>
@@ -409,7 +409,7 @@ export default function FeesReports() {
                         gap: 20px;
                         margin-top: 10px;
                         font-size: 13px;
-                        color: #666;
+                        color: var(--text-secondary);
                         flex-wrap: wrap;
                     ">
                         <span><strong>Level:</strong> ${levelDisplay}</span>
@@ -428,49 +428,49 @@ export default function FeesReports() {
                     margin-bottom: 30px;
                 ">
                     <div style="
-                        background: #f8f9fa;
+                        background: var(--surface);
                         padding: 15px;
                         border-radius: 8px;
                         text-align: center;
                     ">
-                        <div style="font-size: 11px; color: #666; text-transform: uppercase; letter-spacing: 0.5px;">Total Students</div>
-                        <div style="font-size: 24px; font-weight: 700; color: #1a237e;">${stats.totalStudents}</div>
+                        <div style="font-size: 11px; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.5px;">Total Students</div>
+                        <div style="font-size: 24px; font-weight: 700; color: var(--brand-primary);">${stats.totalStudents}</div>
                     </div>
                     <div style="
-                        background: #f8f9fa;
+                        background: var(--surface);
                         padding: 15px;
                         border-radius: 8px;
                         text-align: center;
                     ">
-                        <div style="font-size: 11px; color: #666; text-transform: uppercase; letter-spacing: 0.5px;">Total Collected</div>
-                        <div style="font-size: 24px; font-weight: 700; color: #27ae60;">${formatCurrency(stats.totalCollected)}</div>
+                        <div style="font-size: 11px; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.5px;">Total Collected</div>
+                        <div style="font-size: 24px; font-weight: 700; color: var(--success);">${formatCurrency(stats.totalCollected)}</div>
                     </div>
                     <div style="
-                        background: #f8f9fa;
+                        background: var(--surface);
                         padding: 15px;
                         border-radius: 8px;
                         text-align: center;
                     ">
-                        <div style="font-size: 11px; color: #666; text-transform: uppercase; letter-spacing: 0.5px;">Total Due</div>
-                        <div style="font-size: 24px; font-weight: 700; color: #1a237e;">${formatCurrency(stats.totalDue)}</div>
+                        <div style="font-size: 11px; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.5px;">Total Due</div>
+                        <div style="font-size: 24px; font-weight: 700; color: var(--brand-primary);">${formatCurrency(stats.totalDue)}</div>
                     </div>
                     <div style="
-                        background: #f8f9fa;
+                        background: var(--surface);
                         padding: 15px;
                         border-radius: 8px;
                         text-align: center;
                     ">
-                        <div style="font-size: 11px; color: #666; text-transform: uppercase; letter-spacing: 0.5px;">Outstanding</div>
-                        <div style="font-size: 24px; font-weight: 700; color: #e74c3c;">${formatCurrency(stats.outstanding)}</div>
+                        <div style="font-size: 11px; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.5px;">Outstanding</div>
+                        <div style="font-size: 24px; font-weight: 700; color: var(--danger);">${formatCurrency(stats.outstanding)}</div>
                     </div>
                     <div style="
-                        background: #f8f9fa;
+                        background: var(--surface);
                         padding: 15px;
                         border-radius: 8px;
                         text-align: center;
                     ">
-                        <div style="font-size: 11px; color: #666; text-transform: uppercase; letter-spacing: 0.5px;">Collection Rate</div>
-                        <div style="font-size: 24px; font-weight: 700; color: #3498db;">${stats.collectionRate.toFixed(1)}%</div>
+                        <div style="font-size: 11px; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.5px;">Collection Rate</div>
+                        <div style="font-size: 24px; font-weight: 700; color: var(--brand-primary);">${stats.collectionRate.toFixed(1)}%</div>
                     </div>
                 </div>
 
@@ -481,19 +481,19 @@ export default function FeesReports() {
                     flex-wrap: wrap;
                     margin-bottom: 30px;
                     padding: 15px;
-                    background: #f8f9fa;
+                    background: var(--surface);
                     border-radius: 8px;
                 ">
                     <div>
-                        <span style="font-weight: 600; color: #27ae60;">✅ Fully Paid:</span>
+                        <span style="font-weight: 600; color: var(--success);">✅ Fully Paid:</span>
                         <span style="font-weight: 700;">${stats.fullyPaid} (${stats.totalStudents > 0 ? ((stats.fullyPaid / stats.totalStudents) * 100).toFixed(1) : 0}%)</span>
                     </div>
                     <div>
-                        <span style="font-weight: 600; color: #f39c12;">⚠️ Partial:</span>
+                        <span style="font-weight: 600; color: var(--warning);">⚠️ Partial:</span>
                         <span style="font-weight: 700;">${stats.partialPaid} (${stats.totalStudents > 0 ? ((stats.partialPaid / stats.totalStudents) * 100).toFixed(1) : 0}%)</span>
                     </div>
                     <div>
-                        <span style="font-weight: 600; color: #e74c3c;">❌ Pending:</span>
+                        <span style="font-weight: 600; color: var(--danger);">❌ Pending:</span>
                         <span style="font-weight: 700;">${stats.pending} (${stats.totalStudents > 0 ? ((stats.pending / stats.totalStudents) * 100).toFixed(1) : 0}%)</span>
                     </div>
                 </div>
@@ -507,7 +507,7 @@ export default function FeesReports() {
                     ">
                         <thead>
                             <tr style="
-                                background: #1a237e;
+                                background: var(--brand-primary);
                                 color: white;
                             ">
                                 <th style="padding: 10px 12px; text-align: left;">#</th>
@@ -522,14 +522,14 @@ export default function FeesReports() {
                         </thead>
                         <tbody>
                             ${filteredData.map((item, index) => `
-                                <tr style="border-bottom: 1px solid #e0e6ed;">
+                                <tr style="border-bottom: 1px solid var(--border);">
                                     <td style="padding: 8px 12px;">${index + 1}</td>
                                     <td style="padding: 8px 12px; font-weight: 500;">${item.firstName || ''} ${item.lastName || ''}</td>
                                     <td style="padding: 8px 12px;">${item.admissionNumber || item.studentId || 'N/A'}</td>
                                     <td style="padding: 8px 12px;">${item.class || 'N/A'}</td>
                                     <td style="padding: 8px 12px; text-align: right;">${formatCurrency(item.totalDue)}</td>
-                                    <td style="padding: 8px 12px; text-align: right; color: #27ae60;">${formatCurrency(item.totalPaid)}</td>
-                                    <td style="padding: 8px 12px; text-align: right; font-weight: 600; color: ${item.currentBalance > 0 ? '#e74c3c' : '#27ae60'};">${formatCurrency(item.currentBalance)}</td>
+                                    <td style="padding: 8px 12px; text-align: right; color: var(--success);">${formatCurrency(item.totalPaid)}</td>
+                                    <td style="padding: 8px 12px; text-align: right; font-weight: 600; color: ${item.currentBalance > 0 ? 'var(--danger)' : 'var(--success)'};">${formatCurrency(item.currentBalance)}</td>
                                     <td style="padding: 8px 12px; text-align: center;">
                                         <span style="
                                             padding: 3px 10px;
@@ -547,7 +547,7 @@ export default function FeesReports() {
                         </tbody>
                         <tfoot>
                             <tr style="
-                                background: #f8f9fa;
+                                background: var(--surface);
                                 font-weight: 700;
                             ">
                                 <td colspan="4" style="padding: 10px 12px; text-align: right;">TOTALS</td>
@@ -564,11 +564,11 @@ export default function FeesReports() {
                 <div style="
                     margin-top: 30px;
                     padding-top: 20px;
-                    border-top: 1px solid #e0e6ed;
+                    border-top: 1px solid var(--border);
                     display: flex;
                     justify-content: space-between;
                     font-size: 12px;
-                    color: #666;
+                    color: var(--text-secondary);
                     flex-wrap: wrap;
                     gap: 10px;
                 ">
@@ -838,7 +838,7 @@ export default function FeesReports() {
                     left: 0;
                     right: 0;
                     bottom: 0;
-                    background: rgba(0, 0, 0, 0.5);
+                    background: color-mix(in srgb, var(--text) 50%, transparent);
                     z-index: 1000;
                     display: none;
                     align-items: center;
@@ -951,7 +951,7 @@ export default function FeesReports() {
                         <h1><i className="fas fa-file-invoice"></i> Fee Reports</h1>
                         <p>Generate and export detailed fee reports with filters</p>
                     </div>
-                    <div style={{ display: 'flex', gap: '10px', background: '#f1f5f9', padding: '5px', borderRadius: '12px' }}>
+                    <div style={{ display: 'flex', gap: '10px', background: 'var(--surface-subtle)', padding: '5px', borderRadius: '12px' }}>
                         <button 
                             className={`btn ${activeTab === 'overview' ? 'btn-primary' : ''}`}
                             onClick={() => setActiveTab('overview')}
@@ -1105,7 +1105,7 @@ export default function FeesReports() {
                     <div className="stat-card">
                         <div className="stat-label">Total Collected</div>
                         <div className="stat-value">{formatCurrency(stats.totalCollected)}</div>
-                        <div className="stat-icon"><i className="fas fa-check-circle" style={{ color: '#27ae60' }}></i></div>
+                        <div className="stat-icon"><i className="fas fa-check-circle" style={{ color: 'var(--success)' }}></i></div>
                     </div>
                     <div className="stat-card">
                         <div className="stat-label">Total Due</div>
@@ -1141,7 +1141,7 @@ export default function FeesReports() {
                                         <XAxis dataKey="date" />
                                         <YAxis tickFormatter={(val) => `KES ${(val / 1000)}k`} />
                                         <RechartsTooltip formatter={(val) => formatCurrency(val)} />
-                                        <Line type="monotone" dataKey="amount" stroke="#4f46e5" strokeWidth={3} dot={{ r: 4 }} activeDot={{ r: 8 }} />
+                                        <Line type="monotone" dataKey="amount" stroke="var(--brand-primary)" strokeWidth={3} dot={{ r: 4 }} activeDot={{ r: 8 }} />
                                     </LineChart>
                                 </ResponsiveContainer>
                             </div>
@@ -1183,7 +1183,7 @@ export default function FeesReports() {
                                         <XAxis dataKey="name" />
                                         <YAxis />
                                         <RechartsTooltip />
-                                        <Bar dataKey="count" fill="#e74c3c" radius={[4, 4, 0, 0]} />
+                                        <Bar dataKey="count" fill="var(--danger)" radius={[4, 4, 0, 0]} />
                                     </BarChart>
                                 </ResponsiveContainer>
                             </div>
@@ -1236,7 +1236,7 @@ export default function FeesReports() {
                                             <td>{item.admissionNumber || item.studentId || 'N/A'}</td>
                                             <td>{item.class || 'N/A'}</td>
                                             <td style={{ fontWeight: '500' }}>{formatCurrency(item.totalDue)}</td>
-                                            <td style={{ color: '#27ae60', fontWeight: '500' }}>{formatCurrency(item.totalPaid)}</td>
+                                            <td style={{ color: 'var(--success)', fontWeight: '500' }}>{formatCurrency(item.totalPaid)}</td>
                                             <td style={{ 
                                                 fontWeight: '700',
                                                 color: item.currentBalance > 0 ? 'var(--danger)' : 'var(--success)'
@@ -1264,7 +1264,7 @@ export default function FeesReports() {
                                     <tr style={{ background: 'var(--light)', fontWeight: '700' }}>
                                         <td colSpan="4" style={{ textAlign: 'right', padding: '12px 16px' }}>TOTALS</td>
                                         <td style={{ padding: '12px 16px' }}>{formatCurrency(stats.totalDue)}</td>
-                                        <td style={{ padding: '12px 16px', color: '#27ae60' }}>{formatCurrency(stats.totalCollected)}</td>
+                                        <td style={{ padding: '12px 16px', color: 'var(--success)' }}>{formatCurrency(stats.totalCollected)}</td>
                                         <td style={{ padding: '12px 16px', color: stats.outstanding > 0 ? 'var(--danger)' : 'var(--success)' }}>
                                             {formatCurrency(stats.outstanding)}
                                         </td>

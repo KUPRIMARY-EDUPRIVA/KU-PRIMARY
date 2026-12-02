@@ -410,11 +410,11 @@ export default function SchoolsManagement() {
 
     const getStatusColor = (status) => {
         switch (status) {
-            case 'active': return '#27ae60';
-            case 'trial': return '#3498db';
-            case 'pending': return '#f39c12';
-            case 'inactive': return '#e74c3c';
-            default: return '#95a5a6';
+            case 'active': return 'var(--success)';
+            case 'trial': return 'var(--brand-primary)';
+            case 'pending': return 'var(--warning)';
+            case 'inactive': return 'var(--danger)';
+            default: return 'var(--text-muted)';
         }
     };
 
@@ -662,7 +662,7 @@ export default function SchoolsManagement() {
                     left: 0;
                     right: 0;
                     bottom: 0;
-                    background: rgba(0, 0, 0, 0.5);
+                    background: color-mix(in srgb, var(--text) 50%, transparent);
                     z-index: 1000;
                     display: none;
                     align-items: center;
@@ -794,11 +794,11 @@ export default function SchoolsManagement() {
                     height: 80px;
                     border-radius: 10px;
                     overflow: hidden;
-                    border: 2px dashed #ddd;
+                    border: 2px dashed var(--border);
                     display: flex;
                     align-items: center;
                     justify-content: center;
-                    background-color: #f8f9fa;
+                    background-color: var(--surface);
                     flex-shrink: 0;
                 }
 
@@ -815,7 +815,7 @@ export default function SchoolsManagement() {
 
                 .upload-info p {
                     font-size: 13px;
-                    color: #666;
+                    color: var(--text-secondary);
                     margin-bottom: 5px;
                 }
 
@@ -835,9 +835,9 @@ export default function SchoolsManagement() {
                 }
 
                 .upload-btn:hover {
-                    background: #1e3a8a;
+                    background: var(--brand-primary);
                     transform: translateY(-2px);
-                    box-shadow: 0 4px 12px rgba(155, 89, 182, 0.3);
+                    box-shadow: 0 4px 12px color-mix(in srgb, var(--brand-primary) 30%, transparent);
                 }
 
                 .validation-icon {
@@ -866,7 +866,7 @@ export default function SchoolsManagement() {
                     display: flex;
                     align-items: center;
                     margin: 20px 0 15px;
-                    color: #777;
+                    color: var(--text-secondary);
                     font-size: 13px;
                 }
 
@@ -875,7 +875,7 @@ export default function SchoolsManagement() {
                     content: '';
                     flex: 1;
                     height: 1px;
-                    background: #ddd;
+                    background: var(--surface-subtle);
                 }
 
                 .divider span {
@@ -1126,7 +1126,7 @@ export default function SchoolsManagement() {
                                             {logoPreview ? (
                                                 <img src={logoPreview} alt="School Logo" />
                                             ) : (
-                                                <i className="fas fa-school fa-2x" style={{ color: '#ccc' }}></i>
+                                                <i className="fas fa-school fa-2x" style={{ color: 'var(--surface-muted)' }}></i>
                                             )}
                                         </div>
                                         <div className="upload-info">
@@ -1148,7 +1148,7 @@ export default function SchoolsManagement() {
                                             {profilePreview ? (
                                                 <img src={profilePreview} alt="Admin Profile" />
                                             ) : (
-                                                <i className="fas fa-user fa-2x" style={{ color: '#ccc' }}></i>
+                                                <i className="fas fa-user fa-2x" style={{ color: 'var(--surface-muted)' }}></i>
                                             )}
                                         </div>
                                         <div className="upload-info">
@@ -1216,7 +1216,7 @@ export default function SchoolsManagement() {
                                             onChange={(e) => setTermsAgreement(e.target.checked)}
                                             style={{ width: 'auto', marginTop: '3px' }} 
                                         />
-                                        <label htmlFor="termsAgreement" style={{ fontSize: '13px', color: '#666', cursor: 'pointer' }}>
+                                        <label htmlFor="termsAgreement" style={{ fontSize: '13px', color: 'var(--text-secondary)', cursor: 'pointer' }}>
                                             I agree to the <a href="#" style={{ color: 'var(--primary)' }}>Terms of Service</a> and <a href="#" style={{ color: 'var(--primary)' }}>Privacy Policy</a>. I understand that my school account will be in trial mode until subscription is activated.
                                         </label>
                                     </div>

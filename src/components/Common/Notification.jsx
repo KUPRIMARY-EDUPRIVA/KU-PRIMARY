@@ -12,10 +12,10 @@ export default function Notification({ message, type = 'info' }) {
     if (!visible) return null;
 
     const colors = {
-        success: '#27ae60',
-        error: '#e74c3c',
-        warning: '#f39c12',
-        info: '#3498db'
+        success: 'var(--success)',
+        error: 'var(--danger)',
+        warning: 'var(--warning)',
+        info: 'var(--brand-primary)'
     };
 
     const icons = {
@@ -33,7 +33,7 @@ export default function Notification({ message, type = 'info' }) {
         color: 'white',
         padding: '15px 20px',
         borderRadius: '8px',
-        boxShadow: '0 5px 15px rgba(0,0,0,0.2)',
+        boxShadow: '0 5px 15px color-mix(in srgb, var(--text) 20%, transparent)',
         zIndex: 10000,
         display: 'flex',
         alignItems: 'center',

@@ -2,7 +2,7 @@
 
 const assert = require("node:assert/strict");
 const test = require("node:test");
-const { _test } = require("./teacher-dashboard-data");
+const { _test } = require("../../netlify/functions/teacher-dashboard-data");
 
 test("teacher dashboard authentication verifies the Supabase session and loads its memberships", async () => {
   const calls = [];

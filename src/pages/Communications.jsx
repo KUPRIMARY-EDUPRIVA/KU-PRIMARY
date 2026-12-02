@@ -32,8 +32,6 @@ import './Communications.css';
    Constants
    ============================================================ */
 
-const MAX_RECIPIENTS_PER_CAMPAIGN = 100;
-
 const SMS_BATCH_SIZE = 30;
 
 // Transport used to physically dispatch each SMS.
@@ -110,6 +108,46 @@ const TEACHER_TEMPLATES = [
 ];
 
 const ALL_TEMPLATES = [...PARENT_TEMPLATES, ...TEACHER_TEMPLATES];
+
+const TEMPLATE_FIELD_LABELS = {
+    studentName: 'Student name',
+    admissionNumber: 'Admission number',
+    message: 'Your message',
+    attendanceStatus: 'Attendance status',
+    date: 'Date',
+    assessment: 'Assessment',
+    assessmentResults: 'Assessment results',
+    feeBalance: 'Fee balance',
+    time: 'Time',
+    venue: 'Venue',
+    eventName: 'Event name',
+    schoolName: 'School name',
+    closureDetails: 'Closure details',
+    termDetails: 'Term details',
+    examName: 'Exam name',
+    achievement: 'Achievement',
+    teacherName: 'Teacher name',
+    teacherSubject: 'Teacher subject',
+    teacherClasses: 'Teacher classes',
+    teacherLevel: 'Teacher level',
+    teacherPhone: 'Teacher phone',
+    taskDescription: 'Task description',
+    adminPhone: 'School contact phone'
+};
+
+const formatTemplateForDisplay = (template) => String(template || '').replace(
+    /\{\{([A-Za-z]+)\}\}/g,
+    (_, key) => TEMPLATE_FIELD_LABELS[key] || key.replace(/([a-z])([A-Z])/g, '$1 $2')
+);
+
+const restoreTemplateFields = (text, template) => {
+    const keys = [...String(template || '').matchAll(/\{\{([A-Za-z]+)\}\}/g)]
+        .map((match) => match[1]);
+    return [...new Set(keys)].reduce((result, key) => {
+        const label = TEMPLATE_FIELD_LABELS[key] || key.replace(/([a-z])([A-Z])/g, '$1 $2');
+        return result.replace(new RegExp(label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'), `{{${key}}}`);
+    }, text);
+};
 
 /* ============================================================
    Utilities
@@ -572,17 +610,13 @@ export default function Communication() {
     const toggleStudent = (id) => {
         setSelectedStudentIds((current) => current.includes(id)
             ? current.filter((x) => x !== id)
-            : current.length >= MAX_RECIPIENTS_PER_CAMPAIGN
-                ? current
-                : [...current, id]);
+            : [...current, id]);
     };
 
     const toggleTeacher = (id) => {
         setSelectedTeacherIds((current) => current.includes(id)
             ? current.filter((x) => x !== id)
-            : current.length >= MAX_RECIPIENTS_PER_CAMPAIGN
-                ? current
-                : [...current, id]);
+            : [...current, id]);
     };
 
     const selectVisibleStudents = (checked) => {
@@ -591,7 +625,7 @@ export default function Communication() {
             if (!checked) return current.filter((id) => !visible.includes(id));
             const next = [...current];
             visible.forEach((id) => {
-                if (next.length < MAX_RECIPIENTS_PER_CAMPAIGN && !next.includes(id)) next.push(id);
+                if (!next.includes(id)) next.push(id);
             });
             return next;
         });
@@ -603,7 +637,7 @@ export default function Communication() {
             if (!checked) return current.filter((id) => !visible.includes(id));
             const next = [...current];
             visible.forEach((id) => {
-                if (next.length < MAX_RECIPIENTS_PER_CAMPAIGN && !next.includes(id)) next.push(id);
+                if (!next.includes(id)) next.push(id);
             });
             return next;
         });
@@ -976,7 +1010,7 @@ export default function Communication() {
                                     <p className="communications-step-sub">
                                         Pick individuals from the list, or use the filters to narrow down and select in bulk.
                                         {' '}
-                                        <strong>{selectedCount}</strong> of {MAX_RECIPIENTS_PER_CAMPAIGN} selected.
+                                        <strong>{selectedCount}</strong> selected.
                                     </p>
                                 </div>
                             </div>
@@ -1078,7 +1112,7 @@ export default function Communication() {
 
                             <small className="communications-help">
                                 Each recipient receives an individually personalized message.
-                                Maximum of {MAX_RECIPIENTS_PER_CAMPAIGN} per campaign.
+                                Large recipient lists are sent in smaller batches to improve delivery reliability.
                             </small>
                         </section>
 
@@ -1252,26 +1286,28 @@ export default function Communication() {
 
                             <label className="communications-message-label">
                                 Message body
-                                <textarea value={messageBody}
-                                    onChange={(e) => setMessageBody(e.target.value)} rows="7" />
+                                <textarea value={formatTemplateForDisplay(messageBody)}
+                                    onChange={(e) => setMessageBody(restoreTemplateFields(e.target.value, selectedTemplate?.body))}
+                                    rows="7" />
+                                <small>Personalized fields appear as plain labels here and are filled in for each recipient.</small>
                             </label>
 
                             <div className="communications-variables">
                                 <strong>Personalized fields:</strong>
                                 {recipientKind === 'teachers' ? (
                                     <>
-                                        <span>{'{{teacherName}}'}</span>
-                                        <span>{'{{teacherSubject}}'}</span>
-                                        <span>{'{{teacherClasses}}'}</span>
-                                        <span>{'{{teacherLevel}}'}</span>
-                                        <span>{'{{teacherPhone}}'}</span>
+                                        <span>Teacher name</span>
+                                        <span>Teacher subject</span>
+                                        <span>Teacher classes</span>
+                                        <span>Teacher level</span>
+                                        <span>Teacher phone</span>
                                     </>
                                 ) : (
                                     <>
-                                        <span>{'{{studentName}}'}</span>
-                                        <span>{'{{admissionNumber}}'}</span>
-                                        <span>{'{{feeBalance}}'}</span>
-                                        <span>{'{{assessmentResults}}'}</span>
+                                        <span>Student name</span>
+                                        <span>Admission number</span>
+                                        <span>Fee balance</span>
+                                        <span>Assessment results</span>
                                     </>
                                 )}
                             </div>
@@ -1331,7 +1367,7 @@ export default function Communication() {
                                 <span>
                                     {sending
                                         ? `Sending ${sendProgress.done} of ${sendProgress.total}…`
-                                        : `${selectedCount}/${MAX_RECIPIENTS_PER_CAMPAIGN} ${recipientKind === 'teachers' ? 'teachers' : 'students'} selected`}
+                                        : `${selectedCount} ${recipientKind === 'teachers' ? 'teachers' : 'students'} selected`}
                                 </span>
                                 <div className="communications-send-actions">
                                     <button type="button" className="btn btn-outline"
@@ -1390,7 +1426,7 @@ export default function Communication() {
                                 <article key={template.id}>
                                     <span>{template.category}</span>
                                     <h3>{template.name}</h3>
-                                    <p>{template.body}</p>
+                                    <p>{formatTemplateForDisplay(template.body)}</p>
                                     <button type="button" className="btn btn-outline"
                                         onClick={() => {
                                             setRecipientKind('parents');
@@ -1409,7 +1445,7 @@ export default function Communication() {
                                 <article key={template.id}>
                                     <span>{template.category}</span>
                                     <h3>{template.name}</h3>
-                                    <p>{template.body}</p>
+                                    <p>{formatTemplateForDisplay(template.body)}</p>
                                     <button type="button" className="btn btn-outline"
                                         onClick={() => {
                                             setRecipientKind('teachers');
@@ -1430,7 +1466,7 @@ export default function Communication() {
                                         <article key={template.id}>
                                             <span>{template.category || 'Saved'}</span>
                                             <h3>{template.name}</h3>
-                                            <p>{template.body || template.content}</p>
+                                            <p>{formatTemplateForDisplay(template.body || template.content)}</p>
                                             <button type="button" className="btn btn-outline"
                                                 onClick={() => {
                                                     handleTemplateChange(template.id);

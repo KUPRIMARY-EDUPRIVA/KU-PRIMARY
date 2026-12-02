@@ -334,10 +334,10 @@ export default function FeeStructure() {
             <div className="fee-structure-page" style={{ maxWidth: 1200, margin: '0 auto', paddingBottom: 60 }}>
                 {/* Header Card */}
                 <div style={{
-                    background: '#fff',
+                    background: 'var(--surface)',
                     borderRadius: 14,
                     padding: '24px 28px',
-                    boxShadow: '0 2px 10px rgba(0,0,0,0.06)',
+                    boxShadow: '0 2px 10px color-mix(in srgb, var(--text) 6%, transparent)',
                     marginBottom: 24,
                     display: 'flex',
                     justifyContent: 'space-between',
@@ -346,11 +346,11 @@ export default function FeeStructure() {
                     gap: 16
                 }}>
                     <div>
-                        <h2 style={{ margin: 0, color: '#1a237e', fontSize: 24, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 10 }}>
-                            <i className="fas fa-file-invoice-dollar" style={{ color: 'var(--primary, #f39c12)' }}></i>
+                        <h2 style={{ margin: 0, color: 'var(--brand-primary)', fontSize: 24, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 10 }}>
+                            <i className="fas fa-file-invoice-dollar" style={{ color: 'var(--primary, var(--warning))' }}></i>
                             School Fee Structure & Schedules
                         </h2>
-                        <p style={{ margin: '6px 0 0', color: '#666', fontSize: 14 }}>
+                        <p style={{ margin: '6px 0 0', color: 'var(--text-secondary)', fontSize: 14 }}>
                             Configure term fees by curriculum level or specific grade/class with category breakdowns and automatic student invoicing.
                         </p>
                     </div>
@@ -361,8 +361,8 @@ export default function FeeStructure() {
                             onClick={handleDownloadPDF}
                             disabled={exportingPDF || savedStructures.length === 0}
                             style={{
-                                background: '#1a237e',
-                                color: '#fff',
+                                background: 'var(--brand-primary)',
+                                color: 'var(--surface)',
                                 border: 'none',
                                 padding: '9px 16px',
                                 borderRadius: 8,
@@ -372,12 +372,12 @@ export default function FeeStructure() {
                                 alignItems: 'center',
                                 gap: 8,
                                 cursor: 'pointer',
-                                boxShadow: '0 2px 6px rgba(26, 35, 126, 0.2)'
+                                boxShadow: '0 2px 6px color-mix(in srgb, var(--brand-primary) 20%, transparent)'
                             }}
                         >
                             <i className={`fas ${exportingPDF ? 'fa-spinner fa-spin' : 'fa-file-pdf'}`}></i> {exportingPDF ? 'Exporting…' : 'Export Fee Structure PDF'}
                         </button>
-                        <span style={{ fontWeight: 600, color: '#444', fontSize: 14 }}>Academic Year:</span>
+                        <span style={{ fontWeight: 600, color: 'var(--text-secondary)', fontSize: 14 }}>Academic Year:</span>
                         <input
                             type="number"
                             value={selectedYear}
@@ -385,10 +385,10 @@ export default function FeeStructure() {
                             style={{
                                 width: 90,
                                 padding: '8px 12px',
-                                border: '1px solid #dcdfe6',
+                                border: '1px solid var(--border)',
                                 borderRadius: 8,
                                 fontWeight: 700,
-                                color: '#1a237e',
+                                color: 'var(--brand-primary)',
                                 fontSize: 15
                             }}
                         />
@@ -405,9 +405,9 @@ export default function FeeStructure() {
                         display: 'flex',
                         alignItems: 'center',
                         gap: 10,
-                        backgroundColor: feedback.type === 'success' ? '#e8f8f5' : feedback.type === 'error' ? '#fdeded' : '#fef9e7',
-                        color: feedback.type === 'success' ? '#27ae60' : feedback.type === 'error' ? '#c0392b' : '#d35400',
-                        border: `1px solid ${feedback.type === 'success' ? '#a3e4d7' : feedback.type === 'error' ? '#f5b7b1' : '#f9e79f'}`
+                        backgroundColor: feedback.type === 'success' ? 'var(--surface-subtle)' : feedback.type === 'error' ? 'var(--surface-subtle)' : 'var(--surface-subtle)',
+                        color: feedback.type === 'success' ? 'var(--success)' : feedback.type === 'error' ? 'var(--danger)' : 'var(--warning)',
+                        border: `1px solid ${feedback.type === 'success' ? 'var(--surface-muted)' : feedback.type === 'error' ? 'var(--surface-muted)' : 'var(--surface-muted)'}`
                     }}>
                         <i className={`fas ${feedback.type === 'success' ? 'fa-check-circle' : feedback.type === 'error' ? 'fa-times-circle' : 'fa-exclamation-triangle'}`}></i>
                         {feedback.message}
@@ -424,10 +424,10 @@ export default function FeeStructure() {
                 }}>
                     {/* Main Form Box */}
                     <div className="fee-structure-form" style={{
-                        background: '#fff',
+                        background: 'var(--surface)',
                         borderRadius: 14,
                         padding: 24,
-                        boxShadow: '0 2px 10px rgba(0,0,0,0.06)'
+                        boxShadow: '0 2px 10px color-mix(in srgb, var(--text) 6%, transparent)'
                     }}>
                         {/* Selector Controls */}
                         <div style={{
@@ -435,15 +435,15 @@ export default function FeeStructure() {
                             gap: 16,
                             flexWrap: 'wrap',
                             paddingBottom: 20,
-                            borderBottom: '1px solid #edf2f7',
+                            borderBottom: '1px solid var(--border)',
                             marginBottom: 20
                         }}>
                             {/* Target Type Toggle */}
                             <div style={{ flex: '1 1 200px' }}>
-                                <label style={{ display: 'block', fontSize: 12, fontWeight: 700, color: '#4a5568', textTransform: 'uppercase', marginBottom: 6 }}>
+                                <label style={{ display: 'block', fontSize: 12, fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase', marginBottom: 6 }}>
                                     Structure Applied To
                                 </label>
-                                <div style={{ display: 'flex', background: '#f1f5f9', borderRadius: 8, padding: 3 }}>
+                                <div style={{ display: 'flex', background: 'var(--surface-subtle)', borderRadius: 8, padding: 3 }}>
                                     <button
                                         type="button"
                                         onClick={() => setTargetType('level')}
@@ -454,9 +454,9 @@ export default function FeeStructure() {
                                             borderRadius: 6,
                                             fontSize: 13,
                                             fontWeight: targetType === 'level' ? 700 : 500,
-                                            background: targetType === 'level' ? '#fff' : 'transparent',
-                                            color: targetType === 'level' ? '#1a237e' : '#64748b',
-                                            boxShadow: targetType === 'level' ? '0 1px 4px rgba(0,0,0,0.1)' : 'none',
+                                            background: targetType === 'level' ? 'var(--surface)' : 'transparent',
+                                            color: targetType === 'level' ? 'var(--brand-primary)' : 'var(--text-secondary)',
+                                            boxShadow: targetType === 'level' ? '0 1px 4px color-mix(in srgb, var(--text) 10%, transparent)' : 'none',
                                             cursor: 'pointer'
                                         }}
                                     >
@@ -473,9 +473,9 @@ export default function FeeStructure() {
                                             borderRadius: 6,
                                             fontSize: 13,
                                             fontWeight: targetType === 'class' ? 700 : 500,
-                                            background: targetType === 'class' ? '#fff' : 'transparent',
-                                            color: targetType === 'class' ? '#1a237e' : '#64748b',
-                                            boxShadow: targetType === 'class' ? '0 1px 4px rgba(0,0,0,0.1)' : 'none',
+                                            background: targetType === 'class' ? 'var(--surface)' : 'transparent',
+                                            color: targetType === 'class' ? 'var(--brand-primary)' : 'var(--text-secondary)',
+                                            boxShadow: targetType === 'class' ? '0 1px 4px color-mix(in srgb, var(--text) 10%, transparent)' : 'none',
                                             cursor: 'pointer'
                                         }}
                                     >
@@ -487,7 +487,7 @@ export default function FeeStructure() {
 
                             {/* Level or Class Selector */}
                             <div style={{ flex: '1 1 200px' }}>
-                                <label style={{ display: 'block', fontSize: 12, fontWeight: 700, color: '#4a5568', textTransform: 'uppercase', marginBottom: 6 }}>
+                                <label style={{ display: 'block', fontSize: 12, fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase', marginBottom: 6 }}>
                                     {targetType === 'level' ? 'Select Level' : 'Select Class'}
                                 </label>
                                 {targetType === 'level' ? (
@@ -498,9 +498,9 @@ export default function FeeStructure() {
                                             width: '100%',
                                             padding: '10px 12px',
                                             borderRadius: 8,
-                                            border: '1px solid #cbd5e1',
+                                            border: '1px solid var(--border)',
                                             fontWeight: 600,
-                                            color: '#1e293b'
+                                            color: 'var(--brand-dark)'
                                         }}
                                     >
                                         {SCHOOL_LEVELS.map(lvl => (
@@ -517,9 +517,9 @@ export default function FeeStructure() {
                                             width: '100%',
                                             padding: '10px 12px',
                                             borderRadius: 8,
-                                            border: '1px solid #cbd5e1',
+                                            border: '1px solid var(--border)',
                                             fontWeight: 600,
-                                            color: '#1e293b'
+                                            color: 'var(--brand-dark)'
                                         }}
                                     >
                                         {availableClasses.map(cls => (
@@ -531,7 +531,7 @@ export default function FeeStructure() {
 
                             {/* Term Selector */}
                             <div style={{ flex: '0 1 150px' }}>
-                                <label style={{ display: 'block', fontSize: 12, fontWeight: 700, color: '#4a5568', textTransform: 'uppercase', marginBottom: 6 }}>
+                                <label style={{ display: 'block', fontSize: 12, fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase', marginBottom: 6 }}>
                                     Academic Term
                                 </label>
                                 <select
@@ -541,9 +541,9 @@ export default function FeeStructure() {
                                         width: '100%',
                                         padding: '10px 12px',
                                         borderRadius: 8,
-                                        border: '1px solid #cbd5e1',
+                                        border: '1px solid var(--border)',
                                         fontWeight: 600,
-                                        color: '#1e293b'
+                                        color: 'var(--brand-dark)'
                                     }}
                                 >
                                     {TERMS.map(t => (
@@ -555,7 +555,7 @@ export default function FeeStructure() {
 
                         {/* Fast Presets */}
                         <div style={{ marginBottom: 20 }}>
-                            <div style={{ fontSize: 12, fontWeight: 700, color: '#64748b', textTransform: 'uppercase', marginBottom: 8 }}>
+                            <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase', marginBottom: 8 }}>
                                 Quick Add Fee Categories
                             </div>
                             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
@@ -570,18 +570,18 @@ export default function FeeStructure() {
                                             gap: 6,
                                             padding: '6px 12px',
                                             borderRadius: 20,
-                                            border: '1px solid #e2e8f0',
-                                            background: '#f8fafc',
-                                            color: '#334155',
+                                            border: '1px solid var(--border)',
+                                            background: 'var(--surface)',
+                                            color: 'var(--text-secondary)',
                                             fontSize: 12,
                                             fontWeight: 600,
                                             cursor: 'pointer',
                                             transition: 'all 0.15s'
                                         }}
-                                        onMouseOver={e => e.currentTarget.style.borderColor = '#1a237e'}
-                                        onMouseOut={e => e.currentTarget.style.borderColor = '#e2e8f0'}
+                                        onMouseOver={e => e.currentTarget.style.borderColor = 'var(--brand-primary)'}
+                                        onMouseOut={e => e.currentTarget.style.borderColor = 'var(--surface-subtle)'}
                                     >
-                                        <i className={`fas ${cat.icon}`} style={{ color: '#f39c12' }}></i>
+                                        <i className={`fas ${cat.icon}`} style={{ color: 'var(--warning)' }}></i>
                                         + {cat.label}
                                     </button>
                                 ))}
@@ -595,11 +595,11 @@ export default function FeeStructure() {
                                 gridTemplateColumns: 'minmax(180px, 2fr) 140px 140px 90px 40px',
                                 gap: 10,
                                 padding: '8px 12px',
-                                background: '#f8fafc',
+                                background: 'var(--surface)',
                                 borderRadius: 8,
                                 fontSize: 12,
                                 fontWeight: 700,
-                                color: '#64748b',
+                                color: 'var(--text-secondary)',
                                 textTransform: 'uppercase',
                                 marginBottom: 10
                             }}>
@@ -621,8 +621,8 @@ export default function FeeStructure() {
                                             gap: 10,
                                             alignItems: 'center',
                                             padding: '10px 12px',
-                                            background: item.optional ? '#fffaf0' : '#ffffff',
-                                            border: `1px solid ${item.optional ? '#feebc8' : '#e2e8f0'}`,
+                                            background: item.optional ? 'var(--surface)' : 'var(--surface)',
+                                            border: `1px solid ${item.optional ? 'var(--surface-subtle)' : 'var(--surface-subtle)'}`,
                                             borderRadius: 8
                                         }}
                                     >
@@ -633,7 +633,7 @@ export default function FeeStructure() {
                                             onChange={e => handleUpdateItem(idx, 'description', e.target.value)}
                                             style={{
                                                 padding: '8px 12px',
-                                                border: '1px solid #cbd5e1',
+                                                border: '1px solid var(--border)',
                                                 borderRadius: 6,
                                                 fontSize: 14,
                                                 fontWeight: 500
@@ -645,10 +645,10 @@ export default function FeeStructure() {
                                             onChange={e => handleUpdateItem(idx, 'category', e.target.value)}
                                             style={{
                                                 padding: '8px 10px',
-                                                border: '1px solid #cbd5e1',
+                                                border: '1px solid var(--border)',
                                                 borderRadius: 6,
                                                 fontSize: 13,
-                                                background: '#fff'
+                                                background: 'var(--surface)'
                                             }}
                                         >
                                             {FEE_CATEGORIES.map(c => (
@@ -665,11 +665,11 @@ export default function FeeStructure() {
                                             onChange={e => handleUpdateItem(idx, 'amount', e.target.value)}
                                             style={{
                                                 padding: '8px 12px',
-                                                border: '1px solid #cbd5e1',
+                                                border: '1px solid var(--border)',
                                                 borderRadius: 6,
                                                 fontSize: 14,
                                                 fontWeight: 700,
-                                                color: '#1a237e',
+                                                color: 'var(--brand-primary)',
                                                 textAlign: 'right'
                                             }}
                                         />
@@ -689,8 +689,8 @@ export default function FeeStructure() {
                                             onClick={() => handleRemoveItem(idx)}
                                             title="Delete item"
                                             style={{
-                                                background: '#fee2e2',
-                                                color: '#ef4444',
+                                                background: 'var(--surface-subtle)',
+                                                color: 'var(--danger)',
                                                 border: 'none',
                                                 width: 34,
                                                 height: 34,
@@ -713,10 +713,10 @@ export default function FeeStructure() {
                                 style={{
                                     marginTop: 14,
                                     padding: '10px 18px',
-                                    border: '1px dashed #cbd5e1',
+                                    border: '1px dashed var(--border)',
                                     borderRadius: 8,
-                                    background: '#f8fafc',
-                                    color: '#1a237e',
+                                    background: 'var(--surface)',
+                                    color: 'var(--brand-primary)',
                                     fontWeight: 600,
                                     fontSize: 13,
                                     cursor: 'pointer',
@@ -734,14 +734,14 @@ export default function FeeStructure() {
                             display: 'flex',
                             justifyContent: 'space-between',
                             alignItems: 'center',
-                            borderTop: '1px solid #edf2f7',
+                            borderTop: '1px solid var(--border)',
                             paddingTop: 18,
                             flexWrap: 'wrap',
                             gap: 16
                         }}>
                             <div>
-                                <span style={{ fontSize: 13, color: '#64748b' }}>Target: </span>
-                                <strong style={{ color: '#1a237e' }}>{targetTitle} ({selectedTerm} {selectedYear})</strong>
+                                <span style={{ fontSize: 13, color: 'var(--text-secondary)' }}>Target: </span>
+                                <strong style={{ color: 'var(--brand-primary)' }}>{targetTitle} ({selectedTerm} {selectedYear})</strong>
                             </div>
 
                             <button
@@ -750,8 +750,8 @@ export default function FeeStructure() {
                                 disabled={saving}
                                 style={{
                                     padding: '12px 28px',
-                                    background: 'var(--primary, #f39c12)',
-                                    color: '#fff',
+                                    background: 'var(--primary, var(--warning))',
+                                    color: 'var(--surface)',
                                     border: 'none',
                                     borderRadius: 8,
                                     fontWeight: 700,
@@ -760,7 +760,7 @@ export default function FeeStructure() {
                                     display: 'inline-flex',
                                     alignItems: 'center',
                                     gap: 10,
-                                    boxShadow: '0 3px 8px rgba(243, 156, 18, 0.3)'
+                                    boxShadow: '0 3px 8px color-mix(in srgb, var(--warning) 30%, transparent)'
                                 }}
                             >
                                 {saving ? (
@@ -780,33 +780,33 @@ export default function FeeStructure() {
                     <div className="fee-structure-sidebar" style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
                         {/* Summary Widget */}
                         <div style={{
-                            background: '#1a237e',
-                            color: '#fff',
+                            background: 'var(--brand-primary)',
+                            color: 'var(--surface)',
                             borderRadius: 14,
                             padding: 24,
-                            boxShadow: '0 4px 14px rgba(26, 35, 126, 0.25)'
+                            boxShadow: '0 4px 14px color-mix(in srgb, var(--brand-primary) 25%, transparent)'
                         }}>
-                            <h3 style={{ margin: '0 0 16px', fontSize: 16, fontWeight: 700, color: '#e0e7ff', textTransform: 'uppercase', letterSpacing: 0.5 }}>
+                            <h3 style={{ margin: '0 0 16px', fontSize: 16, fontWeight: 700, color: 'var(--surface-subtle)', textTransform: 'uppercase', letterSpacing: 0.5 }}>
                                 Fee Schedule Summary
                             </h3>
 
-                            <div style={{ marginBottom: 14, paddingBottom: 14, borderBottom: '1px solid rgba(255,255,255,0.15)' }}>
-                                <div style={{ fontSize: 12, color: '#c7d2fe', marginBottom: 4 }}>Mandatory Fees (All Students)</div>
+                            <div style={{ marginBottom: 14, paddingBottom: 14, borderBottom: '1px solid color-mix(in srgb, var(--surface) 15%, transparent)' }}>
+                                <div style={{ fontSize: 12, color: 'var(--surface-subtle)', marginBottom: 4 }}>Mandatory Fees (All Students)</div>
                                 <div style={{ fontSize: 24, fontWeight: 800 }}>
                                     KES {mandatoryTotal.toLocaleString()}
                                 </div>
                             </div>
 
-                            <div style={{ marginBottom: 14, paddingBottom: 14, borderBottom: '1px solid rgba(255,255,255,0.15)' }}>
-                                <div style={{ fontSize: 12, color: '#fed7aa', marginBottom: 4 }}>Optional / Extra Programs</div>
-                                <div style={{ fontSize: 20, fontWeight: 700, color: '#fef3c7' }}>
+                            <div style={{ marginBottom: 14, paddingBottom: 14, borderBottom: '1px solid color-mix(in srgb, var(--surface) 15%, transparent)' }}>
+                                <div style={{ fontSize: 12, color: 'var(--surface-muted)', marginBottom: 4 }}>Optional / Extra Programs</div>
+                                <div style={{ fontSize: 20, fontWeight: 700, color: 'var(--surface-subtle)' }}>
                                     KES {optionalTotal.toLocaleString()}
                                 </div>
                             </div>
 
                             <div>
-                                <div style={{ fontSize: 12, color: '#e0e7ff', marginBottom: 4 }}>Total Package Cost</div>
-                                <div style={{ fontSize: 28, fontWeight: 900, color: '#38bdf8' }}>
+                                <div style={{ fontSize: 12, color: 'var(--surface-subtle)', marginBottom: 4 }}>Total Package Cost</div>
+                                <div style={{ fontSize: 28, fontWeight: 900, color: 'var(--brand-primary)' }}>
                                     KES {grandTotal.toLocaleString()}
                                 </div>
                             </div>
@@ -814,22 +814,22 @@ export default function FeeStructure() {
 
                         {/* Enrolled Students Quick Info */}
                         <div style={{
-                            background: '#fff',
+                            background: 'var(--surface)',
                             borderRadius: 14,
                             padding: 20,
-                            boxShadow: '0 2px 10px rgba(0,0,0,0.06)'
+                            boxShadow: '0 2px 10px color-mix(in srgb, var(--text) 6%, transparent)'
                         }}>
-                            <h4 style={{ margin: '0 0 12px', fontSize: 14, fontWeight: 700, color: '#1e293b' }}>
-                                <i className="fas fa-users" style={{ color: 'var(--primary, #f39c12)', marginRight: 8 }}></i>
+                            <h4 style={{ margin: '0 0 12px', fontSize: 14, fontWeight: 700, color: 'var(--brand-dark)' }}>
+                                <i className="fas fa-users" style={{ color: 'var(--primary, var(--warning))', marginRight: 8 }}></i>
                                 Enrolled Students in Scope
                             </h4>
-                            <div style={{ fontSize: 13, color: '#64748b', marginBottom: 12 }}>
+                            <div style={{ fontSize: 13, color: 'var(--text-secondary)', marginBottom: 12 }}>
                                 Students who match <strong>{targetTitle}</strong>:
                             </div>
                             <div style={{
                                 fontSize: 26,
                                 fontWeight: 800,
-                                color: '#1a237e',
+                                color: 'var(--brand-primary)',
                                 marginBottom: 14
                             }}>
                                 {students.filter(s => targetType === 'level' ? s.level === selectedLevel : s.class === selectedClass).length} Students
@@ -852,8 +852,8 @@ export default function FeeStructure() {
                                 style={{
                                     width: '100%',
                                     padding: '11px',
-                                    background: '#047857',
-                                    color: '#fff',
+                                    background: 'var(--success)',
+                                    color: 'var(--surface)',
                                     border: 'none',
                                     borderRadius: 8,
                                     fontWeight: 700,
@@ -875,10 +875,10 @@ export default function FeeStructure() {
                 {/* All Configured Schedules Matrix */}
                 <div style={{
                     marginTop: 36,
-                    background: '#fff',
+                    background: 'var(--surface)',
                     borderRadius: 14,
                     padding: 24,
-                    boxShadow: '0 2px 10px rgba(0,0,0,0.06)'
+                    boxShadow: '0 2px 10px color-mix(in srgb, var(--text) 6%, transparent)'
                 }}>
                     <div style={{
                         display: 'flex',
@@ -889,10 +889,10 @@ export default function FeeStructure() {
                         gap: 12
                     }}>
                         <div>
-                            <h3 style={{ margin: 0, fontSize: 18, fontWeight: 700, color: '#1e293b' }}>
+                            <h3 style={{ margin: 0, fontSize: 18, fontWeight: 700, color: 'var(--brand-dark)' }}>
                                 Configured Fee Structures ({selectedYear})
                             </h3>
-                            <p style={{ margin: '4px 0 0', fontSize: 13, color: '#64748b' }}>
+                            <p style={{ margin: '4px 0 0', fontSize: 13, color: 'var(--text-secondary)' }}>
                                 All active fee schedules across levels and classes for the school.
                             </p>
                         </div>
@@ -902,12 +902,12 @@ export default function FeeStructure() {
                             onClick={loadSavedStructures}
                             style={{
                                 padding: '8px 16px',
-                                border: '1px solid #cbd5e1',
-                                background: '#f8fafc',
+                                border: '1px solid var(--border)',
+                                background: 'var(--surface)',
                                 borderRadius: 8,
                                 fontSize: 13,
                                 fontWeight: 600,
-                                color: '#1a237e',
+                                color: 'var(--brand-primary)',
                                 cursor: 'pointer'
                             }}
                         >
@@ -921,11 +921,11 @@ export default function FeeStructure() {
                         <div style={{
                             textAlign: 'center',
                             padding: '40px 20px',
-                            background: '#f8fafc',
+                            background: 'var(--surface)',
                             borderRadius: 10,
-                            color: '#64748b'
+                            color: 'var(--text-secondary)'
                         }}>
-                            <i className="fas fa-file-invoice" style={{ fontSize: 32, marginBottom: 10, color: '#cbd5e1' }}></i>
+                            <i className="fas fa-file-invoice" style={{ fontSize: 32, marginBottom: 10, color: 'var(--surface-muted)' }}></i>
                             <div>No fee structures configured for {selectedYear} yet.</div>
                             <div style={{ fontSize: 12, marginTop: 4 }}>Select a level or class above and click "Save Fee Schedule".</div>
                         </div>
@@ -933,7 +933,7 @@ export default function FeeStructure() {
                         <div style={{ overflowX: 'auto' }}>
                             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
                                 <thead>
-                                    <tr style={{ background: '#f1f5f9', color: '#475569', textAlign: 'left' }}>
+                                    <tr style={{ background: 'var(--surface-subtle)', color: 'var(--text-secondary)', textAlign: 'left' }}>
                                         <th style={{ padding: '12px 14px', borderRadius: '8px 0 0 8px' }}>Target</th>
                                         <th style={{ padding: '12px 14px' }}>Type</th>
                                         <th style={{ padding: '12px 14px' }}>Term</th>
@@ -951,8 +951,8 @@ export default function FeeStructure() {
                                         const tot = s.totalAmount || (mand + opt);
 
                                         return (
-                                            <tr key={s.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
-                                                <td style={{ padding: '14px 14px', fontWeight: 700, color: '#1a237e' }}>
+                                            <tr key={s.id} style={{ borderBottom: '1px solid var(--border)' }}>
+                                                <td style={{ padding: '14px 14px', fontWeight: 700, color: 'var(--brand-primary)' }}>
                                                     {title}
                                                 </td>
                                                 <td style={{ padding: '14px 14px' }}>
@@ -962,8 +962,8 @@ export default function FeeStructure() {
                                                         fontSize: 11,
                                                         fontWeight: 700,
                                                         textTransform: 'uppercase',
-                                                        background: s.targetType === 'level' ? '#e0e7ff' : '#ecfdf5',
-                                                        color: s.targetType === 'level' ? '#3730a3' : '#065f46'
+                                                        background: s.targetType === 'level' ? 'var(--surface-subtle)' : 'var(--surface-subtle)',
+                                                        color: s.targetType === 'level' ? 'var(--brand-primary)' : 'var(--success)'
                                                     }}>
                                                         {s.targetType || 'level'}
                                                     </span>
@@ -971,13 +971,13 @@ export default function FeeStructure() {
                                                 <td style={{ padding: '14px 14px', fontWeight: 600 }}>
                                                     {s.term || 'All Terms'}
                                                 </td>
-                                                <td style={{ padding: '14px 14px', color: '#166534', fontWeight: 600 }}>
+                                                <td style={{ padding: '14px 14px', color: 'var(--success)', fontWeight: 600 }}>
                                                     KES {mand.toLocaleString()}
                                                 </td>
-                                                <td style={{ padding: '14px 14px', color: '#854d0e' }}>
+                                                <td style={{ padding: '14px 14px', color: 'var(--warning)' }}>
                                                     KES {opt.toLocaleString()}
                                                 </td>
-                                                <td style={{ padding: '14px 14px', fontWeight: 800, color: '#0f172a' }}>
+                                                <td style={{ padding: '14px 14px', fontWeight: 800, color: 'var(--brand-dark)' }}>
                                                     KES {tot.toLocaleString()}
                                                 </td>
                                                 <td style={{ padding: '14px 14px', textAlign: 'right' }}>
@@ -993,8 +993,8 @@ export default function FeeStructure() {
                                                                 padding: '6px 10px',
                                                                 borderRadius: 6,
                                                                 border: 'none',
-                                                                background: '#ecfdf5',
-                                                                color: '#059669',
+                                                                background: 'var(--surface-subtle)',
+                                                                color: 'var(--success)',
                                                                 fontSize: 12,
                                                                 fontWeight: 700,
                                                                 cursor: 'pointer'
@@ -1012,8 +1012,8 @@ export default function FeeStructure() {
                                                                 padding: '6px 10px',
                                                                 borderRadius: 6,
                                                                 border: 'none',
-                                                                background: '#e0e7ff',
-                                                                color: '#3730a3',
+                                                                background: 'var(--surface-subtle)',
+                                                                color: 'var(--brand-primary)',
                                                                 fontSize: 12,
                                                                 fontWeight: 700,
                                                                 cursor: 'pointer'
@@ -1037,9 +1037,9 @@ export default function FeeStructure() {
                                                             style={{
                                                                 padding: '6px 10px',
                                                                 borderRadius: 6,
-                                                                border: '1px solid #cbd5e1',
-                                                                background: '#fff',
-                                                                color: '#334155',
+                                                                border: '1px solid var(--border)',
+                                                                background: 'var(--surface)',
+                                                                color: 'var(--text-secondary)',
                                                                 fontSize: 12,
                                                                 cursor: 'pointer'
                                                             }}
@@ -1055,8 +1055,8 @@ export default function FeeStructure() {
                                                                 padding: '6px 10px',
                                                                 borderRadius: 6,
                                                                 border: 'none',
-                                                                background: '#fee2e2',
-                                                                color: '#dc2626',
+                                                                background: 'var(--surface-subtle)',
+                                                                color: 'var(--danger)',
                                                                 fontSize: 12,
                                                                 cursor: 'pointer'
                                                             }}
@@ -1082,7 +1082,7 @@ export default function FeeStructure() {
                         left: 0,
                         right: 0,
                         bottom: 0,
-                        background: 'rgba(0,0,0,0.5)',
+                        background: 'color-mix(in srgb, var(--text) 50%, transparent)',
                         zIndex: 9999,
                         display: 'flex',
                         alignItems: 'center',
@@ -1090,58 +1090,58 @@ export default function FeeStructure() {
                         padding: 16
                     }}>
                         <div style={{
-                            background: '#fff',
+                            background: 'var(--surface)',
                             borderRadius: 14,
                             maxWidth: 540,
                             width: '100%',
                             padding: 24,
-                            boxShadow: '0 10px 30px rgba(0,0,0,0.2)'
+                            boxShadow: '0 10px 30px color-mix(in srgb, var(--text) 20%, transparent)'
                         }}>
                             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-                                <h3 style={{ margin: 0, color: '#1a237e', fontSize: 18, fontWeight: 700 }}>
-                                    <i className="fas fa-file-invoice-dollar" style={{ color: '#f39c12', marginRight: 8 }}></i>
+                                <h3 style={{ margin: 0, color: 'var(--brand-primary)', fontSize: 18, fontWeight: 700 }}>
+                                    <i className="fas fa-file-invoice-dollar" style={{ color: 'var(--warning)', marginRight: 8 }}></i>
                                     Generate Invoices from Fee Schedule
                                 </h3>
                                 <button
                                     type="button"
                                     onClick={() => setShowInvoiceModal(false)}
-                                    style={{ background: 'none', border: 'none', fontSize: 20, cursor: 'pointer', color: '#94a3b8' }}
+                                    style={{ background: 'none', border: 'none', fontSize: 20, cursor: 'pointer', color: 'var(--text-muted)' }}
                                 >
                                     &times;
                                 </button>
                             </div>
 
-                            <p style={{ color: '#475569', fontSize: 14, margin: '0 0 16px' }}>
+                            <p style={{ color: 'var(--text-secondary)', fontSize: 14, margin: '0 0 16px' }}>
                                 This will generate formal school fee invoices for all active students matching <strong>{structureToInvoice.name || structureToInvoice.targetKey}</strong>.
                             </p>
 
                             <div style={{
-                                background: '#f8fafc',
+                                background: 'var(--surface)',
                                 borderRadius: 10,
                                 padding: 14,
                                 marginBottom: 18,
-                                border: '1px solid #e2e8f0'
+                                border: '1px solid var(--border)'
                             }}>
                                 <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8 }}>
-                                    <span style={{ color: '#64748b', fontSize: 13 }}>Target Group:</span>
-                                    <strong style={{ color: '#1a237e' }}>{structureToInvoice.name || structureToInvoice.targetKey}</strong>
+                                    <span style={{ color: 'var(--text-secondary)', fontSize: 13 }}>Target Group:</span>
+                                    <strong style={{ color: 'var(--brand-primary)' }}>{structureToInvoice.name || structureToInvoice.targetKey}</strong>
                                 </div>
                                 <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8 }}>
-                                    <span style={{ color: '#64748b', fontSize: 13 }}>Academic Term:</span>
+                                    <span style={{ color: 'var(--text-secondary)', fontSize: 13 }}>Academic Term:</span>
                                     <strong>{structureToInvoice.term || selectedTerm} ({structureToInvoice.year || selectedYear})</strong>
                                 </div>
                                 <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8 }}>
-                                    <span style={{ color: '#64748b', fontSize: 13 }}>Matching Students:</span>
-                                    <strong style={{ color: '#059669' }}>{eligibleStudents.length} Students</strong>
+                                    <span style={{ color: 'var(--text-secondary)', fontSize: 13 }}>Matching Students:</span>
+                                    <strong style={{ color: 'var(--success)' }}>{eligibleStudents.length} Students</strong>
                                 </div>
                                 <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                                    <span style={{ color: '#64748b', fontSize: 13 }}>Items Included:</span>
+                                    <span style={{ color: 'var(--text-secondary)', fontSize: 13 }}>Items Included:</span>
                                     <strong>{(structureToInvoice.items || []).length} Line Items</strong>
                                 </div>
                             </div>
 
                             <div style={{ marginBottom: 16 }}>
-                                <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#334155', marginBottom: 6 }}>
+                                <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 6 }}>
                                     Invoice Due Date
                                 </label>
                                 <input
@@ -1152,14 +1152,14 @@ export default function FeeStructure() {
                                         width: '100%',
                                         padding: '10px 12px',
                                         borderRadius: 8,
-                                        border: '1px solid #cbd5e1',
+                                        border: '1px solid var(--border)',
                                         fontSize: 14
                                     }}
                                 />
                             </div>
 
                             <div style={{ marginBottom: 20 }}>
-                                <label style={{ display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer', fontSize: 13, color: '#334155' }}>
+                                <label style={{ display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer', fontSize: 13, color: 'var(--text-secondary)' }}>
                                     <input
                                         type="checkbox"
                                         checked={includeOptionalInInvoicing}
@@ -1177,9 +1177,9 @@ export default function FeeStructure() {
                                     style={{
                                         padding: '10px 18px',
                                         borderRadius: 8,
-                                        border: '1px solid #cbd5e1',
-                                        background: '#fff',
-                                        color: '#475569',
+                                        border: '1px solid var(--border)',
+                                        background: 'var(--surface)',
+                                        color: 'var(--text-secondary)',
                                         fontWeight: 600,
                                         cursor: 'pointer'
                                     }}
@@ -1194,8 +1194,8 @@ export default function FeeStructure() {
                                         padding: '10px 24px',
                                         borderRadius: 8,
                                         border: 'none',
-                                        background: eligibleStudents.length === 0 ? '#94a3b8' : '#059669',
-                                        color: '#fff',
+                                        background: eligibleStudents.length === 0 ? 'var(--text-muted)' : 'var(--success)',
+                                        color: 'var(--surface)',
                                         fontWeight: 700,
                                         cursor: eligibleStudents.length === 0 || isGeneratingInvoices ? 'not-allowed' : 'pointer',
                                         display: 'inline-flex',

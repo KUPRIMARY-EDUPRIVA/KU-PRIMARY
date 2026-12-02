@@ -985,7 +985,7 @@ export async function downloadTranscripts({ students, meta, subjects, term, asse
 
         return {
             totalMarks,
-            totalMax: totalMax || subjectList.length * 100,
+            totalMax: subjectList.length * 100,
             assessedAtThisIndex,
             overallAverage,
             grade,
@@ -1324,10 +1324,10 @@ export async function downloadClassReportForms({ students, meta, subjects, term 
 
         const assessedRows = subjectRows.filter(r => r.average != null);
         const assessedCount = assessedRows.length;
-        const meanScore = assessedCount > 0
-            ? Math.round(assessedRows.reduce((s, r) => s + r.average, 0) / assessedCount)
+        const meanScore = subjectRows.length > 0
+            ? Math.round(assessedRows.reduce((s, r) => s + r.average, 0) / subjectRows.length)
             : 0;
-        const totalMarks = assessedCount * 100;
+        const totalMarks = subjectRows.length * 100;
         const totalScore = assessedRows.reduce((s, r) => s + (r.average || 0), 0);
         const overall = cbcGrade(meanScore);
 

@@ -63,7 +63,7 @@ Configure these independently for each Netlify deployment; `AUTH_MIGRATION_SOURC
 Validation completed:
 
 ```sh
-node --test migration/phase-3/*.test.js netlify/functions/migrate-firebase-password.test.js
+node --test migration/phase-3/*.test.js tests/netlify-functions/migrate-firebase-password.test.js
 node migration/phase-3/validate-auth-exports.js
 node migration/phase-3/import-auth.js --source ku --dry-run
 node migration/phase-3/import-auth.js --source kiwanja --dry-run

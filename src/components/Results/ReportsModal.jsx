@@ -73,7 +73,7 @@ export default function ReportModal({ student, scores, meta, onClose, onDownload
                         <p style={{ fontSize: '13px', color: 'var(--gray)', margin: '2px 0 0 0' }}>{meta.schoolMotto}</p>
                     </div>
                     <div style={{ display: 'flex', gap: 10 }}>
-                        <button onClick={onDownloadPDF} style={{ ...btn, background: '#e74c3c' }}>
+                        <button onClick={onDownloadPDF} style={{ ...btn, background: 'var(--danger)' }}>
                             <i className="fas fa-file-pdf"></i> Download PDF
                         </button>
                         <button onClick={onClose} style={btn}><i className="fas fa-times"></i> Close</button>
@@ -114,14 +114,14 @@ export default function ReportModal({ student, scores, meta, onClose, onDownload
                     </table>
                 </div>
 
-                <div style={{ background: '#f8f9fa', padding: '15px', borderRadius: '10px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <div style={{ background: 'var(--surface)', padding: '15px', borderRadius: '10px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <div>
                         <span style={{ fontSize: '15px', fontWeight: '600' }}>Overall Average: </span>
                         <span style={{ fontSize: '18px', fontWeight: 'bold', color: 'var(--primary)' }}>{overallAvg}%</span>
                     </div>
                     <div>
                         <span style={{ fontSize: '15px', fontWeight: '600' }}>Overall Grade: </span>
-                        <span style={{ fontSize: '18px', fontWeight: 'bold', color: '#27ae60' }}>{overallGrade.code} ({overallGrade.label})</span>
+                        <span style={{ fontSize: '18px', fontWeight: 'bold', color: 'var(--success)' }}>{overallGrade.code} ({overallGrade.label})</span>
                     </div>
                 </div>
             </div>
@@ -129,7 +129,7 @@ export default function ReportModal({ student, scores, meta, onClose, onDownload
     );
 }
 
-const overlay = { position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 };
+const overlay = { position: 'fixed', inset: 0, background: 'color-mix(in srgb, var(--text) 50%, transparent)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 };
 const modal = { background: 'white', borderRadius: 16, maxWidth: 800, width: '100%', maxHeight: '90vh', overflowY: 'auto', padding: 30 };
 const btn = { padding: '10px 18px', background: 'var(--primary)', color: 'white', border: 'none', borderRadius: 8, fontWeight: 600, cursor: 'pointer' };
 const th = { padding: '10px 12px', textAlign: 'left' };

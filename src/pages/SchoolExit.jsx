@@ -143,28 +143,28 @@ export default function SchoolExit() {
         }
 
         .exit-status.pending {
-          background: #fff3cd;
-          color: #856404;
+          background: var(--surface-subtle);
+          color: var(--warning);
         }
 
         .exit-status.processing {
-          background: #d1ecf1;
-          color: #0c5460;
+          background: var(--surface-subtle);
+          color: var(--brand-primary);
         }
 
         .exit-status.ready {
-          background: #d4edda;
-          color: #155724;
+          background: var(--surface-subtle);
+          color: var(--success);
         }
 
         .exit-status.downloaded {
-          background: #d4edda;
-          color: #155724;
+          background: var(--surface-subtle);
+          color: var(--success);
         }
 
         .exit-status.deleted {
-          background: #f8d7da;
-          color: #721c24;
+          background: var(--surface-subtle);
+          color: var(--danger);
         }
 
         .exit-timeline {
@@ -215,26 +215,26 @@ export default function SchoolExit() {
         }
 
         .exit-warning {
-          background: #fff3cd;
-          border: 1px solid #ffc107;
+          background: var(--surface-subtle);
+          border: 1px solid var(--border);
           border-radius: 8px;
           padding: 15px 20px;
           margin: 20px 0;
         }
 
         .exit-warning h4 {
-          color: #856404;
+          color: var(--warning);
           margin: 0 0 8px 0;
         }
 
         .exit-warning p {
-          color: #856404;
+          color: var(--warning);
           margin: 0;
           font-size: 14px;
         }
 
         .retention-info {
-          background: #e8f0fe;
+          background: var(--surface-subtle);
           border-radius: 8px;
           padding: 15px 20px;
           border-left: 4px solid var(--primary);
@@ -325,7 +325,7 @@ export default function SchoolExit() {
         .download-section {
           text-align: center;
           padding: 20px;
-          background: #f8f9fa;
+          background: var(--surface);
           border-radius: 8px;
           margin: 20px 0;
         }
@@ -494,7 +494,7 @@ export default function SchoolExit() {
         {/* Confirmation when exit is already initiated */}
         {exitData && exitData.status !== 'deleted' && (
           <div className="exit-card">
-            <div style={{ padding: '15px', background: '#e8f0fe', borderRadius: '8px' }}>
+            <div style={{ padding: '15px', background: 'var(--surface-subtle)', borderRadius: '8px' }}>
               <p style={{ margin: 0, color: 'var(--secondary)' }}>
                 <i className="fas fa-info-circle"></i> 
                 {exitData.status === 'pending' && ' Your exit request is being processed. You will be notified when the export package is ready.'}

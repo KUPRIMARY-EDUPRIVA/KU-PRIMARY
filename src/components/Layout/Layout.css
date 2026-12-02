@@ -7,7 +7,7 @@
     display: flex;
     flex-direction: column;
     min-height: 100vh;
-    background: #f8f9fa;
+    background: var(--surface-subtle);
 }
 
 /* ============================================
@@ -20,14 +20,14 @@
     align-items: center;
     height: 70px;
     padding: 0 20px;
-    background: white;
-    border-bottom: 2px solid #e0e0e0;
+    background: var(--navy-800);
+    border-bottom: 2px solid var(--border);
     position: fixed;
     top: 0;
     left: 0;
     right: 0;
     z-index: 1000;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+    box-shadow: 0 1px 3px color-mix(in srgb, var(--text) 5%, transparent);
     box-sizing: border-box;
     /* FIX: hard-clip anything that would escape the header bar */
     overflow: hidden;
@@ -42,7 +42,7 @@
     height: 42px;
     border: none;
     background: transparent;
-    color: #1a237e;
+    color: var(--surface);
     font-size: 20px;
     cursor: pointer;
     border-radius: 8px;
@@ -52,7 +52,7 @@
 }
 
 .menu-btn:hover {
-    background: #f0f0f0;
+    background: color-mix(in srgb, var(--surface) 10%, transparent);
 }
 
 /* Center - Logo immediately before School Name */
@@ -82,7 +82,7 @@
 .school-name-header {
     font-size: 22px;
     font-weight: 700;
-    color: #1a237e;
+    color: var(--surface);
     letter-spacing: 0.5px;
     text-align: left;
     flex: 1 1 auto;
@@ -100,7 +100,7 @@
     display: none;
     font-size: 18px;
     font-weight: 700;
-    color: #1a237e;
+    color: var(--surface);
     letter-spacing: 0.5px;
     text-align: left;
     flex: 1 1 auto;
@@ -131,10 +131,10 @@
     text-transform: uppercase;
 }
 
-.admin-badge.platform { background: #1a237e; color: white; }
-.admin-badge.admin    { background: #1a237e; color: white; }
-.admin-badge.teacher  { background: #28a745; color: white; }
-.admin-badge.student  { background: #17a2b8; color: white; }
+.admin-badge.platform { background: var(--brand-primary); color: var(--navy-800); }
+.admin-badge.admin    { background: var(--brand-primary); color: var(--navy-800); }
+.admin-badge.teacher  { background: var(--success); color: var(--navy-800); }
+.admin-badge.student  { background: var(--brand-primary); color: var(--navy-800); }
 
 /* User Avatar */
 .user-avatar {
@@ -143,20 +143,20 @@
     border-radius: 50%;
     overflow: hidden;
     cursor: pointer;
-    border: 2px solid #e0e0e0;
+    border: 2px solid var(--border);
     transition: all 0.3s ease;
     display: flex;
     align-items: center;
     justify-content: center;
-    background: #1a237e;
-    color: white;
+    background: color-mix(in srgb, var(--surface) 12%, transparent);
+    color: var(--surface);
     font-weight: 600;
     font-size: 16px;
     flex-shrink: 0;
 }
 
 .user-avatar:hover {
-    border-color: #1a237e;
+    border-color: var(--border);
     transform: scale(1.05);
 }
 
@@ -175,7 +175,7 @@
     height: 40px;
     border: none;
     background: transparent;
-    color: #555;
+    color: var(--surface);
     font-size: 18px;
     cursor: pointer;
     border-radius: 50%;
@@ -185,13 +185,13 @@
     justify-content: center;
 }
 
-.notification-btn:hover { background: #f0f0f0; }
+.notification-btn:hover { background: color-mix(in srgb, var(--surface) 10%, transparent); }
 
 .notification-badge {
     position: absolute;
     top: -2px;
     right: -2px;
-    background: #dc3545;
+    background: var(--danger);
     color: white;
     font-size: 10px;
     font-weight: 700;
@@ -211,9 +211,9 @@
     right: 0;
     width: 380px;
     max-height: 500px;
-    background: white;
+    background: var(--surface);
     border-radius: 12px;
-    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.15);
+    box-shadow: 0 10px 30px color-mix(in srgb, var(--text) 15%, transparent);
     z-index: 1000;
     display: flex;
     flex-direction: column;
@@ -231,20 +231,20 @@
     justify-content: space-between;
     align-items: center;
     padding: 15px 20px;
-    border-bottom: 1px solid #e0e0e0;
+    border-bottom: 1px solid var(--border);
 }
 
 .notification-header h3 {
     font-size: 16px;
     font-weight: 600;
-    color: #333;
+    color: var(--text);
     margin: 0;
 }
 
 .mark-all-read {
     border: none;
     background: transparent;
-    color: #1a237e;
+    color: var(--brand-primary);
     font-size: 12px;
     font-weight: 500;
     cursor: pointer;
@@ -253,7 +253,7 @@
     transition: all 0.2s;
 }
 
-.mark-all-read:hover { background: #e8eaf6; }
+.mark-all-read:hover { background: var(--surface-subtle); }
 
 .notification-list {
     flex: 1;
@@ -262,19 +262,19 @@
 }
 
 .notification-list::-webkit-scrollbar { width: 4px; }
-.notification-list::-webkit-scrollbar-thumb { background: #d0d0d0; border-radius: 4px; }
+.notification-list::-webkit-scrollbar-thumb { background: var(--surface-muted); border-radius: 4px; }
 
 .notification-empty {
     text-align: center;
     padding: 40px 20px;
-    color: #999;
+    color: var(--text-muted);
 }
 
 .notification-empty i {
     font-size: 36px;
     display: block;
     margin-bottom: 10px;
-    color: #ddd;
+    color: var(--surface-subtle);
 }
 
 .notification-empty p { margin: 0; font-size: 14px; }
@@ -286,13 +286,13 @@
     padding: 12px 20px;
     cursor: pointer;
     transition: all 0.2s;
-    border-bottom: 1px solid #f0f0f0;
+    border-bottom: 1px solid var(--border);
     position: relative;
 }
 
-.notification-item:hover { background: #f8f9fa; }
-.notification-item.unread { background: #f0f4ff; }
-.notification-item.unread:hover { background: #e8edf5; }
+.notification-item:hover { background: var(--surface); }
+.notification-item.unread { background: var(--surface); }
+.notification-item.unread:hover { background: var(--surface-subtle); }
 
 .notification-icon {
     width: 36px;
@@ -311,13 +311,13 @@
 .notification-title {
     font-size: 13px;
     font-weight: 600;
-    color: #333;
+    color: var(--text);
     margin-bottom: 2px;
 }
 
 .notification-message {
     font-size: 12px;
-    color: #666;
+    color: var(--text-secondary);
     line-height: 1.4;
     display: -webkit-box;
     -webkit-line-clamp: 2;
@@ -325,27 +325,27 @@
     overflow: hidden;
 }
 
-.notification-time { font-size: 10px; color: #999; margin-top: 4px; }
+.notification-time { font-size: 10px; color: var(--text-muted); margin-top: 4px; }
 
 .notification-unread-dot {
     width: 8px;
     height: 8px;
     border-radius: 50%;
-    background: #1a237e;
+    background: var(--brand-primary);
     flex-shrink: 0;
     margin-top: 14px;
 }
 
 .notification-footer {
     padding: 10px 20px;
-    border-top: 1px solid #e0e0e0;
+    border-top: 1px solid var(--border);
     text-align: center;
 }
 
 .view-all-btn {
     border: none;
     background: transparent;
-    color: #1a237e;
+    color: var(--brand-primary);
     font-size: 13px;
     font-weight: 500;
     cursor: pointer;
@@ -354,7 +354,7 @@
     transition: all 0.2s;
 }
 
-.view-all-btn:hover { background: #e8eaf6; }
+.view-all-btn:hover { background: var(--surface-subtle); }
 
 /* ============================================
    SIDEBAR STYLES
@@ -365,8 +365,8 @@
     left: 0;
     width: 280px;
     height: 100vh;
-    background: white;
-    box-shadow: 2px 0 10px rgba(0, 0, 0, 0.1);
+    background: var(--navy-800);
+    box-shadow: 2px 0 10px color-mix(in srgb, var(--text) 10%, transparent);
     transform: translateX(-100%);
     transition: transform 0.3s ease;
     z-index: 1100;
@@ -382,7 +382,7 @@
     align-items: center;
     gap: 12px;
     padding: 20px 20px 15px;
-    border-bottom: 1px solid #e0e0e0;
+    border-bottom: 1px solid color-mix(in srgb, var(--surface) 12%, transparent);
 }
 
 .brand-logo {
@@ -393,7 +393,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    background: #1a237e;
+    background: color-mix(in srgb, var(--surface) 12%, transparent);
 }
 
 .brand-logo img { width: 100%; height: 100%; object-fit: contain; }
@@ -401,20 +401,20 @@
 .brand-name {
     font-size: 20px;
     font-weight: 700;
-    color: #1a237e;
+    color: var(--surface);
     letter-spacing: 1px;
 }
 
 .side-nav-super-admin {
     padding: 12px 20px;
-    border-bottom: 2px solid #c62828;
-    background: #fff5f5;
+    border-bottom: 2px solid var(--danger);
+    background: color-mix(in srgb, var(--danger) 12%, transparent);
 }
 
 .super-admin-text {
     font-size: 14px;
     font-weight: 700;
-    color: #c62828;
+    color: var(--danger-soft);
     display: flex;
     align-items: center;
     gap: 10px;
@@ -435,16 +435,16 @@
     padding: 12px 20px;
     cursor: pointer;
     transition: all 0.2s ease;
-    color: #555;
+    color: var(--surface);
     font-size: 14px;
     position: relative;
 }
 
-.nav-item:hover { background: #f5f5f5; color: #1a237e; }
+.nav-item:hover { background: color-mix(in srgb, var(--surface) 10%, transparent); color: var(--surface); }
 
 .nav-item.active {
-    background: #e8eaf6;
-    color: #1a237e;
+    background: var(--brand-soft);
+    color: var(--brand-dark);
     font-weight: 600;
 }
 
@@ -455,7 +455,7 @@
     top: 0;
     bottom: 0;
     width: 4px;
-    background: #1a237e;
+    background: var(--brand-primary);
     border-radius: 0 4px 4px 0;
 }
 
@@ -494,25 +494,25 @@
     font-size: 9px;
 }
 
-.nav-badge.default    { background: #1a237e; color: white; }
-.nav-badge.danger     { background: #dc3545; color: white; }
-.nav-badge.success    { background: #28a745; color: white; }
-.nav-badge.warning    { background: #ffc107; color: #333; }
-.nav-badge.info       { background: #17a2b8; color: white; }
+.nav-badge.default    { background: var(--brand-primary); color: white; }
+.nav-badge.danger     { background: var(--danger); color: white; }
+.nav-badge.success    { background: var(--success); color: white; }
+.nav-badge.warning    { background: var(--warning); color: var(--text); }
+.nav-badge.info       { background: var(--brand-primary); color: white; }
 
-.nav-badge.students     { background: #4f46e5; color: white; }
-.nav-badge.teachers     { background: #0284c7; color: white; }
-.nav-badge.exams        { background: #0891b2; color: white; }
-.nav-badge.results      { background: #16a34a; color: white; }
-.nav-badge.submissions  { background: #10b981; color: white; }
-.nav-badge.fees         { background: #d97706; color: white; }
-.nav-badge.subscription { background: #7c3aed; color: white; }
-.nav-badge.storage      { background: #64748b; color: white; }
-.nav-badge.sync         { background: #2563eb; color: white; }
+.nav-badge.students     { background: var(--brand-primary); color: white; }
+.nav-badge.teachers     { background: var(--brand-primary); color: white; }
+.nav-badge.exams        { background: var(--brand-primary); color: white; }
+.nav-badge.results      { background: var(--success); color: white; }
+.nav-badge.submissions  { background: var(--success); color: white; }
+.nav-badge.fees         { background: var(--warning); color: white; }
+.nav-badge.subscription { background: var(--brand-primary); color: white; }
+.nav-badge.storage      { background: var(--text-secondary); color: white; }
+.nav-badge.sync         { background: var(--brand-primary); color: white; }
 
 /* Footer with User Profile */
 .side-nav-footer {
-    border-top: 1px solid #e0e0e0;
+    border-top: 1px solid var(--border);
     padding: 15px 20px;
 }
 
@@ -527,7 +527,7 @@
     width: 36px;
     height: 36px;
     border-radius: 50%;
-    background: #1a237e;
+    background: var(--brand-primary);
     color: white;
     display: flex;
     align-items: center;
@@ -545,7 +545,7 @@
 .user-name {
     font-size: 14px;
     font-weight: 600;
-    color: #333;
+    color: var(--text);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -553,7 +553,7 @@
 
 .user-email {
     font-size: 11px;
-    color: #888;
+    color: var(--text-muted);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -568,12 +568,12 @@
     cursor: pointer;
     border-radius: 6px;
     transition: all 0.2s ease;
-    color: #dc3545;
+    color: var(--danger);
     font-size: 14px;
     font-weight: 500;
 }
 
-.logout-btn:hover { background: #f8d7da; }
+.logout-btn:hover { background: var(--surface-subtle); }
 .logout-btn i { width: 20px; }
 
 /* Overlay */
@@ -583,7 +583,7 @@
     left: 0;
     right: 0;
     bottom: 0;
-    background: rgba(0, 0, 0, 0.4);
+    background: color-mix(in srgb, var(--text) 40%, transparent);
     z-index: 1050;
     opacity: 0;
     visibility: hidden;
@@ -598,7 +598,7 @@
 .layout-main {
     margin-top: 70px;
     min-height: calc(100vh - 70px);
-    background: #f8f9fa;
+    background: var(--surface);
 }
 
 /* ============================================
@@ -606,7 +606,7 @@
    ============================================ */
 .page-subheader-wrapper {
     background: white;
-    border-bottom: 1px solid #e0e0e0;
+    border-bottom: 1px solid var(--border);
     padding: 0 24px;
     position: sticky;
     top: 70px;
@@ -632,7 +632,7 @@
 }
 
 .subheader-icon {
-    color: #1a237e;
+    color: var(--brand-primary);
     font-size: 16px;
     width: 20px;
 }
@@ -640,7 +640,7 @@
 .subheader-title {
     font-size: 18px;
     font-weight: 600;
-    color: #333;
+    color: var(--text);
     margin: 0;
     min-width: 0;
     overflow: hidden;
@@ -665,7 +665,7 @@
     height: 36px;
     border: none;
     background: transparent;
-    color: #555;
+    color: var(--text-secondary);
     font-size: 18px;
     cursor: pointer;
     border-radius: 50%;
@@ -675,13 +675,13 @@
     justify-content: center;
 }
 
-.subheader-notification-btn:hover { background: #f0f0f0; }
+.subheader-notification-btn:hover { background: var(--surface-subtle); }
 
 .subheader-notification-badge {
     position: absolute;
     top: -2px;
     right: -2px;
-    background: #dc3545;
+    background: var(--danger);
     color: white;
     font-size: 10px;
     font-weight: 600;
@@ -1073,5 +1073,5 @@
    ============================================ */
 .side-nav::-webkit-scrollbar { width: 4px; }
 .side-nav::-webkit-scrollbar-track { background: transparent; }
-.side-nav::-webkit-scrollbar-thumb { background: #d0d0d0; border-radius: 4px; }
-.side-nav::-webkit-scrollbar-thumb:hover { background: #b0b0b0; }
+.side-nav::-webkit-scrollbar-thumb { background: var(--surface-muted); border-radius: 4px; }
+.side-nav::-webkit-scrollbar-thumb:hover { background: var(--surface-muted); }

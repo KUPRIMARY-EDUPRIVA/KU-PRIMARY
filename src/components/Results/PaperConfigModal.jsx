@@ -124,7 +124,7 @@ export default function PaperConfigModal({
                 </div>
 
                 {!valid && errors.length > 0 && (
-                    <div style={{ marginTop: 12, padding: 10, background: '#fee2e2', color: '#991b1b', borderRadius: 8, fontSize: 12 }}>
+                    <div style={{ marginTop: 12, padding: 10, background: 'var(--surface-subtle)', color: 'var(--danger)', borderRadius: 8, fontSize: 12 }}>
                         {errors.map((e, i) => <div key={i}>• {e}</div>)}
                     </div>
                 )}
@@ -147,17 +147,17 @@ export default function PaperConfigModal({
     );
 }
 
-const overlay = { position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', zIndex: 1200, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 };
+const overlay = { position: 'fixed', inset: 0, background: 'color-mix(in srgb, var(--text) 50%, transparent)', zIndex: 1200, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 };
 const modal = { background: 'white', borderRadius: 16, maxWidth: 640, width: '100%', maxHeight: '90vh', overflowY: 'auto', padding: 26 };
 const closeBtn = { width: 40, height: 40, border: 'none', borderRadius: '50%', background: 'var(--light)', cursor: 'pointer', fontSize: 18 };
 const inputStyle = { padding: '8px 10px', border: '1px solid var(--border)', borderRadius: 6, fontSize: 13, width: '100%' };
-const addBtn = { padding: '8px 14px', background: '#eef2ff', color: '#3730a3', border: '1px solid #c7d2fe', borderRadius: 8, fontSize: 13, fontWeight: 600, cursor: 'pointer' };
+const addBtn = { padding: '8px 14px', background: 'var(--surface-subtle)', color: 'var(--brand-primary)', border: '1px solid var(--surface-subtle)', borderRadius: 8, fontSize: 13, fontWeight: 600, cursor: 'pointer' };
 const modalFooter = { display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 24, paddingTop: 16, borderTop: '1px solid var(--border)' };
 const cancelBtn = { padding: '10px 18px', background: 'transparent', border: '2px solid var(--border)', borderRadius: 8, fontWeight: 600, cursor: 'pointer', color: 'var(--secondary)' };
 const saveBtn = { padding: '10px 18px', background: 'var(--primary)', color: 'white', border: 'none', borderRadius: 8, fontWeight: 600 };
 const toggleRowStyle = {
     display: 'flex', alignItems: 'flex-start', gap: 10,
-    padding: 12, background: '#f8fafc',
+    padding: 12, background: 'var(--surface)',
     border: '1px solid var(--border)', borderRadius: 10,
     cursor: 'pointer', fontWeight: 600, color: 'var(--secondary)',
     marginBottom: 16,

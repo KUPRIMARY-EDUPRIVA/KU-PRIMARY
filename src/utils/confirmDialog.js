@@ -16,7 +16,7 @@ export const showConfirm = (message, title = 'Confirm') => {
             left: 0;
             right: 0;
             bottom: 0;
-            background: rgba(0, 0, 0, 0.5);
+            background: color-mix(in srgb, var(--text) 50%, transparent);
             display: flex;
             align-items: center;
             justify-content: center;
@@ -32,20 +32,20 @@ export const showConfirm = (message, title = 'Confirm') => {
             padding: 30px;
             max-width: 400px;
             width: 90%;
-            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            box-shadow: 0 20px 60px color-mix(in srgb, var(--text) 30%, transparent);
             animation: slideUp 0.3s ease;
         `;
 
         modal.innerHTML = `
-            <h3 style="margin: 0 0 10px 0; color: #2c3e50; font-size: 18px;">${title}</h3>
-            <p style="margin: 0 0 20px 0; color: #555; font-size: 14px; line-height: 1.5;">${message}</p>
+            <h3 style="margin: 0 0 10px 0; color: var(--brand-dark); font-size: 18px;">${title}</h3>
+            <p style="margin: 0 0 20px 0; color: var(--text-secondary); font-size: 14px; line-height: 1.5;">${message}</p>
             <div style="display: flex; gap: 10px; justify-content: flex-end;">
                 <button id="confirmCancel" style="
                     padding: 8px 20px;
-                    border: 2px solid #e0e6ed;
+                    border: 2px solid var(--border);
                     border-radius: 8px;
                     background: transparent;
-                    color: #2c3e50;
+                    color: var(--brand-dark);
                     cursor: pointer;
                     font-weight: 600;
                     font-size: 14px;
@@ -55,7 +55,7 @@ export const showConfirm = (message, title = 'Confirm') => {
                     padding: 8px 20px;
                     border: none;
                     border-radius: 8px;
-                    background: #e74c3c;
+                    background: var(--danger);
                     color: white;
                     cursor: pointer;
                     font-weight: 600;

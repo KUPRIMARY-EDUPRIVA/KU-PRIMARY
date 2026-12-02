@@ -2,7 +2,7 @@
 
 const assert = require("node:assert/strict");
 const test = require("node:test");
-const { _test } = require("./send-sms");
+const { _test } = require("../../netlify/functions/send-sms");
 
 const event = (body) => ({
   httpMethod: "POST",
