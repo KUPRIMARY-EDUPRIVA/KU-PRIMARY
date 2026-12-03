@@ -15,6 +15,7 @@ import Layout from '../../components/Layout/Layout';
 import LoadingSpinner from '../../components/Common/LoadingSpinner';
 
 import { showAppNotice } from '../../utils/appNotice';
+import { listPlatformSchools } from '../../services/platformFinanceService';
 export default function SchoolsManagement() {
     const navigate = useNavigate();
     const { currentUser, userData } = useAuth();
@@ -22,6 +23,7 @@ export default function SchoolsManagement() {
 
     // State
     const [loading, setLoading] = useState(true);
+    const [loadError, setLoadError] = useState('');
     const [schools, setSchools] = useState([]);
     const [filteredSchools, setFilteredSchools] = useState([]);
     const [showAddModal, setShowAddModal] = useState(false);
@@ -131,30 +133,27 @@ export default function SchoolsManagement() {
 
     // Load schools
     useEffect(() => {
-        loadSchools();
-    }, []);
+        if (currentUser?.uid) loadSchools();
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [currentUser?.uid]);
 
-    const loadSchools = () => {
+    const loadSchools = async () => {
         setLoading(true);
-        const q = query(
-            collection(db, 'schools'),
-            orderBy('createdAt', 'desc')
-        );
-
-        const unsubscribe = onSnapshot(q, (snapshot) => {
-            const schoolsData = [];
-            snapshot.forEach(doc => {
-                schoolsData.push({ id: doc.id, ...doc.data() });
+        setLoadError('');
+        try {
+            const schoolsData = await listPlatformSchools({ userId: currentUser?.uid });
+            schoolsData.sort((a, b) => {
+                const dateValue = (value) => value?.toDate?.() || (value ? new Date(value) : new Date(0));
+                return dateValue(b.createdAt) - dateValue(a.createdAt);
             });
             setSchools(schoolsData);
             applyFilters(schoolsData);
-            setLoading(false);
-        }, (error) => {
+        } catch (error) {
             console.error('Error loading schools:', error);
+            setLoadError(error.message || 'Unable to load platform schools from Supabase.');
+        } finally {
             setLoading(false);
-        });
-
-        return () => unsubscribe();
+        }
     };
 
     const applyFilters = (schoolsData = schools) => {
@@ -921,10 +920,12 @@ export default function SchoolsManagement() {
                 {/* Header */}
                 <div className="header-actions">
                     <h1 className="section-title">Schools Management</h1>
-                    <button className="btn btn-primary" onClick={() => setShowAddModal(true)}>
-                        <i className="fas fa-plus"></i> Register New School
+                    <button className="btn btn-outline" onClick={loadSchools} disabled={loading}>
+                        <i className="fas fa-sync-alt"></i> Refresh
                     </button>
                 </div>
+                <p>School records are read from the platform Supabase registry.</p>
+                {loadError && <div className="alert alert-danger" role="alert">{loadError}</div>}
 
                 {/* Filters */}
                 <div className="filters-section">
@@ -992,6 +993,9 @@ export default function SchoolsManagement() {
                                                     <div style={{ fontSize: '12px', color: 'var(--gray)' }}>
                                                         {school.email || school.schoolEmail || 'No email'}
                                                     </div>
+                                                    <div style={{ fontSize: '11px', color: 'var(--gray)' }}>
+                                                        Source: {school.sourceProject}
+                                                    </div>
                                                 </div>
                                             </td>
                                             <td>
@@ -1020,12 +1024,6 @@ export default function SchoolsManagement() {
                                                         onClick={() => navigate(`/platform-admin/schools/${school.id}`)}
                                                     >
                                                         <i className="fas fa-eye"></i>
-                                                    </button>
-                                                    <button 
-                                                        className="btn btn-success btn-sm" 
-                                                        onClick={() => openEditModal(school)}
-                                                    >
-                                                        <i className="fas fa-edit"></i>
                                                     </button>
                                                 </div>
                                             </td>

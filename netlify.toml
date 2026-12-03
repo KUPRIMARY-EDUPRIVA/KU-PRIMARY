@@ -19,6 +19,8 @@
   # Prevents react-scripts from running its post-build analysis when
   # the deploy target is set to production by Netlify.
   CI = "false"
+  # Scope the first-login Firebase Scrypt bridge to this KU deployment.
+  REACT_APP_AUTH_MIGRATION_SOURCE = "ku"
 
   # ------------------------------------------------------------
   # Secrets scanning (Option 2)

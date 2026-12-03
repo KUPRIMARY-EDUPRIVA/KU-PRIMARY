@@ -13,12 +13,14 @@
 //   src/pages/Communications.css
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
     addDoc, collection, doc, getDoc, getDocs, query, serverTimestamp, where
 } from 'firebase/firestore';
 import { useAuth } from '../context/AuthContext';
 import { db } from '../firebase';
 import { fetchNetlifyFunction } from '../services/netlifyApi';
+import { getSchoolPlatformBilling } from '../services/platformFinanceService';
 import { loadStudentRoster } from '../services/studentRosterService';
 import { isSchoolAdminRole } from '../utils/roles';
 import Layout from '../components/Layout/Layout';
@@ -200,6 +202,7 @@ const detectEnvironment = () => {
    ============================================================ */
 
 export default function Communication() {
+    const navigate = useNavigate();
     const { currentUser, userData, userRole } = useAuth();
     const schoolId = userData?.schoolId;
     const isAdmin = isSchoolAdminRole(userRole || userData?.role);
@@ -233,6 +236,8 @@ export default function Communication() {
 
     /* ---------- Transport: configured school provider ---------- */
     const [smsProvider, setSmsProvider] = useState('');
+    const [smsRemaining, setSmsRemaining] = useState(null);
+    const [paymentPrompt, setPaymentPrompt] = useState(false);
 
     /* ---------- Send state ---------- */
     const [sending, setSending] = useState(false);
@@ -306,6 +311,31 @@ export default function Communication() {
                 getDocs(query(collection(db, 'sms_templates'), where('schoolId', '==', schoolId)))
             ]);
             setSmsProvider(providerResult.provider);
+            if (userData?.sourceProject) {
+                try {
+                    const billing = await getSchoolPlatformBilling({
+                        sourceProject: userData.sourceProject,
+                        schoolId
+                    });
+                    const subscription = billing.subscription;
+                    const activeSubscription = subscription?.status === 'active'
+                        && new Date(subscription.expires_at).getTime() > Date.now();
+                    setSmsRemaining(activeSubscription
+                        ? Math.max(
+                            Number(subscription.included_sms || 0)
+                            + Number(subscription.extra_sms || 0)
+                            - Number(subscription.sms_used || 0),
+                            0
+                        )
+                        : 0);
+                    if (activeSubscription) setPaymentPrompt(false);
+                } catch (billingError) {
+                    console.error('[Communications] SMS balance load failed:', billingError);
+                    setSmsRemaining(null);
+                }
+            } else {
+                setSmsRemaining(null);
+            }
 
             const schoolData = schoolSnap.exists() ? schoolSnap.data() : {};
             const activeStudents = loadedStudents
@@ -704,6 +734,22 @@ export default function Communication() {
         }
         const res = await fetchNetlifyFunction('send-sms', options);
         const data = await res.json().catch(() => ({}));
+        const remaining = data.remaining ?? data.smsBilling?.remaining;
+        if (Number.isFinite(Number(remaining))) {
+            setSmsRemaining(Math.max(Number(remaining), 0));
+        }
+        if (res.status === 402) {
+            setPaymentPrompt(true);
+            return items.map((item) => ({
+                ...item,
+                success: false,
+                error: data.error || 'SMS quota unavailable.',
+                paymentRequired: true
+            }));
+        }
+        if (!res.ok) {
+            throw new Error(data.error || `SMS service request failed (${res.status}).`);
+        }
         if (Array.isArray(data.results)) {
             return items.map((item, i) => {
                 const r = data.results[i] || {};
@@ -780,6 +826,7 @@ export default function Communication() {
 
         setSending(true);
         setNotice({ text: '', type: '' });
+        setPaymentPrompt(false);
         setSendProgress({ done: 0, total: recipients.length, ok: 0, failed: 0 });
 
         const outcomes = [];
@@ -819,7 +866,8 @@ export default function Communication() {
                         id: br.id,
                         admissionNumber: br.admissionNumber || br.studentId || '',
                         status: br.success ? 'submitted' : 'failed',
-                        error: br.error
+                        error: br.error,
+                        paymentRequired: br.paymentRequired === true
                     }));
                     setSendProgress((p) => ({
                         ...p,
@@ -828,13 +876,16 @@ export default function Communication() {
                         failed: outcomes.filter((o) => o.status === 'failed').length
                     }));
                     if (i + SMS_BATCH_SIZE < recipients.length) {
+                        if (batchResults.some((result) => result.paymentRequired)) break;
                         await new Promise((r) => setTimeout(r, transport === TRANSPORT.MODEM ? 1500 : 800));
                     }
+                    if (batchResults.some((result) => result.paymentRequired)) break;
                 }
             }
 
             const submitted = outcomes.filter((o) => o.status === 'submitted').length;
             const failed = outcomes.length - submitted;
+            const quotaBlocked = outcomes.some((outcome) => outcome.paymentRequired);
 
             const historyEntry = {
                 schoolId,
@@ -872,8 +923,8 @@ export default function Communication() {
             }
 
             notify(
-                `Submitted ${submitted} message(s)${failed ? `; ${failed} failed` : ''}${missingPhone.length ? `; ${missingPhone.length} skipped` : ''}.`,
-                failed ? 'warning' : 'success'
+                `Submitted ${submitted} message(s)${failed ? `; ${failed} failed` : ''}${missingPhone.length ? `; ${missingPhone.length} skipped` : ''}.${quotaBlocked ? ' Add SMS or activate a subscription to continue.' : ''}`,
+                quotaBlocked || failed ? 'warning' : 'success'
             );
         } catch (error) {
             console.error('[Communications] send campaign failed:', error);
@@ -936,6 +987,19 @@ export default function Communication() {
 
                 {loadError && <div className="communications-alert error" role="alert">{loadError}</div>}
                 {notice.text && <div className={`communications-alert ${notice.type}`} role="status">{notice.text}</div>}
+                {smsProvider !== 'local_sim' && smsRemaining !== null && (
+                    <div className={`communications-alert ${smsRemaining > 0 ? 'info' : 'warning'}`} role="status">
+                        <span>Provider SMS remaining: <strong>{smsRemaining.toLocaleString()}</strong></span>
+                        {(smsRemaining === 0 || paymentPrompt) && (
+                            <>
+                                <span> Your school needs an active subscription or additional SMS to continue.</span>
+                                <button type="button" className="btn btn-primary btn-sm" onClick={() => navigate('/subscription')}>
+                                    View subscription and payment options
+                                </button>
+                            </>
+                        )}
+                    </div>
+                )}
 
                 <nav className="communications-tabs" aria-label="Communications sections">
                     <button type="button" className={activeTab === 'compose' ? 'active' : ''} onClick={() => setActiveTab('compose')}>

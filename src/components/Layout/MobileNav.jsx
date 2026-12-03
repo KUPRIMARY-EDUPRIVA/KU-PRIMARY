@@ -15,6 +15,7 @@ export default function MobileNav() {
     const { badges } = useBadges();
     const [showMoreMenu, setShowMoreMenu] = useState(false);
     const [schoolFeatures, setSchoolFeatures] = useState(null);
+    const [schoolType, setSchoolType] = useState('');
     const [feeBadge, setFeeBadge] = useState(0);
     const [isSuperAdmin, setIsSuperAdmin] = useState(false);
 
@@ -24,6 +25,7 @@ export default function MobileNav() {
             const role = normalizeRole(userRole || userData?.role || 'user');
             const superAdmin = role === 'super-admin';
             setIsSuperAdmin(superAdmin);
+            setSchoolType('');
 
             // Only load features for non-super-admin users with schoolId
             if (!superAdmin && userData?.schoolId) {
@@ -40,6 +42,7 @@ export default function MobileNav() {
             const schoolDoc = await getDoc(doc(db, 'schools', userData.schoolId));
             if (schoolDoc.exists()) {
                 const data = schoolDoc.data();
+                setSchoolType(data.schoolType || '');
                 if (data.features) {
                     setSchoolFeatures(data.features);
                 } else {
@@ -259,7 +262,8 @@ export default function MobileNav() {
                 path: '/subscription',
                 icon: 'fa-credit-card',
                 label: 'Subscription',
-                show: isAdmin && !isSuperAdmin && isFeatureEnabled('subscription')
+                show: isAdmin && !isSuperAdmin
+                    && String(schoolType || userData?.schoolType || '').trim().toLowerCase() !== 'customised'
             },
             {
                 path: '/school-profile',

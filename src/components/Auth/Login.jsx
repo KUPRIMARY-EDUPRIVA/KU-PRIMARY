@@ -19,6 +19,7 @@ import {
     authenticateWithBiometrics, getBiometricLoginStatus, isDeviceBiometricAvailable,
     enableBiometricUnlock,
 } from '../../services/deviceSecurity';
+import { getSupabaseClient } from '../../services/supabaseAuth';
 
 // ---- Cloudinary config (from env) ----
 const CLOUDINARY_CLOUD_NAME = process.env.REACT_APP_CLOUDINARY_CLOUD_NAME;
@@ -72,7 +73,7 @@ function getLoginErrorMessage(error) {
         case 'user_not_found':
         case 'auth/invalid-credential':
         case 'auth/wrong-password':
-            return 'The email or password is incorrect.';
+            return 'The email or password is incorrect. If your account has not completed its first sign-in migration, use Forgot Password? to set a password through your verified email.';
         case 'auth/user-not-found':
             return 'No account was found for this email address.';
         case 'auth/user-disabled':
@@ -256,6 +257,11 @@ export default function Login() {
     const [pendingBiometricRole, setPendingBiometricRole] = useState('');
     const [greetingName, setGreetingName] = useState('');
     const [showForm, setShowForm] = useState(false);
+    const [passwordRecovery, setPasswordRecovery] = useState(false);
+    const [recoveryPassword, setRecoveryPassword] = useState('');
+    const [recoveryPasswordConfirm, setRecoveryPasswordConfirm] = useState('');
+    const [recoveryError, setRecoveryError] = useState('');
+    const [recoveryLoading, setRecoveryLoading] = useState(false);
 
     // ---- Student login state ----
     const [studentEmail, setStudentEmail] = useState('');
@@ -274,6 +280,52 @@ export default function Login() {
     const biometricAttemptRef = useRef(false);
 
     // ---- Lifecycle ----
+    useEffect(() => {
+        let supabase;
+        try {
+            supabase = getSupabaseClient();
+        } catch (error) {
+            console.warn('Supabase password recovery is unavailable:', error.message);
+            return undefined;
+        }
+        if (!supabase) return undefined;
+        let active = true;
+        const recoveryRequested = new URLSearchParams(window.location.search).get('recovery') === '1';
+        const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+            if (active && (event === 'PASSWORD_RECOVERY' || (recoveryRequested && session))) {
+                setPasswordRecovery(true);
+                setShowForm(true);
+            }
+        });
+        if (recoveryRequested) {
+            supabase.auth.getSession().then(({ data, error }) => {
+                if (!active) return;
+                if (error) {
+                    setRecoveryError(error.message);
+                    return;
+                }
+                if (data.session) {
+                    setPasswordRecovery(true);
+                    setShowForm(true);
+                } else {
+                    setRecoveryError('This password reset link is invalid or has expired. Request a new one and try again.');
+                    setPasswordRecovery(true);
+                    setShowForm(true);
+                }
+            }).catch((error) => {
+                if (active) {
+                    setRecoveryError(error.message || 'Could not verify the password reset link.');
+                    setPasswordRecovery(true);
+                    setShowForm(true);
+                }
+            });
+        }
+        return () => {
+            active = false;
+            subscription.unsubscribe();
+        };
+    }, []);
+
     useEffect(() => {
         if (!isOnline) loadCachedUsers();
         // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1135,25 +1187,62 @@ export default function Login() {
     // ---- Password reset ----
     const handleForgotPassword = async () => {
         if (!isOnline) {
-            alert('You are offline. Please connect to the internet to reset your password.');
+            showMessage('Connect to the internet to reset your password.', 'error');
             return;
         }
-        const email = prompt('Enter your email address to reset password:');
-        if (email && validateEmail(email)) {
-            try {
+        const formEmail = loginMode === 'student' ? studentEmail : loginEmail;
+        const email = String(formEmail || prompt('Enter your email address to reset password:') || '').trim();
+        if (!email) return;
+        if (!validateEmail(email)) {
+            showMessage('Please enter a valid email address.', 'error');
+            return;
+        }
+        try {
+            if (loginMode === 'student') {
                 await sendPasswordResetEmail(auth, email);
-                alert('✅ Password reset email sent! Check your inbox and spam folder.');
-            } catch (error) {
-                let errorMessage = 'Error sending reset email. ';
-                switch (error.code) {
-                    case 'auth/user-not-found': errorMessage = 'No account found with this email'; break;
-                    case 'auth/invalid-email': errorMessage = 'Invalid email address'; break;
-                    default: errorMessage += error.message;
-                }
-                alert(errorMessage);
+            } else {
+                const supabase = getSupabaseClient();
+                if (!supabase) throw new Error('Supabase Auth is not configured for this app.');
+                const { error } = await supabase.auth.resetPasswordForEmail(email, {
+                    redirectTo: `${window.location.origin}/login?recovery=1`,
+                });
+                if (error) throw error;
             }
-        } else if (email) {
-            alert('Please enter a valid email address');
+            showMessage('If an account exists for that email, a password reset link has been sent. Check your inbox and spam folder.', 'success');
+        } catch (error) {
+            showMessage(error.message || 'Could not send the password reset email.', 'error');
+        }
+    };
+
+    const handlePasswordRecovery = async (event) => {
+        event.preventDefault();
+        setRecoveryError('');
+        if (recoveryPassword.length < 6) {
+            setRecoveryError('Use a password with at least 6 characters.');
+            return;
+        }
+        if (recoveryPassword !== recoveryPasswordConfirm) {
+            setRecoveryError('The passwords do not match.');
+            return;
+        }
+        setRecoveryLoading(true);
+        try {
+            const supabase = getSupabaseClient();
+            if (!supabase) throw new Error('Supabase Auth is not configured for this app.');
+            const { error } = await supabase.auth.updateUser({ password: recoveryPassword });
+            if (error) throw error;
+            const { error: signOutError } = await supabase.auth.signOut({ scope: 'local' });
+            if (signOutError) throw signOutError;
+            window.history.replaceState({}, document.title, '/login');
+            setPasswordRecovery(false);
+            setShowForm(true);
+            setRecoveryPassword('');
+            setRecoveryPasswordConfirm('');
+            showMessage('Your password has been updated. Sign in with the new password.', 'success');
+        } catch (error) {
+            setRecoveryError(error.message || 'Could not update your password.');
+        } finally {
+            setRecoveryLoading(false);
         }
     };
 
@@ -1171,6 +1260,70 @@ export default function Login() {
     // ----------------------------------------------------------
     // RENDER
     // ----------------------------------------------------------
+    if (passwordRecovery) {
+        return (
+            <main className="ep-login-page">
+                <div className="ep-sky" aria-hidden="true">
+                    <div className="ep-starfield">
+                        {Array.from({ length: 12 }, (_, index) => <span className="ep-star" key={index} />)}
+                    </div>
+                </div>
+                <div
+                    className="ep-formcard"
+                    role="dialog"
+                    aria-modal="true"
+                    aria-labelledby="password-recovery-title"
+                >
+                    <div className="ep-formcard-panel">
+                        <button
+                            type="button"
+                            className="ep-formcard-close"
+                            aria-label="Close password recovery"
+                            onClick={() => {
+                                window.history.replaceState({}, document.title, '/login');
+                                setPasswordRecovery(false);
+                            }}
+                        >
+                            ×
+                        </button>
+                        <h2 className="form-title" id="password-recovery-title">Set a new password</h2>
+                        <p>Verify your account with this email link, then choose a new password for EduPriva.</p>
+                        {recoveryError && <div className="message error" role="alert">{recoveryError}</div>}
+                        <form className="form active" onSubmit={handlePasswordRecovery}>
+                            <div className="input-group">
+                                <label htmlFor="recoveryPassword">New password</label>
+                                <input
+                                    id="recoveryPassword"
+                                    type="password"
+                                    autoComplete="new-password"
+                                    value={recoveryPassword}
+                                    onChange={(event) => setRecoveryPassword(event.target.value)}
+                                    minLength={6}
+                                    required
+                                />
+                            </div>
+                            <div className="input-group">
+                                <label htmlFor="recoveryPasswordConfirm">Confirm new password</label>
+                                <input
+                                    id="recoveryPasswordConfirm"
+                                    type="password"
+                                    autoComplete="new-password"
+                                    value={recoveryPasswordConfirm}
+                                    onChange={(event) => setRecoveryPasswordConfirm(event.target.value)}
+                                    minLength={6}
+                                    required
+                                />
+                            </div>
+                            <button type="submit" className="btn" disabled={recoveryLoading}>
+                                {recoveryLoading ? 'Updating password…' : 'Save new password'}
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </main>
+        );
+    }
+
     return (
         <main className="ep-login-page">
             <div className="ep-sky" aria-hidden="true">

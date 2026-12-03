@@ -69,6 +69,42 @@ export async function getPlatformFinanceData({ client, userId }) {
     };
 }
 
+export async function listPlatformSchools({ client, userId }) {
+    if (!userId) throw new Error('A signed-in platform administrator is required.');
+    const supabase = getClient(client);
+    let rows;
+    try {
+        rows = await listAllRows(
+            supabase,
+            'edupriva_schools',
+            'source_project,school_id,document',
+            (query) => query.order('source_project').order('school_id')
+        );
+    } catch (error) {
+        throwMissingFinanceMigration(error);
+    }
+
+    return rows.map((row) => {
+        let document = row.document;
+        if (typeof document === 'string') {
+            try {
+                document = JSON.parse(document);
+            } catch {
+                throw new Error(`School ${row.school_id} contains invalid Supabase document data.`);
+            }
+        }
+        if (!document || typeof document !== 'object' || Array.isArray(document)) {
+            throw new Error(`School ${row.school_id} contains invalid Supabase document data.`);
+        }
+        return {
+            ...document,
+            id: row.school_id,
+            schoolId: row.school_id,
+            sourceProject: row.source_project,
+        };
+    });
+}
+
 export async function saveCompanyFinancials({ client, userId, financials }) {
     if (!userId) throw new Error('A signed-in platform administrator is required.');
     if (!Number.isFinite(Number(financials?.target_valuation_kes))

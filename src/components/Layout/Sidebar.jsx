@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
+import { useSchool } from '../../context/SchoolContext';
 import { useBadges } from '../../context/BadgeContext';
 import { normalizeRole, isSchoolAdminRole } from '../../utils/roles';
 import { getCachedStudentRoster } from '../../services/studentRosterService';
@@ -30,6 +31,7 @@ export default function Sidebar({ isOpen, onClose }) {
     } = useAuth();
 
     const { badges } = useBadges();
+    const { schoolData } = useSchool();
 
     const [userName, setUserName] = useState('User');
     const [userEmail, setUserEmail] = useState('');
@@ -203,13 +205,13 @@ export default function Sidebar({ isOpen, onClose }) {
     // --------------------------------------------------
     // RESULTS BADGE
     // --------------------------------------------------
-    const getResultsBadgeClass = () => {
+    const getResultsBadgeClass = useCallback(() => {
         const resultsNum = parseInt(badges.results, 10);
         if (isNaN(resultsNum)) return '';
         if (resultsNum >= 70) return 'success';
         if (resultsNum < 40) return 'danger';
         return '';
-    };
+    }, [badges.results]);
 
     // --------------------------------------------------
     // NAVIGATION GROUPS
@@ -223,6 +225,9 @@ export default function Sidebar({ isOpen, onClose }) {
         const isTeacherOrDeputy = isTeacher || isDeputyHeadteacher;
         const studentRole = role === 'student';
         const isSuperAdmin = role === 'super-admin';
+        const isCustomisedSchool = String(
+            schoolData?.schoolType ?? userData?.schoolType ?? ''
+        ).trim().toLowerCase() === 'customised';
 
         // ----------------------------------------------
         // ADMIN / HEADTEACHER
@@ -242,6 +247,7 @@ export default function Sidebar({ isOpen, onClose }) {
             { path: '/school-profile', icon: 'fa-school', label: 'School Profile', show: isAdmin || isHeadteacher },
             { path: '/audit-logs', icon: 'fa-shield-alt', label: 'Audit Logs', show: isAdmin || isHeadteacher },
             { path: '/transcripts', icon: 'fa-graduation-cap', label: 'Transcripts', show: isAdmin || isHeadteacher },
+            { path: '/subscription', icon: 'fa-credit-card', label: 'Subscription', show: isAdmin && !isCustomisedSchool },
         ];
 
         // ----------------------------------------------
@@ -298,6 +304,7 @@ export default function Sidebar({ isOpen, onClose }) {
             { path: '/platform-admin/valuation', icon: 'fa-chart-line', label: 'Growth & Valuation', show: isSuperAdmin },
             { path: '/platform-admin/schools', icon: 'fa-school', label: 'Schools', show: isSuperAdmin },
             { path: '/platform-admin/users', icon: 'fa-users-cog', label: 'Platform Users', show: isSuperAdmin },
+            { path: '/platform-admin/settings', icon: 'fa-cog', label: 'Platform Settings', show: isSuperAdmin },
         ];
 
         // ----------------------------------------------
@@ -319,7 +326,7 @@ export default function Sidebar({ isOpen, onClose }) {
             ],
             common: visible(commonItems),
         };
-    }, [role, badges, feeBadge]);
+    }, [role, badges, feeBadge, schoolData?.schoolType, userData?.schoolType, getResultsBadgeClass]);
 
     // --------------------------------------------------
     // ACTIVE PATH
