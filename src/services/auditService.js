@@ -1,29 +1,15 @@
 // src/services/auditService.js
-import { db } from '../firebase';
-import {
-  collection,
-  addDoc,
-  serverTimestamp,
-  query,
-  where,
-  orderBy,
-  limit,
-  startAfter,
-  getDocs,
-} from 'firebase/firestore';
+import { getSupabaseClient } from './supabaseAuth';
 
 /* ============================================================
-   Constants
+   Constants (unchanged)
    ============================================================ */
 
 export const AUDIT_ACTIONS = Object.freeze({
-  // Auth
   LOGIN: 'LOGIN',
   LOGOUT: 'LOGOUT',
   LOGIN_FAILED: 'LOGIN_FAILED',
   PASSWORD_RESET: 'PASSWORD_RESET',
-
-  // Students
   STUDENT_CREATED: 'STUDENT_CREATED',
   STUDENT_UPDATED: 'STUDENT_UPDATED',
   STUDENT_ARCHIVED: 'STUDENT_ARCHIVED',
@@ -34,36 +20,22 @@ export const AUDIT_ACTIONS = Object.freeze({
   STUDENT_GRADUATED: 'STUDENT_GRADUATED',
   STUDENT_YEAR_END_ROLLED_BACK: 'STUDENT_YEAR_END_ROLLED_BACK',
   STUDENTS_IMPORTED: 'STUDENTS_IMPORTED',
-
-  // Teachers
   TEACHER_CREATED: 'TEACHER_CREATED',
   TEACHER_UPDATED: 'TEACHER_UPDATED',
   TEACHER_ARCHIVED: 'TEACHER_ARCHIVED',
-
-  // Results / Scores
   SCORES_SAVED: 'SCORES_SAVED',
   SCORES_PUBLISHED: 'SCORES_PUBLISHED',
   SCORES_IMPORTED: 'SCORES_IMPORTED',
   LEVEL_ENTRY_OPENED: 'LEVEL_ENTRY_OPENED',
   LEVEL_ENTRY_CLOSED: 'LEVEL_ENTRY_CLOSED',
-
-  // Fees / Finance
   FEE_PAYMENT: 'FEE_PAYMENT',
   FEE_INVOICE_CREATED: 'FEE_INVOICE_CREATED',
   FEE_INVOICE_VOIDED: 'FEE_INVOICE_VOIDED',
-
-  // Settings
   SCHOOL_SETTINGS_UPDATED: 'SCHOOL_SETTINGS_UPDATED',
   SUBSCRIPTION_UPDATED: 'SUBSCRIPTION_UPDATED',
-
-  // Generic
   OTHER: 'OTHER',
 });
 
-/**
- * Coarse categories used by the UI to give users friendly grouping.
- * Anything not listed falls into `other`.
- */
 export const ACTION_CATEGORY = Object.freeze({
   LOGIN: 'auth', LOGOUT: 'auth', LOGIN_FAILED: 'auth', PASSWORD_RESET: 'auth',
   STUDENT_CREATED: 'students', STUDENT_UPDATED: 'students', STUDENT_ARCHIVED: 'students',
@@ -79,24 +51,21 @@ export const ACTION_CATEGORY = Object.freeze({
   OTHER: 'other',
 });
 
-export const categoryForAction = (action) =>
-  ACTION_CATEGORY[action] || 'other';
+export const categoryForAction = (action) => ACTION_CATEGORY[action] || 'other';
 
 /* ============================================================
-   Internal helpers
+   Internal helpers (unchanged)
    ============================================================ */
 
 const MAX_DETAIL_LENGTH = 500;
 const MAX_ACTION_LENGTH = 80;
 
-/** Truncate & strip control chars so we never write garbage to Firestore. */
 function sanitize(value, maxLen) {
   if (value == null) return '';
   const str = String(value).replace(/[\u0000-\u001F\u007F]/g, ' ').trim();
   return str.length > maxLen ? `${str.slice(0, maxLen - 1)}…` : str;
 }
 
-/** Best-effort resolution of a display name from whatever user shape we get. */
 function resolveDisplayName(user) {
   if (!user) return 'System';
   return (
@@ -109,34 +78,37 @@ function resolveDisplayName(user) {
   );
 }
 
+function millisOf(ts) {
+  if (!ts) return 0;
+  if (typeof ts.toMillis === 'function') return ts.toMillis();
+  if (ts instanceof Date) return ts.getTime();
+  const n = new Date(ts).getTime();
+  return Number.isFinite(n) ? n : 0;
+}
+
 /* ============================================================
-   Public API
+   Supabase-backed implementation
    ============================================================ */
+
+const AUDIT_TABLE = 'firebase_migration_audit_logs';
 
 export const AuditLogService = {
   /**
-   * Write an audit entry. Never throws — auditing must not break the
-   * user's main flow. Failures are logged to the console.
-   *
-   * Two call signatures are supported so legacy call sites keep working:
-   *
-   *   1) AuditLogService.logAction(userId, action, entityId, details)
-   *   2) AuditLogService.logAction(schoolId, user, action, details)   // legacy
-   *
-   * Detection is by the shape of the 2nd argument (object vs string).
+   * Write an audit entry. Never throws. Supports both legacy and
+   * new call signatures (detected by the 2nd argument's shape).
    */
   async logAction(a, b, c, d = {}) {
     let schoolId, user, action, entityId, details;
 
     if (typeof b === 'object' && b !== null) {
-      // Legacy signature: (schoolId, user, action, details)
+      // Legacy: (schoolId, user, action, details)
       schoolId = a;
       user = b;
       action = c;
       details = typeof d === 'string' ? { message: d } : (d || {});
       entityId = details?.entityId || '';
     } else {
-      // New signature: (userId, action, entityId, details)
+      // New: (userId, action, entityId, details)
       user = { uid: a };
       action = b;
       entityId = c;
@@ -163,7 +135,6 @@ export const AuditLogService = {
               .join(', '),
         MAX_DETAIL_LENGTH
       ),
-      // Keep the structured blob too — filters/reports may want it later.
       meta: typeof details === 'object' && details !== null
         ? Object.fromEntries(
             Object.entries(details)
@@ -171,14 +142,26 @@ export const AuditLogService = {
               .slice(0, 12)
           )
         : {},
-      timestamp: serverTimestamp(),
+      timestamp: new Date().toISOString(),
     };
 
     try {
-      await addDoc(collection(db, 'audit_logs'), payload);
+      const supabase = getSupabaseClient();
+      if (!supabase) throw new Error('Supabase is not configured.');
+
+      // firestore_id must be unique — generate a stable one
+      const firestoreId = `log_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+
+      const { error } = await supabase.from(AUDIT_TABLE).insert({
+        source_project: 'ku',                 // ← change to 'kiwanja' if needed
+        firestore_id: firestoreId,
+        school_id: schoolId || 'global',
+        document: payload,
+      });
+
+      if (error) throw error;
       return true;
     } catch (error) {
-      // Don't throw — the caller's primary action already succeeded.
       console.error('[AuditLogService] failed to write log:', {
         action: payload.action,
         error,
@@ -188,64 +171,60 @@ export const AuditLogService = {
   },
 
   /**
-   * Fetch the most recent audit logs for a school.
-   *
-   * Uses orderBy(timestamp desc) + limit. If the composite index
-   * (schoolId ASC, timestamp DESC) isn't deployed yet, Firestore
-   * throws FAILED_PRECONDITION / "index" — we transparently fall back
-   * to an unordered query and sort client-side.
-   *
-   * @param {string} schoolId
-   * @param {{ pageSize?: number, cursor?: any }} [opts]
-   * @returns {Promise<{ items: object[], nextCursor: any, hasMore: boolean }>}
+   * Fetch a page of audit logs for a school, sorted by timestamp desc.
+   * Cursor is the *timestamp* of the last item of the previous page —
+   * we use it to skip past rows already returned.
    */
   async listForSchool(schoolId, opts = {}) {
     const pageSize = Math.min(Math.max(opts.pageSize || 100, 1), 500);
     if (!schoolId) return { items: [], nextCursor: null, hasMore: false };
 
-    const base = [where('schoolId', '==', schoolId)];
-
     try {
-      const q = query(
-        collection(db, 'audit_logs'),
-        ...base,
-        orderBy('timestamp', 'desc'),
-        ...(opts.cursor ? [startAfter(opts.cursor)] : []),
-        limit(pageSize + 1)
-      );
-      const snap = await getDocs(q);
-      const docs = snap.docs;
-      const hasMore = docs.length > pageSize;
-      const items = docs.slice(0, pageSize).map((doc) => ({ id: doc.id, ...doc.data() }));
-      const nextCursor = hasMore ? docs[pageSize - 1] : null;
+      const supabase = getSupabaseClient();
+      if (!supabase) throw new Error('Supabase is not configured.');
+
+      let query = supabase
+        .from(AUDIT_TABLE)
+        .select('firestore_id, document')
+        .eq('school_id', schoolId)
+        .order('document->>timestamp', { ascending: false })
+        .limit(pageSize + 1);
+
+      // If a cursor (ISO timestamp) is provided, fetch items strictly older
+      if (opts.cursor) {
+        query = query.lt('document->>timestamp', opts.cursor);
+      }
+
+      const { data, error } = await query;
+      if (error) throw error;
+
+      const rows = data || [];
+      const hasMore = rows.length > pageSize;
+      const slice = rows.slice(0, pageSize);
+
+      const items = slice.map((row) => {
+        const doc = row.document || {};
+        return {
+          id: row.firestore_id,
+          ...doc,
+        };
+      });
+
+      const nextCursor = hasMore && items.length
+        ? items[items.length - 1].timestamp
+        : null;
+
       return { items, nextCursor, hasMore };
     } catch (err) {
-      const needsIndex =
-        err?.code === 'failed-precondition' ||
-        /index/i.test(err?.message || '');
-      if (!needsIndex) throw err;
-
-      console.warn('[AuditLogService] composite index missing; falling back to unordered fetch.');
-      const q = query(
-        collection(db, 'audit_logs'),
-        ...base,
-        ...(opts.cursor ? [startAfter(opts.cursor)] : []),
-        limit(pageSize + 1)
-      );
-      const snap = await getDocs(q);
-      const docs = snap.docs;
-      const hasMore = docs.length > pageSize;
-      const items = docs.slice(0, pageSize).map((doc) => ({ id: doc.id, ...doc.data() }));
-      items.sort((a, b) => millisOf(b.timestamp) - millisOf(a.timestamp));
-      return { items, nextCursor: hasMore ? docs[pageSize - 1] : null, hasMore };
+      console.error('[AuditLogService] listForSchool failed:', err);
+      throw err;
     }
   },
 
   /**
-   * Convenience: fetch every log for a school up to a hard cap (default 500).
-   * Returns a flat array sorted desc by timestamp. Used by the page for
-   * in-memory filtering (search, category) which we can't do server-side
-   * without a search index.
+   * Fetch every log for a school up to a hard cap (default 500),
+   * sorted desc by timestamp. Used by the AuditLogs page for
+   * in-memory filtering.
    */
   async listAllForSchool(schoolId, cap = 500) {
     const all = [];
@@ -269,18 +248,9 @@ export const AuditLogService = {
 };
 
 /* ============================================================
-   Misc
+   Misc exports (unchanged public API)
    ============================================================ */
 
-function millisOf(ts) {
-  if (!ts) return 0;
-  if (typeof ts.toMillis === 'function') return ts.toMillis();
-  if (ts instanceof Date) return ts.getTime();
-  const n = new Date(ts).getTime();
-  return Number.isFinite(n) ? n : 0;
-}
-
-/** Format a Firestore timestamp (or anything date-ish) for display. */
 export function formatAuditTimestamp(ts) {
   if (!ts) return '—';
   try {
@@ -293,12 +263,5 @@ export function formatAuditTimestamp(ts) {
   }
 }
 
-/**
- * Backwards-compatible named export. Old code doing
- *   import { logAuditAction } from '../pages/AuditLogs';
- * can be updated to
- *   import { logAuditAction } from '../services/auditService';
- * with no other change.
- */
 export const logAuditAction = (schoolId, user, action, details) =>
   AuditLogService.logAction(schoolId, user, action, details);
