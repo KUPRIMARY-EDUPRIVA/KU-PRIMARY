@@ -1,234 +1,268 @@
 // src/services/SchoolExitService.js
-/**
- * SchoolExitService
- * ----------------
- * Handles the lifecycle of a student/staff member leaving a school:
- *   - Archiving their record
- *   - Recording the exit reason and date
- *   - Notifying the admin
- *   - Cleaning up access (custom claims, class rosters)
- *
- * All writes are tenant-scoped by `schoolId`.
- */
-import {
-    doc, getDoc, updateDoc, serverTimestamp,
-    collection, query, where, getDocs, writeBatch
-} from 'firebase/firestore';
-import { db } from '../firebase';
+import { getSupabaseClient } from './supabaseAuth';
 
-// ---------- Exit reasons ----------
+const STUDENTS_TABLE = 'edupriva_students';
+const TEACHERS_TABLE = 'edupriva_teachers';
+const EXITS_TABLE = 'edupriva_school_exits';
+const SOURCE_PROJECT = 'ku';
+
+/* ---------- Exit reasons (unchanged) ---------- */
 export const EXIT_REASONS = {
-    TRANSFER: 'transfer',
-    GRADUATION: 'graduation',
-    WITHDRAWAL: 'withdrawal',
-    WITHDRAWAL_MEDICAL: 'withdrawal_medical',
-    WITHDRAWAL_FINANCIAL: 'withdrawal_financial',
-    DISMISSAL: 'dismissal',
-    DECEASED: 'deceased',
-    OTHER: 'other'
+  TRANSFER: 'transfer',
+  GRADUATION: 'graduation',
+  WITHDRAWAL: 'withdrawal',
+  WITHDRAWAL_MEDICAL: 'withdrawal_medical',
+  WITHDRAWAL_FINANCIAL: 'withdrawal_financial',
+  DISMISSAL: 'dismissal',
+  DECEASED: 'deceased',
+  OTHER: 'other',
 };
 
 export const EXIT_REASON_LABELS = {
-    [EXIT_REASONS.TRANSFER]: 'Transferred to another school',
-    [EXIT_REASONS.GRADUATION]: 'Graduated',
-    [EXIT_REASONS.WITHDRAWAL]: 'Withdrawn by parent/guardian',
-    [EXIT_REASONS.WITHDRAWAL_MEDICAL]: 'Withdrawn (medical)',
-    [EXIT_REASONS.WITHDRAWAL_FINANCIAL]: 'Withdrawn (financial)',
-    [EXIT_REASONS.DISMISSAL]: 'Dismissed',
-    [EXIT_REASONS.DECEASED]: 'Deceased',
-    [EXIT_REASONS.OTHER]: 'Other'
+  [EXIT_REASONS.TRANSFER]: 'Transferred to another school',
+  [EXIT_REASONS.GRADUATION]: 'Graduated',
+  [EXIT_REASONS.WITHDRAWAL]: 'Withdrawn by parent/guardian',
+  [EXIT_REASONS.WITHDRAWAL_MEDICAL]: 'Withdrawn (medical)',
+  [EXIT_REASONS.WITHDRAWAL_FINANCIAL]: 'Withdrawn (financial)',
+  [EXIT_REASONS.DISMISSAL]: 'Dismissed',
+  [EXIT_REASONS.DECEASED]: 'Deceased',
+  [EXIT_REASONS.OTHER]: 'Other',
 };
 
-/**
- * Records a student's exit from the school.
- * Marks the student as inactive (soft delete) and creates an audit record.
- */
+/* ---------- Internal helpers ---------- */
+function db() {
+  const supabase = getSupabaseClient();
+  if (!supabase) throw new Error('Supabase is not configured.');
+  return supabase;
+}
+const nowIso = () => new Date().toISOString();
+const genId = (prefix) =>
+  `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+
+async function getDoc(table, id) {
+  const { data, error } = await db()
+    .from(table)
+    .select('firestore_id, document')
+    .eq('firestore_id', id)
+    .maybeSingle();
+  if (error) throw error;
+  return data ? { id: data.firestore_id, ...(data.document || {}) } : null;
+}
+
+async function updateDocPartial(table, id, partial) {
+  const current = await getDoc(table, id);
+  if (!current) throw new Error(`Record ${id} not found in ${table}`);
+  const { id: _id, ...docData } = current;
+  const merged = { ...docData, ...partial };
+  const { error } = await db()
+    .from(table)
+    .update({ document: merged })
+    .eq('firestore_id', id);
+  if (error) throw error;
+  return { id, ...merged };
+}
+
+async function insertDoc(table, schoolId, id, document) {
+  const { error } = await db().from(table).upsert(
+    {
+      source_project: SOURCE_PROJECT,
+      firestore_id: id,
+      school_id: schoolId || 'global',
+      document,
+    },
+    { onConflict: 'source_project,firestore_id' }
+  );
+  if (error) throw error;
+}
+
+/* ============================================================
+   Student exit
+   ============================================================ */
 export async function recordStudentExit({
+  schoolId,
+  studentId,
+  reason,
+  exitDate,
+  notes = '',
+  destinationSchool = '',
+  recordedBy,
+  recordedByName = '',
+}) {
+  if (!schoolId) throw new Error('schoolId is required');
+  if (!studentId) throw new Error('studentId is required');
+  if (!reason) throw new Error('reason is required');
+
+  const student = await getDoc(STUDENTS_TABLE, studentId);
+  if (!student) throw new Error('Student not found');
+  if (student.schoolId !== schoolId) throw new Error('Student does not belong to this school');
+
+  const exitDateIso = exitDate instanceof Date
+    ? exitDate.toISOString()
+    : new Date(exitDate || Date.now()).toISOString();
+
+  // 1. Soft-delete + tag exit metadata on the student
+  await updateDocPartial(STUDENTS_TABLE, studentId, {
+    isActive: false,
+    status: 'exited',
+    exitReason: reason,
+    exitDate: exitDateIso,
+    exitNotes: notes,
+    destinationSchool,
+    exitedAt: nowIso(),
+    exitedBy: recordedBy || '',
+  });
+
+  // 2. Audit record
+  const auditId = genId('exit');
+  await insertDoc(EXITS_TABLE, schoolId, auditId, {
     schoolId,
     studentId,
+    studentName: `${student.firstName || ''} ${student.lastName || ''}`.trim(),
+    admissionNumber: student.admissionNumber || student.studentId || '',
+    level: student.level || '',
+    class: student.class || '',
     reason,
-    exitDate,
-    notes = '',
-    destinationSchool = '',
-    recordedBy,
-    recordedByName = ''
-}) {
-    if (!schoolId) throw new Error('schoolId is required');
-    if (!studentId) throw new Error('studentId is required');
-    if (!reason) throw new Error('reason is required');
+    reasonLabel: EXIT_REASON_LABELS[reason] || reason,
+    exitDate: exitDateIso,
+    notes,
+    destinationSchool,
+    recordedBy: recordedBy || '',
+    recordedByName,
+    createdAt: nowIso(),
+  });
 
-    const studentRef = doc(db, 'students', studentId);
-    const studentSnap = await getDoc(studentRef);
-    if (!studentSnap.exists()) throw new Error('Student not found');
-
-    const student = studentSnap.data();
-    if (student.schoolId !== schoolId) {
-        throw new Error('Student does not belong to this school');
-    }
-
-    const batch = writeBatch(db);
-
-    // 1. Soft-delete the student (keeps history for reports)
-    batch.update(studentRef, {
-        isActive: false,
-        status: 'exited',
-        exitReason: reason,
-        exitDate: exitDate instanceof Date ? exitDate : new Date(exitDate),
-        exitNotes: notes,
-        destinationSchool,
-        exitedAt: serverTimestamp(),
-        exitedBy: recordedBy || ''
-    });
-
-    // 2. Audit log
-    const auditRef = doc(collection(db, 'school_exits'));
-    batch.set(auditRef, {
-        schoolId,
-        studentId,
-        studentName: `${student.firstName || ''} ${student.lastName || ''}`.trim(),
-        admissionNumber: student.admissionNumber || student.studentId || '',
-        level: student.level || '',
-        class: student.class || '',
-        reason,
-        reasonLabel: EXIT_REASON_LABELS[reason] || reason,
-        exitDate: exitDate instanceof Date ? exitDate : new Date(exitDate),
-        notes,
-        destinationSchool,
-        recordedBy: recordedBy || '',
-        recordedByName,
-        createdAt: serverTimestamp()
-    });
-
-    await batch.commit();
-
-    return { studentId, auditId: auditRef.id };
+  return { studentId, auditId };
 }
 
-/**
- * Reverses a student exit (e.g., parent changed their mind).
- */
+/* ============================================================
+   Reverse exit
+   ============================================================ */
 export async function reverseStudentExit({ schoolId, studentId, reversedBy }) {
-    const studentRef = doc(db, 'students', studentId);
-    const snap = await getDoc(studentRef);
-    if (!snap.exists()) throw new Error('Student not found');
+  const student = await getDoc(STUDENTS_TABLE, studentId);
+  if (!student) throw new Error('Student not found');
+  if (student.schoolId !== schoolId) throw new Error('Tenant mismatch');
+  if (student.isActive !== false) throw new Error('Student is not marked as exited');
 
-    const student = snap.data();
-    if (student.schoolId !== schoolId) throw new Error('Tenant mismatch');
-    if (student.isActive !== false) throw new Error('Student is not marked as exited');
+  await updateDocPartial(STUDENTS_TABLE, studentId, {
+    isActive: true,
+    status: 'active',
+    exitReason: null,
+    exitDate: null,
+    exitNotes: '',
+    reversedAt: nowIso(),
+    reversedBy: reversedBy || '',
+  });
 
-    await updateDoc(studentRef, {
-        isActive: true,
-        status: 'active',
-        exitReason: null,
-        exitDate: null,
-        exitNotes: '',
-        reversedAt: serverTimestamp(),
-        reversedBy: reversedBy || ''
-    });
-
-    return { studentId };
+  return { studentId };
 }
 
-/**
- * Records a staff/teacher exit. Also revokes custom claims.
- */
+/* ============================================================
+   Staff exit
+   ============================================================ */
 export async function recordStaffExit({
+  schoolId,
+  teacherId,
+  reason,
+  exitDate,
+  notes = '',
+  recordedBy,
+  recordedByName = '',
+}) {
+  if (!schoolId || !teacherId) throw new Error('schoolId and teacherId are required');
+
+  const teacher = await getDoc(TEACHERS_TABLE, teacherId);
+  if (!teacher) throw new Error('Teacher not found');
+  if (teacher.schoolId !== schoolId) throw new Error('Tenant mismatch');
+
+  const exitDateIso = exitDate instanceof Date
+    ? exitDate.toISOString()
+    : new Date(exitDate || Date.now()).toISOString();
+
+  await updateDocPartial(TEACHERS_TABLE, teacherId, {
+    isActive: false,
+    status: 'exited',
+    exitReason: reason,
+    exitDate: exitDateIso,
+    exitNotes: notes,
+    exitedAt: nowIso(),
+    exitedBy: recordedBy || '',
+  });
+
+  const auditId = genId('exit');
+  await insertDoc(EXITS_TABLE, schoolId, auditId, {
     schoolId,
     teacherId,
+    teacherName: `${teacher.firstName || ''} ${teacher.lastName || ''}`.trim(),
+    role: 'teacher',
     reason,
-    exitDate,
-    notes = '',
-    recordedBy,
-    recordedByName = ''
-}) {
-    if (!schoolId || !teacherId) throw new Error('schoolId and teacherId are required');
+    reasonLabel: EXIT_REASON_LABELS[reason] || reason,
+    exitDate: exitDateIso,
+    notes,
+    recordedBy: recordedBy || '',
+    recordedByName,
+    createdAt: nowIso(),
+  });
 
-    const ref = doc(db, 'teachers', teacherId);
-    const snap = await getDoc(ref);
-    if (!snap.exists()) throw new Error('Teacher not found');
-
-    const teacher = snap.data();
-    if (teacher.schoolId !== schoolId) throw new Error('Tenant mismatch');
-
-    const batch = writeBatch(db);
-    batch.update(ref, {
-        isActive: false,
-        status: 'exited',
-        exitReason: reason,
-        exitDate: exitDate instanceof Date ? exitDate : new Date(exitDate),
-        exitNotes: notes,
-        exitedAt: serverTimestamp(),
-        exitedBy: recordedBy || ''
-    });
-
-    const auditRef = doc(collection(db, 'school_exits'));
-    batch.set(auditRef, {
-        schoolId,
-        teacherId,
-        teacherName: `${teacher.firstName || ''} ${teacher.lastName || ''}`.trim(),
-        role: 'teacher',
-        reason,
-        reasonLabel: EXIT_REASON_LABELS[reason] || reason,
-        exitDate: exitDate instanceof Date ? exitDate : new Date(exitDate),
-        notes,
-        recordedBy: recordedBy || '',
-        recordedByName,
-        createdAt: serverTimestamp()
-    });
-
-    await batch.commit();
-    return { teacherId, auditId: auditRef.id };
+  return { teacherId, auditId };
 }
 
-/**
- * Lists all exits for a school (audit view).
- */
+/* ============================================================
+   Audit view
+   ============================================================ */
 export async function getSchoolExits(schoolId, { limit: maxResults = 100 } = {}) {
-    if (!schoolId) throw new Error('schoolId is required');
-    const q = query(
-        collection(db, 'school_exits'),
-        where('schoolId', '==', schoolId)
-    );
-    const snap = await getDocs(q);
-    return snap.docs
-        .map(d => ({ id: d.id, ...d.data() }))
-        .sort((a, b) => {
-            const ta = a.createdAt?.toDate?.() || new Date(0);
-            const tb = b.createdAt?.toDate?.() || new Date(0);
-            return tb - ta;
-        })
-        .slice(0, maxResults);
+  if (!schoolId) throw new Error('schoolId is required');
+
+  const { data, error } = await db()
+    .from(EXITS_TABLE)
+    .select('firestore_id, document')
+    .eq('school_id', schoolId)
+    .order('document->>createdAt', { ascending: false })
+    .limit(maxResults);
+  if (error) throw error;
+
+  return (data || []).map((row) => ({
+    id: row.firestore_id,
+    ...(row.document || {}),
+  }));
 }
 
-/**
- * Utility: soft-delete helpers used by other services.
- */
+/* ============================================================
+   Soft-toggle helpers
+   ============================================================ */
 export async function markStudentInactive(schoolId, studentId) {
-    const ref = doc(db, 'students', studentId);
-    const snap = await getDoc(ref);
-    if (!snap.exists()) throw new Error('Student not found');
-    if (snap.data().schoolId !== schoolId) throw new Error('Tenant mismatch');
-    await updateDoc(ref, { isActive: false, status: 'inactive', updatedAt: serverTimestamp() });
+  const student = await getDoc(STUDENTS_TABLE, studentId);
+  if (!student) throw new Error('Student not found');
+  if (student.schoolId !== schoolId) throw new Error('Tenant mismatch');
+  await updateDocPartial(STUDENTS_TABLE, studentId, {
+    isActive: false,
+    status: 'inactive',
+    updatedAt: nowIso(),
+  });
 }
 
 export async function markStudentActive(schoolId, studentId) {
-    const ref = doc(db, 'students', studentId);
-    const snap = await getDoc(ref);
-    if (!snap.exists()) throw new Error('Student not found');
-    if (snap.data().schoolId !== schoolId) throw new Error('Tenant mismatch');
-    await updateDoc(ref, { isActive: true, status: 'active', updatedAt: serverTimestamp() });
+  const student = await getDoc(STUDENTS_TABLE, studentId);
+  if (!student) throw new Error('Student not found');
+  if (student.schoolId !== schoolId) throw new Error('Tenant mismatch');
+  await updateDocPartial(STUDENTS_TABLE, studentId, {
+    isActive: true,
+    status: 'active',
+    updatedAt: nowIso(),
+  });
 }
 
-// Default export for convenience
+/* ============================================================
+   Default export
+   ============================================================ */
 const SchoolExitService = {
-    EXIT_REASONS,
-    EXIT_REASON_LABELS,
-    recordStudentExit,
-    reverseStudentExit,
-    recordStaffExit,
-    getSchoolExits,
-    markStudentInactive,
-    markStudentActive
+  EXIT_REASONS,
+  EXIT_REASON_LABELS,
+  recordStudentExit,
+  reverseStudentExit,
+  recordStaffExit,
+  getSchoolExits,
+  markStudentInactive,
+  markStudentActive,
 };
 
 export default SchoolExitService;
