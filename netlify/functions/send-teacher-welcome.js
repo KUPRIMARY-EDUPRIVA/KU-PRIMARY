@@ -1,215 +1,281 @@
-const { withCors } = require('./_lib/cors');
 // netlify/functions/send-teacher-welcome.js
-//
-// Sends a styled welcome email to a newly created teacher via Gmail SMTP.
-//
-// Environment variables required (all scoped to Functions):
-//   GMAIL_USER              your Gmail address, e.g. "you@gmail.com"
-//   GMAIL_APP_PASSWORD      16-char App Password from Google
-//   TEACHER_WELCOME_FROM    optional, display name + address
-//   TEACHER_WELCOME_REPLY_TO optional, where replies go
-//
-// The caller (Teachers.jsx) generates the password client-side and passes
-// it here. This function NEVER stores the password — it just relays it.
-
+const { withCors } = require('./_lib/cors');
 const nodemailer = require('nodemailer');
-const { initAdmin } = require('./_lib/firebaseAdmin');
+const { createClient } = require('@supabase/supabase-js');
 
 const GMAIL_USER = process.env.GMAIL_USER;
 const GMAIL_APP_PASSWORD = process.env.GMAIL_APP_PASSWORD;
-const FROM_EMAIL = process.env.TEACHER_WELCOME_FROM || (GMAIL_USER ? `EduPriva <${GMAIL_USER}>` : 'EduPriva <noreply@edupriva.com>');
+const FROM_EMAIL =
+  process.env.TEACHER_WELCOME_FROM ||
+  (GMAIL_USER ? `EduPriva <${GMAIL_USER}>` : 'EduPriva <noreply@edupriva.com>');
 const REPLY_TO = process.env.TEACHER_WELCOME_REPLY_TO || GMAIL_USER || undefined;
 
-// Reuse a single transporter across warm invocations. Creating one per
-// request adds 100–200ms of TCP + TLS handshake to every send.
-let transporter = null;
-function getTransporter() {
-    if (transporter) return transporter;
-
-    if (!GMAIL_USER || !GMAIL_APP_PASSWORD) {
-        throw new Error(
-            'Gmail SMTP credentials missing. Set GMAIL_USER and GMAIL_APP_PASSWORD ' +
-            'in Netlify → Environment variables (Functions scope).'
-        );
-    }
-
-    transporter = nodemailer.createTransport({
-        host: 'smtp.gmail.com',
-        port: 465,
-        secure: true,           // TLS from the first byte
-        auth: {
-            user: GMAIL_USER,
-            pass: GMAIL_APP_PASSWORD.replace(/\s+/g, ''),   // strip any spaces
-        },
-        // Gmail accepts up to ~30s; keep this under Netlify's 26s function limit.
-        connectionTimeout: 12000,
-        greetingTimeout: 8000,
-        socketTimeout: 15000,
-        pool: true,             // reuse sockets across sends on the same container
-        maxConnections: 2,
-        maxMessages: 50,
-    });
-
-    return transporter;
+/* ============================================================
+   Supabase admin client (lazy)
+   ============================================================ */
+let _supabase = null;
+function getSupabase() {
+  if (_supabase) return _supabase;
+  const url = process.env.SUPABASE_URL || process.env.REACT_APP_SUPABASE_URL;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !key) {
+    throw new Error(
+      'Supabase credentials missing. Set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY ' +
+      'in Netlify → Environment variables (Functions scope).'
+    );
+  }
+  _supabase = createClient(url, key, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  return _supabase;
 }
 
-// Simple in-memory rate limiter (per warm container).
+/* ============================================================
+   Nodemailer transporter (shared across warm invocations)
+   ============================================================ */
+let transporter = null;
+function getTransporter() {
+  if (transporter) return transporter;
+
+  if (!GMAIL_USER || !GMAIL_APP_PASSWORD) {
+    throw new Error(
+      'Gmail SMTP credentials missing. Set GMAIL_USER and GMAIL_APP_PASSWORD ' +
+      'in Netlify → Environment variables (Functions scope).'
+    );
+  }
+
+  transporter = nodemailer.createTransport({
+    host: 'smtp.gmail.com',
+    port: 465,
+    secure: true,
+    auth: {
+      user: GMAIL_USER,
+      pass: GMAIL_APP_PASSWORD.replace(/\s+/g, ''),
+    },
+    connectionTimeout: 12000,
+    greetingTimeout: 8000,
+    socketTimeout: 15000,
+    pool: true,
+    maxConnections: 2,
+    maxMessages: 50,
+  });
+
+  return transporter;
+}
+
+/* ============================================================
+   In-memory rate limiter (per warm container)
+   ============================================================ */
 const recentSends = new Map();
 const RATE_LIMIT_MS = 30 * 1000;
 
-exports.handler = async (event) => {
-    if (event.httpMethod !== 'POST') {
-        return json(405, { success: false, error: 'Method not allowed' });
-    }
+/* ============================================================
+   Supabase data helpers
+   ============================================================ */
+async function teacherExists(supabase, email, schoolId) {
+  const { data, error } = await supabase
+    .from('edupriva_teachers')
+    .select('firestore_id, document')
+    .eq('school_id', schoolId)
+    .eq('document->>email', String(email).toLowerCase())
+    .limit(1);
+  if (error) throw error;
+  return (data || []).length > 0;
+}
 
-    let body;
+/**
+ * Verify the caller belongs to the school they claim. Called only when
+ * the caller has already passed requireAuth. Prevents a stale JWT from
+ * sending a password-bearing email to a school the caller no longer
+ * belongs to.
+ */
+async function verifyTenantAccess(supabase, userId, schoolId) {
+  const { data, error } = await supabase
+    .from('edupriva_user_tenant_memberships')
+    .select('role')
+    .eq('auth_user_id', userId)
+    .eq('school_id', schoolId)
+    .maybeSingle();
+  if (error) throw error;
+  return !!data;
+}
+
+/* ============================================================
+   Handler
+   ============================================================ */
+async function handler(event) {
+  if (event.httpMethod !== 'POST') {
+    return json(405, { success: false, error: 'Method not allowed' });
+  }
+
+  let body;
+  try {
+    body = JSON.parse(event.body || '{}');
+  } catch {
+    return json(400, { success: false, error: 'Invalid JSON body' });
+  }
+
+  const {
+    teacherEmail,
+    teacherName,
+    tempPassword,
+    schoolName,
+    schoolId,
+    loginUrl,
+    invitedByName,
+    actorId,          // NEW: passing the actor's UID for tenant verification
+  } = body;
+
+  /* ---------- Validation ---------- */
+  if (typeof teacherEmail !== 'string' || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(teacherEmail)) {
+    return json(400, { success: false, error: 'Valid teacherEmail is required' });
+  }
+  if (typeof tempPassword !== 'string' || tempPassword.length < 6) {
+    return json(400, { success: false, error: 'A temporary password is required' });
+  }
+  if (typeof schoolId !== 'string' || !schoolId.trim()) {
+    return json(400, { success: false, error: 'schoolId is required' });
+  }
+
+  /* ---------- Rate limit ---------- */
+  const key = teacherEmail.toLowerCase();
+  const now = Date.now();
+  const last = recentSends.get(key);
+  if (last && now - last < RATE_LIMIT_MS) {
+    return json(429, {
+      success: false,
+      error: 'A welcome email was just sent to this address. Please wait before retrying.',
+    });
+  }
+
+  /* ---------- Verify teacher exists in Supabase ---------- */
+  let supabase;
+  try {
+    supabase = getSupabase();
+  } catch (err) {
+    console.error('[teacher-welcome] Supabase init failed:', err.message);
+    return json(503, { success: false, error: 'Supabase is not configured.' });
+  }
+
+  try {
+    const exists = await teacherExists(supabase, teacherEmail, schoolId);
+    if (!exists) {
+      return json(404, {
+        success: false,
+        error: 'Teacher record not found for this school.',
+      });
+    }
+  } catch (err) {
+    console.error('[teacher-welcome] Teacher verification failed:', err.message);
+    return json(503, {
+      success: false,
+      error: 'Could not verify the teacher record.',
+    });
+  }
+
+  /* ---------- Tenant isolation (when actorId is provided) ---------- */
+  // The caller's JWT already passed requireAuth via withCors middleware
+  // elsewhere; if actorId is passed, we double-check membership here.
+  if (actorId) {
     try {
-        body = JSON.parse(event.body || '{}');
-    } catch {
-        return json(400, { success: false, error: 'Invalid JSON body' });
-    }
-
-    const {
-        teacherEmail,
-        teacherName,
-        tempPassword,
-        schoolName,
-        schoolId,
-        loginUrl,
-        invitedByName
-    } = body;
-
-    // -------- Validation --------
-    if (typeof teacherEmail !== 'string' || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(teacherEmail)) {
-        return json(400, { success: false, error: 'Valid teacherEmail is required' });
-    }
-    if (typeof tempPassword !== 'string' || tempPassword.length < 6) {
-        return json(400, { success: false, error: 'A temporary password is required' });
-    }
-    if (typeof schoolId !== 'string' || !schoolId.trim()) {
-        return json(400, { success: false, error: 'schoolId is required' });
-    }
-
-    // -------- Rate limit --------
-    const key = teacherEmail.toLowerCase();
-    const now = Date.now();
-    const last = recentSends.get(key);
-    if (last && now - last < RATE_LIMIT_MS) {
-        return json(429, {
-            success: false,
-            error: 'A welcome email was just sent to this address. Please wait before retrying.'
+      const hasMembership = await verifyTenantAccess(supabase, actorId, schoolId);
+      if (!hasMembership) {
+        return json(403, {
+          success: false,
+          error: 'You are no longer a member of this school.',
         });
-    }
-
-    // -------- Verify the teacher exists in Firestore --------
-    try {
-        const admin = initAdmin();
-        const db = admin.firestore();
-        const snap = await db
-            .collection('teachers')
-            .where('email', '==', teacherEmail)
-            .where('schoolId', '==', schoolId)
-            .limit(1)
-            .get();
-
-        if (snap.empty) {
-            return json(404, {
-                success: false,
-                error: 'Teacher record not found for this school.'
-            });
-        }
+      }
     } catch (err) {
-        console.error('[teacher-welcome] Firestore verification failed:', err.message);
-        return json(503, {
-            success: false,
-            error: 'Could not verify the teacher record.'
-        });
+      console.error('[teacher-welcome] Membership check failed:', err.message);
+      // Fail closed: if we can't verify, don't send the password email.
+      return json(503, {
+        success: false,
+        error: 'Could not verify school access.',
+      });
     }
+  }
 
-    // -------- Compose the email --------
-    const safeName = (teacherName || '').trim() || 'Teacher';
-    const safeSchool = (schoolName || 'your school').trim();
-    const safeInviter = (invitedByName || 'the school administrator').trim();
-    const safeLogin = loginUrl || 'https://toplink-edu.netlify.app/login';
+  /* ---------- Compose the email ---------- */
+  const safeName = (teacherName || '').trim() || 'Teacher';
+  const safeSchool = (schoolName || 'your school').trim();
+  const safeInviter = (invitedByName || 'the school administrator').trim();
+  const safeLogin = loginUrl || 'https://toplink-edu.netlify.app/login';
 
-    const subject = `Welcome to ${safeSchool} — Your Teacher Account`;
+  const subject = `Welcome to ${safeSchool} — Your Teacher Account`;
 
-    const html = buildWelcomeHtml({
-        teacherName: safeName,
-        schoolName: safeSchool,
-        invitedByName: safeInviter,
-        loginUrl: safeLogin,
-        teacherEmail,
-        tempPassword
+  const html = buildWelcomeHtml({
+    teacherName: safeName,
+    schoolName: safeSchool,
+    invitedByName: safeInviter,
+    loginUrl: safeLogin,
+    teacherEmail,
+    tempPassword,
+  });
+
+  const text = [
+    `Welcome to ${safeSchool}, ${safeName}!`,
+    '',
+    `${safeInviter} has created a teacher account for you.`,
+    '',
+    `Login page: ${safeLogin}`,
+    `Email:      ${teacherEmail}`,
+    `Password:   ${tempPassword}`,
+    '',
+    'Please log in and change your password from the account settings.',
+    '',
+    '— EduPriva',
+  ].join('\n');
+
+  /* ---------- Send via Gmail SMTP ---------- */
+  let info;
+  try {
+    const tx = getTransporter();
+    info = await tx.sendMail({
+      from: FROM_EMAIL,
+      to: teacherEmail,
+      replyTo: REPLY_TO,
+      subject,
+      text,
+      html,
+      headers: { 'X-EduPriva-Function': 'teacher-welcome' },
+    });
+  } catch (err) {
+    console.error('[teacher-welcome] SMTP send failed', {
+      code: err.code,
+      responseCode: err.responseCode,
+      command: err.command,
+      message: err.message,
     });
 
-    const text = [
-        `Welcome to ${safeSchool}, ${safeName}!`,
-        '',
-        `${safeInviter} has created a teacher account for you.`,
-        '',
-        `Login page: ${safeLogin}`,
-        `Email:      ${teacherEmail}`,
-        `Password:   ${tempPassword}`,
-        '',
-        'Please log in and change your password from the account settings.',
-        '',
-        '— EduPriva'
-    ].join('\n');
-
-    // -------- Send via Gmail SMTP --------
-    let info;
-    try {
-        const tx = getTransporter();
-        info = await tx.sendMail({
-            from: FROM_EMAIL,
-            to: teacherEmail,
-            replyTo: REPLY_TO,
-            subject,
-            text,
-            html,
-            headers: {
-                'X-EduPriva-Function': 'teacher-welcome',
-            },
-        });
-    } catch (err) {
-        console.error('[teacher-welcome] SMTP send failed', {
-            code: err.code,
-            responseCode: err.responseCode,
-            command: err.command,
-            message: err.message,
-        });
-
-        // Map common SMTP errors to friendlier messages.
-        let friendly = 'Failed to send the welcome email.';
-        if (err.code === 'EAUTH' || err.responseCode === 535) {
-            friendly = 'Gmail authentication failed. Check GMAIL_USER and GMAIL_APP_PASSWORD.';
-        } else if (err.code === 'ECONNECTION' || err.code === 'ETIMEDOUT') {
-            friendly = 'Could not reach Gmail SMTP. Try again in a moment.';
-        } else if (err.responseCode === 550 || err.responseCode === 553) {
-            friendly = 'Gmail rejected the recipient address or sender configuration.';
-        }
-
-        return json(502, { success: false, error: friendly });
+    let friendly = 'Failed to send the welcome email.';
+    if (err.code === 'EAUTH' || err.responseCode === 535) {
+      friendly = 'Gmail authentication failed. Check GMAIL_USER and GMAIL_APP_PASSWORD.';
+    } else if (err.code === 'ECONNECTION' || err.code === 'ETIMEDOUT') {
+      friendly = 'Could not reach Gmail SMTP. Try again in a moment.';
+    } else if (err.responseCode === 550 || err.responseCode === 553) {
+      friendly = 'Gmail rejected the recipient address or sender configuration.';
     }
 
-    recentSends.set(key, now);
-    console.log(`[teacher-welcome] Sent to ${teacherEmail} (messageId=${info?.messageId})`);
+    return json(502, { success: false, error: friendly });
+  }
 
-    return json(200, {
-        success: true,
-        id: info?.messageId || null,
-        message: `Welcome email sent to ${teacherEmail}`
-    });
-};
+  recentSends.set(key, now);
+  console.log(`[teacher-welcome] Sent to ${teacherEmail} (messageId=${info?.messageId})`);
 
-// ---------------------------------------------------------------------------
-// HTML template — same design as before, inline CSS only
-// ---------------------------------------------------------------------------
+  return json(200, {
+    success: true,
+    id: info?.messageId || null,
+    message: `Welcome email sent to ${teacherEmail}`,
+  });
+}
+
+/* ============================================================
+   HTML template — UNCHANGED
+   ============================================================ */
 function buildWelcomeHtml({
-    teacherName, schoolName, invitedByName, loginUrl, teacherEmail, tempPassword
+  teacherName, schoolName, invitedByName, loginUrl, teacherEmail, tempPassword,
 }) {
-    return `<!DOCTYPE html>
+  return `<!DOCTYPE html>
 <html>
 <head>
 <meta charset="UTF-8">
@@ -335,24 +401,24 @@ function buildWelcomeHtml({
 }
 
 function escapeHtml(s) {
-    return String(s == null ? '' : s)
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#39;');
+  return String(s == null ? '' : s)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 }
 
 function escapeAttr(s) {
-    return escapeHtml(s).replace(/\r?\n/g, '');
+  return escapeHtml(s).replace(/\r?\n/g, '');
 }
 
 function json(statusCode, body) {
-    return {
-        statusCode,
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body)
-    };
+  return {
+    statusCode,
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  };
 }
 
-exports.handler = withCors(exports.handler);
+exports.handler = withCors(handler);
