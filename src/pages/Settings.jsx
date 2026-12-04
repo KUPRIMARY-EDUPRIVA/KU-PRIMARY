@@ -9,7 +9,7 @@ import LoadingSpinner from '../components/Common/LoadingSpinner';
 import { showAppNotice } from '../utils/appNotice';
 
 // ─────────────────────────────────────────────────────────────
-// The real tables. Copilot renamed these during Phase 4/5.
+// The real tables. 
 // Order matters: users is most common, then teachers, then students.
 // ─────────────────────────────────────────────────────────────
 const PROFILE_TABLES = [
