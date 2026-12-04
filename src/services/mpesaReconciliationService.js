@@ -1,19 +1,64 @@
 // src/services/mpesaReconciliationService.js
-import { db } from '../firebase';
-import {
-  collection, query, where, orderBy, limit, getDocs,
-  doc, updateDoc, serverTimestamp, addDoc, writeBatch,
-} from 'firebase/firestore';
+import { getSupabaseClient } from './supabaseAuth';
 
-/**
- * Reconciliation categories we surface in the UI. Each maps to a
- * specific Firestore collection and a set of actions.
- */
+const ORPHANS_TABLE = 'edupriva_mpesa_orphan_callbacks';
+const ERRORS_TABLE = 'edupriva_mpesa_callback_errors';
+const PENDING_TABLE = 'edupriva_mpesa_pending_transactions';
+const BALANCES_TABLE = 'edupriva_student_balances';
+const TXNS_TABLE = 'edupriva_fee_transactions';
+const RECEIPTS_TABLE = 'edupriva_receipts';
+const AUDIT_TABLE = 'edupriva_fee_audit_log';
+const SOURCE_PROJECT = 'ku';
+
 export const RECON_TYPES = Object.freeze({
-  ORPHAN: 'orphan',       // success callback we couldn't route to a student
-  ERROR:  'error',        // callback handler crashed before processing
-  STUCK:  'stuck',        // pending txn never got a callback
+  ORPHAN: 'orphan',
+  ERROR: 'error',
+  STUCK: 'stuck',
 });
+
+/* ---------- internal helpers ---------- */
+
+function db() {
+  const supabase = getSupabaseClient();
+  if (!supabase) throw new Error('Supabase is not configured.');
+  return supabase;
+}
+const nowIso = () => new Date().toISOString();
+const slug = (s) =>
+  String(s || '').trim().replace(/\s+/g, '_').replace(/[/#$[\]\\]/g, '');
+
+function docToRow(row) {
+  return { id: row.firestore_id, ...(row.document || {}) };
+}
+
+async function insertDoc(table, schoolId, id, document) {
+  const { error } = await db().from(table).upsert(
+    {
+      source_project: SOURCE_PROJECT,
+      firestore_id: id,
+      school_id: schoolId || 'global',
+      document,
+    },
+    { onConflict: 'source_project,firestore_id' }
+  );
+  if (error) throw error;
+}
+
+async function updateDoc(table, id, partial) {
+  const { data: existing, error: readErr } = await db()
+    .from(table)
+    .select('document')
+    .eq('firestore_id', id)
+    .maybeSingle();
+  if (readErr) throw readErr;
+  if (!existing) throw new Error(`Record ${id} not found in ${table}`);
+  const merged = { ...(existing.document || {}), ...partial };
+  const { error } = await db()
+    .from(table)
+    .update({ document: merged })
+    .eq('firestore_id', id);
+  if (error) throw error;
+}
 
 /* ============================================================
    Reads
@@ -21,70 +66,59 @@ export const RECON_TYPES = Object.freeze({
 
 export async function listOrphans(schoolId, { max = 200 } = {}) {
   if (!schoolId) return [];
-  const q = query(
-    collection(db, 'mpesa_orphan_callbacks'),
-    where('schoolId', '==', schoolId),
-    orderBy('receivedAt', 'desc'),
-    limit(max)
-  );
-  try {
-    const snap = await getDocs(q);
-    return snap.docs.map((d) => ({ id: d.id, _type: RECON_TYPES.ORPHAN, ...d.data() }));
-  } catch (err) {
-    // Missing composite index? Fall back to unordered fetch.
-    if (!/index/i.test(err?.message || '') && err?.code !== 'failed-precondition') throw err;
-    const fallback = await getDocs(query(
-      collection(db, 'mpesa_orphan_callbacks'),
-      where('schoolId', '==', schoolId),
-      limit(max)
-    ));
-    return fallback.docs
-      .map((d) => ({ id: d.id, _type: RECON_TYPES.ORPHAN, ...d.data() }))
-      .sort((a, b) => millisOf(b.receivedAt) - millisOf(a.receivedAt));
+  const { data, error } = await db()
+    .from(ORPHANS_TABLE)
+    .select('firestore_id, document')
+    .eq('school_id', schoolId)
+    .order('document->>receivedAt', { ascending: false })
+    .limit(max);
+  if (error) {
+    console.warn('listOrphans failed:', error);
+    return [];
   }
+  return (data || []).map((r) => ({
+    ...docToRow(r),
+    _type: RECON_TYPES.ORPHAN,
+  }));
 }
 
 export async function listErrors(schoolId, { max = 200 } = {}) {
   if (!schoolId) return [];
-  // mpesa_callback_errors may not carry schoolId — we still scope by it
-  // when present and fall back to a global recent-errors list otherwise.
-  const q = query(
-    collection(db, 'mpesa_callback_errors'),
-    where('schoolId', '==', schoolId),
-    orderBy('receivedAt', 'desc'),
-    limit(max)
-  );
-  try {
-    const snap = await getDocs(q);
-    return snap.docs.map((d) => ({ id: d.id, _type: RECON_TYPES.ERROR, ...d.data() }));
-  } catch {
-    const fallback = await getDocs(query(
-      collection(db, 'mpesa_callback_errors'),
-      limit(max)
-    ));
-    return fallback.docs
-      .map((d) => ({ id: d.id, _type: RECON_TYPES.ERROR, ...d.data() }))
-      .sort((a, b) => millisOf(b.receivedAt) - millisOf(a.receivedAt));
+  const { data, error } = await db()
+    .from(ERRORS_TABLE)
+    .select('firestore_id, document')
+    .eq('school_id', schoolId)
+    .order('document->>receivedAt', { ascending: false })
+    .limit(max);
+  if (error) {
+    console.warn('listErrors failed:', error);
+    return [];
   }
+  return (data || []).map((r) => ({
+    ...docToRow(r),
+    _type: RECON_TYPES.ERROR,
+  }));
 }
 
 export async function listStuck(schoolId, { olderThanMinutes = 15, max = 200 } = {}) {
   if (!schoolId) return [];
-  const cutoff = new Date(Date.now() - olderThanMinutes * 60 * 1000);
-  const q = query(
-    collection(db, 'mpesa_pending_transactions'),
-    where('schoolId', '==', schoolId),
-    where('status', '==', 'pending'),
-    limit(max)
-  );
-  const snap = await getDocs(q);
-  return snap.docs
-    .map((d) => ({ id: d.id, _type: RECON_TYPES.STUCK, ...d.data() }))
-    .filter((d) => {
-      const ts = d.createdAt?.toMillis?.() ?? millisOf(d.createdAt);
-      return ts > 0 && ts < cutoff.getTime();
-    })
-    .sort((a, b) => millisOf(b.createdAt) - millisOf(a.createdAt));
+  const cutoff = new Date(Date.now() - olderThanMinutes * 60 * 1000).toISOString();
+  const { data, error } = await db()
+    .from(PENDING_TABLE)
+    .select('firestore_id, document')
+    .eq('school_id', schoolId)
+    .eq('document->>status', 'pending')
+    .lt('document->>createdAt', cutoff)
+    .order('document->>createdAt', { ascending: false })
+    .limit(max);
+  if (error) {
+    console.warn('listStuck failed:', error);
+    return [];
+  }
+  return (data || []).map((r) => ({
+    ...docToRow(r),
+    _type: RECON_TYPES.STUCK,
+  }));
 }
 
 export async function listAll(schoolId, opts = {}) {
@@ -100,11 +134,6 @@ export async function listAll(schoolId, opts = {}) {
    Resolution actions
    ============================================================ */
 
-/**
- * Resolve an orphan callback by manually crediting the payment to a
- * specific student + term + year. This uses the same ledger primitives
- * the live callback would have used, so downstream reports are consistent.
- */
 export async function resolveOrphan({
   orphan,
   schoolId,
@@ -124,102 +153,112 @@ export async function resolveOrphan({
     throw new Error('Missing required fields for resolution');
   }
 
-  const receiptNumber = orphan.receiptNumber || orphan.CheckoutRequestID || orphan.id;
+  const receiptNumber =
+    orphan.receiptNumber || orphan.CheckoutRequestID || orphan.id;
   const deterministicTxnId = `MPESA_${orphan.CheckoutRequestID || orphan.id}`;
   const balanceId = `${slug(studentId)}__${slug(term)}__${slug(year)}`;
   const receiptDocId = `RCP_MPESA_${receiptNumber}`;
 
-  const balRef = doc(db, 'student_balances', balanceId);
-  const txnRef = doc(db, 'fee_transactions', deterministicTxnId);
-  const receiptRef = doc(db, 'receipts', receiptDocId);
-  const orphanRef = doc(db, 'mpesa_orphan_callbacks', orphan.id);
-  const auditRef = doc(db, 'fee_audit_log', `AUDIT_MPESA_${orphan.CheckoutRequestID || orphan.id}_RESOLVED`);
+  // Guard: don't re-resolve
+  const { data: orphanRow, error: orphanErr } = await db()
+    .from(ORPHANS_TABLE)
+    .select('document')
+    .eq('firestore_id', orphan.id)
+    .maybeSingle();
+  if (orphanErr) throw orphanErr;
+  if (orphanRow?.document?.resolved) {
+    throw new Error('Orphan has already been resolved');
+  }
 
-  await db.runTransaction(async (trx) => {
-    // 1. Ensure we haven't already resolved this orphan.
-    const orphanSnap = await trx.get(orphanRef);
-    if (orphanSnap.exists && orphanSnap.data()?.resolved) {
-      throw new Error('Orphan has already been resolved');
-    }
+  // Read current balance doc
+  const { data: balRow, error: balErr } = await db()
+    .from(BALANCES_TABLE)
+    .select('document')
+    .eq('firestore_id', balanceId)
+    .maybeSingle();
+  if (balErr) throw balErr;
 
-    // 2. Balance
-    const balSnap = await trx.get(balRef);
-    const curBal = balSnap.exists ? balSnap.data() : {
-      studentId, studentName, admissionNumber, studentClass, level,
-      term, year, schoolId,
-      totalInvoiced: 0, totalPaid: 0, totalDiscount: 0, totalWaived: 0,
-      balance: 0, status: 'no_invoice',
-    };
-    const totalInvoiced = curBal.totalInvoiced || 0;
-    const totalPaid = (curBal.totalPaid || 0) + amount;
-    const totalDiscount = curBal.totalDiscount || 0;
-    const totalWaived = curBal.totalWaived || 0;
-    const newBalance = totalInvoiced - totalPaid - totalDiscount - totalWaived;
-    const balStatus =
-      totalInvoiced === 0 ? 'no_invoice' :
-      newBalance <= 0 ? 'paid' :
-      totalPaid + totalDiscount + totalWaived > 0 ? 'partial' : 'pending';
+  const curBal = balRow?.document || {
+    studentId, studentName, admissionNumber, studentClass, level,
+    term, year, schoolId,
+    totalInvoiced: 0, totalPaid: 0, totalDiscount: 0, totalWaived: 0,
+    balance: 0, status: 'no_invoice',
+  };
 
-    // 3. fee_transactions
-    trx.set(txnRef, {
-      idempotencyKey: deterministicTxnId,
-      reference: receiptNumber,
-      mpesaReceiptNumber: receiptNumber,
-      schoolId, studentId, studentName, admissionNumber,
-      class: studentClass, level,
-      term, year,
-      amount,
-      type: 'payment',
-      status: 'completed',
-      paymentMethod: 'mpesa',
-      source: 'mpesa_manual_reconciliation',
-      checkoutRequestID: orphan.CheckoutRequestID || orphan.id,
-      merchantRequestID: orphan.MerchantRequestID || '',
-      phoneNumber: orphan.paidPhone || '',
-      description: `Manual reconciliation${note ? ` — ${note}` : ''}`,
-      actor: { uid: userId || 'admin', name: userName || 'Admin', source: 'mpesa_reconciliation' },
-      recordedBy: userId || 'admin',
-      recordedByName: userName || 'Admin',
-      reconciled: true,
-      reconciledAt: serverTimestamp(),
-      completedAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    }, { merge: true });
+  const totalInvoiced = curBal.totalInvoiced || 0;
+  const totalPaid = (curBal.totalPaid || 0) + amount;
+  const totalDiscount = curBal.totalDiscount || 0;
+  const totalWaived = curBal.totalWaived || 0;
+  const newBalance = totalInvoiced - totalPaid - totalDiscount - totalWaived;
+  const balStatus =
+    totalInvoiced === 0 ? 'no_invoice'
+    : newBalance <= 0 ? 'paid'
+    : totalPaid + totalDiscount + totalWaived > 0 ? 'partial'
+    : 'pending';
 
-    // 4. Balance
-    trx.set(balRef, {
-      ...curBal, schoolId, studentId, studentName, admissionNumber,
-      studentClass, level, term, year,
-      totalInvoiced, totalPaid, totalDiscount, totalWaived,
-      balance: newBalance, status: balStatus,
-      lastPaymentDate: new Date().toISOString().split('T')[0],
-      lastPaymentAmount: amount,
-      lastPaymentMethod: 'mpesa',
-      lastTransactionId: deterministicTxnId,
-      lastTransactionAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    }, { merge: true });
+  // 1. fee_transactions
+  await insertDoc(TXNS_TABLE, schoolId, deterministicTxnId, {
+    idempotencyKey: deterministicTxnId,
+    reference: receiptNumber,
+    mpesaReceiptNumber: receiptNumber,
+    schoolId, studentId, studentName, admissionNumber,
+    class: studentClass, level,
+    term, year,
+    amount,
+    type: 'payment',
+    status: 'completed',
+    paymentMethod: 'mpesa',
+    source: 'mpesa_manual_reconciliation',
+    checkoutRequestID: orphan.CheckoutRequestID || orphan.id,
+    merchantRequestID: orphan.MerchantRequestID || '',
+    phoneNumber: orphan.paidPhone || '',
+    description: `Manual reconciliation${note ? ` — ${note}` : ''}`,
+    actor: { uid: userId || 'admin', name: userName || 'Admin', source: 'mpesa_reconciliation' },
+    recordedBy: userId || 'admin',
+    recordedByName: userName || 'Admin',
+    reconciled: true,
+    reconciledAt: nowIso(),
+    completedAt: nowIso(),
+    updatedAt: nowIso(),
+  });
 
-    // 5. Receipt
-    trx.set(receiptRef, {
-      receiptNumber: `RCP-${receiptNumber}`,
-      schoolId, studentId, studentName, admissionNumber,
-      studentClass, level,
-      amount, paymentMethod: 'mpesa',
-      reference: receiptNumber,
-      mpesaReceiptNumber: receiptNumber,
-      transactionId: deterministicTxnId,
-      term, year,
-      status: 'valid',
-      issuedBy: userId || 'admin',
-      issuedByName: userName || 'Admin',
-      issuedAt: serverTimestamp(),
-      createdAt: serverTimestamp(),
-      reconciled: true,
-    }, { merge: true });
+  // 2. Balance
+  await insertDoc(BALANCES_TABLE, schoolId, balanceId, {
+    ...curBal, schoolId, studentId, studentName, admissionNumber,
+    studentClass, level, term, year,
+    totalInvoiced, totalPaid, totalDiscount, totalWaived,
+    balance: newBalance, status: balStatus,
+    lastPaymentDate: new Date().toISOString().split('T')[0],
+    lastPaymentAmount: amount,
+    lastPaymentMethod: 'mpesa',
+    lastTransactionId: deterministicTxnId,
+    lastTransactionAt: nowIso(),
+    updatedAt: nowIso(),
+  });
 
-    // 6. Audit
-    trx.set(auditRef, {
+  // 3. Receipt
+  await insertDoc(RECEIPTS_TABLE, schoolId, receiptDocId, {
+    receiptNumber: `RCP-${receiptNumber}`,
+    schoolId, studentId, studentName, admissionNumber,
+    studentClass, level,
+    amount, paymentMethod: 'mpesa',
+    reference: receiptNumber,
+    mpesaReceiptNumber: receiptNumber,
+    transactionId: deterministicTxnId,
+    term, year,
+    status: 'valid',
+    issuedBy: userId || 'admin',
+    issuedByName: userName || 'Admin',
+    issuedAt: nowIso(),
+    createdAt: nowIso(),
+    reconciled: true,
+  });
+
+  // 4. Audit
+  await insertDoc(
+    AUDIT_TABLE, schoolId,
+    `AUDIT_MPESA_${orphan.CheckoutRequestID || orphan.id}_RESOLVED`,
+    {
       schoolId, action: 'MPESA_ORPHAN_RESOLVED',
       transactionId: deterministicTxnId,
       receiptNumber: `RCP-${receiptNumber}`,
@@ -234,53 +273,49 @@ export async function resolveOrphan({
         checkoutRequestId: orphan.CheckoutRequestID || orphan.id,
         note,
       },
-      timestamp: serverTimestamp(),
-    });
+      timestamp: nowIso(),
+    }
+  );
 
-    // 7. Mark orphan resolved
-    trx.update(orphanRef, {
-      resolved: true,
-      resolvedAt: serverTimestamp(),
-      resolvedBy: userId || 'admin',
-      resolvedByName: userName || 'Admin',
-      resolvedStudentId: studentId,
-      resolvedTerm: term,
-      resolvedYear: year,
-      resolutionNote: note || '',
-    });
+  // 5. Mark orphan resolved
+  await updateDoc(ORPHANS_TABLE, orphan.id, {
+    resolved: true,
+    resolvedAt: nowIso(),
+    resolvedBy: userId || 'admin',
+    resolvedByName: userName || 'Admin',
+    resolvedStudentId: studentId,
+    resolvedTerm: term,
+    resolvedYear: year,
+    resolutionNote: note || '',
   });
 }
 
-/**
- * Mark an orphan as "ignored" — for cases where the amount never
- * reached the school (Safaricom-side reversal, duplicate delivery, etc.).
- */
 export async function ignoreOrphan({ orphan, reason, userId, userName = '' }) {
-  await updateDoc(doc(db, 'mpesa_orphan_callbacks', orphan.id), {
+  await updateDoc(ORPHANS_TABLE, orphan.id, {
     ignored: true,
-    ignoredAt: serverTimestamp(),
+    ignoredAt: nowIso(),
     ignoredBy: userId || 'admin',
     ignoredByName: userName || 'Admin',
     ignoredReason: reason || '',
   });
-  await addDoc(collection(db, 'fee_audit_log'), {
-    action: 'MPESA_ORPHAN_IGNORED',
-    orphanDocId: orphan.id,
-    actor: { uid: userId || 'admin', name: userName || 'Admin' },
-    metadata: { reason: reason || '' },
-    timestamp: serverTimestamp(),
-  });
+
+  await insertDoc(
+    AUDIT_TABLE, 'global',
+    `AUDIT_ORPHAN_IGNORED_${orphan.id}_${Date.now()}`,
+    {
+      action: 'MPESA_ORPHAN_IGNORED',
+      orphanDocId: orphan.id,
+      actor: { uid: userId || 'admin', name: userName || 'Admin' },
+      metadata: { reason: reason || '' },
+      timestamp: nowIso(),
+    }
+  );
 }
 
-/**
- * Resolve a stuck pending txn by marking it as a timeout. Safe to
- * call repeatedly — the sweep function does the same thing on a timer.
- */
 export async function markStuckAsTimeout({ pending, userId, userName = '' }) {
   const txnId = `MPESA_${pending.id}`;
-  const batch = writeBatch(db);
 
-  batch.set(doc(db, 'fee_transactions', txnId), {
+  await insertDoc(TXNS_TABLE, pending.schoolId, txnId, {
     idempotencyKey: txnId,
     schoolId: pending.schoolId,
     studentId: pending.studentId || 'unknown',
@@ -300,55 +335,40 @@ export async function markStuckAsTimeout({ pending, userId, userName = '' }) {
     phoneNumber: pending.phoneNumber || '',
     mpesaResultCode: 'SWEEP',
     mpesaResultDesc: 'No callback received within timeout window',
-    failedAt: serverTimestamp(),
-    updatedAt: serverTimestamp(),
-  }, { merge: true });
+    failedAt: nowIso(),
+    updatedAt: nowIso(),
+  });
 
-  batch.update(doc(db, 'mpesa_pending_transactions', pending.id), {
+  await updateDoc(PENDING_TABLE, pending.id, {
     status: 'timeout',
-    sweptAt: serverTimestamp(),
+    sweptAt: nowIso(),
     sweptBy: userId || 'system',
     mpesaResultDesc: 'No callback received within timeout window',
-    updatedAt: serverTimestamp(),
+    updatedAt: nowIso(),
   });
 
-  batch.set(doc(db, 'fee_audit_log', `AUDIT_MPESA_${pending.id}_TIMEOUT`), {
-    schoolId: pending.schoolId,
-    action: 'MPESA_PAYMENT_TIMEOUT',
-    transactionId: txnId,
-    studentId: pending.studentId || 'unknown',
-    amount: pending.amount || 0,
-    status: 'timeout',
-    source: 'mpesa_sweep',
-    actor: { uid: userId || 'system', name: userName || 'Timeout Sweep' },
-    timestamp: serverTimestamp(),
-  });
-
-  await batch.commit();
+  await insertDoc(
+    AUDIT_TABLE, pending.schoolId,
+    `AUDIT_MPESA_${pending.id}_TIMEOUT`,
+    {
+      schoolId: pending.schoolId,
+      action: 'MPESA_PAYMENT_TIMEOUT',
+      transactionId: txnId,
+      studentId: pending.studentId || 'unknown',
+      amount: pending.amount || 0,
+      status: 'timeout',
+      source: 'mpesa_sweep',
+      actor: { uid: userId || 'system', name: userName || 'Timeout Sweep' },
+      timestamp: nowIso(),
+    }
+  );
 }
 
-/**
- * Dismiss a callback_error record once ops has reviewed it.
- */
 export async function dismissError({ errorDoc, userId, userName = '' }) {
-  await updateDoc(doc(db, 'mpesa_callback_errors', errorDoc.id), {
+  await updateDoc(ERRORS_TABLE, errorDoc.id, {
     dismissed: true,
-    dismissedAt: serverTimestamp(),
+    dismissedAt: nowIso(),
     dismissedBy: userId || 'admin',
     dismissedByName: userName || 'Admin',
   });
-}
-
-/* ---- internals ---- */
-
-function slug(s) {
-  return String(s || '').trim().replace(/\s+/g, '_').replace(/[/#$[\]\\]/g, '');
-}
-
-function millisOf(ts) {
-  if (!ts) return 0;
-  if (typeof ts.toMillis === 'function') return ts.toMillis();
-  if (ts instanceof Date) return ts.getTime();
-  const n = new Date(ts).getTime();
-  return Number.isFinite(n) ? n : 0;
 }
