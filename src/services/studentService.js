@@ -1,125 +1,270 @@
 // src/services/studentService.js
-import {
-    collection, query, where, getDocs, doc, getDoc,
-    updateDoc, addDoc, orderBy, limit, startAfter,
-    serverTimestamp, writeBatch
-} from 'firebase/firestore';
-import { db } from '../firebase';
+import { getSupabaseClient } from './supabaseAuth';
 
+const TABLE = 'edupriva_students';
+const SCHOOLS_TABLE = 'edupriva_schools';
+const AUDIT_TABLE = 'edupriva_audit_logs';
 const DEFAULT_PAGE = 100;
+const SOURCE_PROJECT = 'ku'; // change per school if you support multiple
 
-export async function loadStudentsPage(schoolId, { pageSize = DEFAULT_PAGE, cursor = null } = {}) {
-    const constraints = [
-        where('schoolId', '==', schoolId),
-        orderBy('createdAt', 'desc'),
-        limit(pageSize + 1),
-    ];
-    if (cursor) constraints.splice(2, 0, startAfter(cursor));
+const nowIso = () => new Date().toISOString();
+const randomStudentId = () =>
+  `stu_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
 
-    const snap = await getDocs(query(collection(db, 'students'), ...constraints));
-    const docs = snap.docs;
-    const hasMore = docs.length > pageSize;
-    const page = hasMore ? docs.slice(0, pageSize) : docs;
+function rowToStudent(row) {
+  return { id: row.firestore_id, ...(row.document || {}) };
+}
 
-    return {
-        students: page.map((d) => ({ id: d.id, ...d.data() })),
-        lastCursor: page.length ? page[page.length - 1] : null,
-        hasMore,
-    };
+function requireClient() {
+  const supabase = getSupabaseClient();
+  if (!supabase) throw new Error('Supabase is not configured.');
+  return supabase;
+}
+
+/* ---------- Read ---------- */
+
+export async function loadStudentsPage(
+  schoolId,
+  { pageSize = DEFAULT_PAGE, cursor = null } = {}
+) {
+  if (!schoolId) throw new Error('School ID is required to load students.');
+  const supabase = requireClient();
+
+  let q = supabase
+    .from(TABLE)
+    .select('firestore_id, document')
+    .eq('school_id', schoolId)
+    .order('document->>createdAt', { ascending: false })
+    .limit(pageSize + 1);
+
+  if (cursor) q = q.lt('document->>createdAt', cursor);
+
+  const { data, error } = await q;
+  if (error) throw error;
+
+  const rows = data || [];
+  const hasMore = rows.length > pageSize;
+  const slice = rows.slice(0, pageSize);
+  const students = slice.map(rowToStudent);
+  const lastCursor =
+    hasMore && students.length
+      ? students[students.length - 1].createdAt
+      : null;
+
+  return { students, lastCursor, hasMore };
 }
 
 export async function getStudent(studentId) {
-    const snap = await getDoc(doc(db, 'students', studentId));
-    return snap.exists() ? { id: snap.id, ...snap.data() } : null;
-}
-
-export async function createStudent(payload) {
-    const ref = await addDoc(collection(db, 'students'), {
-        ...payload,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-        isDeleted: false,
-        deletedAt: null,
-        deletedBy: null,
-    });
-    return { id: ref.id, ...payload };
-}
-
-export async function updateStudent(studentId, updates, currentUser) {
-    const { studentId: _, schoolId: __, id: ___, ...safe } = updates;
-    await updateDoc(doc(db, 'students', studentId), {
-        ...safe,
-        updatedAt: serverTimestamp(),
-    });
-    
-    // Log audit - Assuming auditService exists as in previous versions
-    // const { AuditLogService } = require('./auditService');
-    // await AuditLogService.logAction(currentUser?.uid, 'STUDENT_UPDATED', studentId, { updates: Object.keys(safe) });
-}
-
-export async function softDeleteStudent(studentId, actorUid) {
-    await updateDoc(doc(db, 'students', studentId), {
-        isDeleted: true,
-        status: 'deleted',
-        deletedAt: serverTimestamp(),
-        deletedBy: actorUid || null,
-        updatedAt: serverTimestamp(),
-    });
-}
-
-export async function restoreStudent(studentId) {
-    await updateDoc(doc(db, 'students', studentId), {
-        isDeleted: false,
-        status: 'active',
-        deletedAt: null,
-        deletedBy: null,
-        updatedAt: serverTimestamp(),
-    });
-}
-
-export async function bulkUpdateStudents(updates) {
-    for (let i = 0; i < updates.length; i += 400) {
-        const chunk = updates.slice(i, i + 400);
-        const batch = writeBatch(db);
-        chunk.forEach(({ id, data }) => {
-            batch.update(doc(db, 'students', id), {
-                ...data,
-                updatedAt: serverTimestamp(),
-            });
-        });
-        await batch.commit();
-    }
+  const supabase = requireClient();
+  const { data, error } = await supabase
+    .from(TABLE)
+    .select('firestore_id, document')
+    .eq('firestore_id', studentId)
+    .maybeSingle();
+  if (error) throw error;
+  return data ? rowToStudent(data) : null;
 }
 
 export async function loadAllStudents(schoolId, assignedClasses = []) {
-    if (!schoolId) throw new Error('School ID is required to load students.');
+  if (!schoolId) throw new Error('School ID is required to load students.');
+  const supabase = requireClient();
 
-    const classScopes = [];
-    for (let i = 0; i < assignedClasses.length; i += 30) {
-        classScopes.push(assignedClasses.slice(i, i + 30));
-    }
-    if (classScopes.length === 0) classScopes.push([]);
+  const { data, error } = await supabase
+    .from(TABLE)
+    .select('firestore_id, document')
+    .eq('school_id', schoolId)
+    .order('document->>createdAt', { ascending: false })
+    .limit(5000);
+  if (error) throw error;
 
-    const loadScope = async (classes) => {
-        const students = [];
-        let cursor = null;
-        while (true) {
-            const constraints = [where('schoolId', '==', schoolId)];
-            if (classes.length) constraints.push(where('class', 'in', classes));
-            constraints.push(orderBy('createdAt', 'desc'));
-            if (cursor) constraints.push(startAfter(cursor));
-            constraints.push(limit(500));
+  const all = (data || []).map(rowToStudent);
+  if (!assignedClasses || assignedClasses.length === 0) return all;
+  const set = new Set(assignedClasses);
+  return all.filter((s) => set.has(s.class));
+}
 
-            const snapshot = await getDocs(query(collection(db, 'students'), ...constraints));
-            students.push(...snapshot.docs.map((item) => ({ id: item.id, ...item.data() })));
-            if (snapshot.size < 500) break;
-            cursor = snapshot.docs[snapshot.docs.length - 1];
-        }
-        return students;
+/* ---------- Write ---------- */
+
+export async function createStudent(payload) {
+  const supabase = requireClient();
+
+  const firestoreId = randomStudentId();
+  const document = {
+    ...payload,
+    createdAt: nowIso(),
+    updatedAt: nowIso(),
+    isDeleted: false,
+    deletedAt: null,
+    deletedBy: null,
+  };
+
+  const { data, error } = await supabase
+    .from(TABLE)
+    .insert({
+      source_project: SOURCE_PROJECT,
+      firestore_id: firestoreId,
+      school_id: payload.schoolId,
+      document,
+    })
+    .select('firestore_id, document')
+    .single();
+
+  if (error) throw error;
+  return rowToStudent(data);
+}
+
+export async function updateStudent(studentId, updates, currentUser) {
+  const supabase = requireClient();
+
+  const { studentId: _s, schoolId: _sc, id: _i, ...safe } = updates;
+
+  const { data: existing, error: readErr } = await supabase
+    .from(TABLE)
+    .select('document')
+    .eq('firestore_id', studentId)
+    .maybeSingle();
+  if (readErr) throw readErr;
+  if (!existing) throw new Error('Student not found.');
+
+  const nextDocument = {
+    ...(existing.document || {}),
+    ...safe,
+    updatedAt: nowIso(),
+    updatedBy: currentUser?.uid || null,
+  };
+
+  const { error } = await supabase
+    .from(TABLE)
+    .update({ document: nextDocument })
+    .eq('firestore_id', studentId);
+  if (error) throw error;
+  return { id: studentId, ...nextDocument };
+}
+
+export async function softDeleteStudent(studentId, actorUid) {
+  return updateStudent(studentId, {
+    isDeleted: true,
+    status: 'deleted',
+    deletedAt: nowIso(),
+    deletedBy: actorUid || null,
+  });
+}
+
+export async function restoreStudent(studentId) {
+  return updateStudent(studentId, {
+    isDeleted: false,
+    status: 'active',
+    deletedAt: null,
+    deletedBy: null,
+    deletionReason: null,
+    archivedAt: null,
+    archivedBy: null,
+  });
+}
+
+export async function bulkUpdateStudents(updates) {
+  if (!Array.isArray(updates) || updates.length === 0) return;
+  const supabase = requireClient();
+
+  const ids = updates.map((u) => u.id);
+
+  const { data, error } = await supabase
+    .from(TABLE)
+    .select('firestore_id, document')
+    .in('firestore_id', ids);
+  if (error) throw error;
+
+  const byId = new Map((data || []).map((r) => [r.firestore_id, r.document]));
+
+  const rows = updates.map((u) => {
+    const current = byId.get(u.id) || {};
+    return {
+      source_project: SOURCE_PROJECT,
+      firestore_id: u.id,
+      school_id: current.schoolId || '',
+      document: {
+        ...current,
+        ...u.data,
+        updatedAt: nowIso(),
+      },
     };
+  });
 
-    const scopedStudents = await Promise.all(classScopes.map(loadScope));
-    const byId = new Map();
-    scopedStudents.flat().forEach((student) => byId.set(student.id, student));
-    return [...byId.values()];
+  const { error: upErr } = await supabase
+    .from(TABLE)
+    .upsert(rows, { onConflict: 'source_project,firestore_id' });
+  if (upErr) throw upErr;
+}
+
+/* ---------- Archive helpers ---------- */
+
+export async function archiveStudent(archivePayload) {
+  const supabase = requireClient();
+  const firestoreId =
+    `arch_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+
+  const { error } = await supabase.from(AUDIT_TABLE).insert({
+    source_project: SOURCE_PROJECT,
+    firestore_id: firestoreId,
+    school_id: archivePayload.schoolId,
+    document: archivePayload,
+  });
+  if (error) throw error;
+  return { id: firestoreId, ...archivePayload };
+}
+
+export async function deleteArchiveRecord(archiveId) {
+  const supabase = requireClient();
+  const { error } = await supabase
+    .from(AUDIT_TABLE)
+    .delete()
+    .eq('firestore_id', archiveId);
+  if (error) throw error;
+}
+
+export async function listArchivedStudents(schoolId, limitCount = 50) {
+  const supabase = requireClient();
+  const { data, error } = await supabase
+    .from(AUDIT_TABLE)
+    .select('firestore_id, document')
+    .eq('school_id', schoolId)
+    .order('firestore_id', { ascending: false })
+    .limit(limitCount);
+  if (error) throw error;
+
+  return (data || [])
+    .map((r) => ({ id: r.firestore_id, ...r.document }))
+    .filter((d) => d.originalId && d.reason !== undefined);
+}
+
+/* ---------- School helper (used by admissionNumberService) ---------- */
+
+export async function getSchoolDocument(schoolId) {
+  const supabase = requireClient();
+  const { data, error } = await supabase
+    .from(SCHOOLS_TABLE)
+    .select('firestore_id, document')
+    .eq('firestore_id', schoolId)
+    .maybeSingle();
+  if (error) throw error;
+  return data ? { id: data.firestore_id, ...(data.document || {}) } : null;
+}
+
+export async function updateSchoolDocument(schoolId, updates) {
+  const supabase = requireClient();
+  const { data: existing, error: readErr } = await supabase
+    .from(SCHOOLS_TABLE)
+    .select('document')
+    .eq('firestore_id', schoolId)
+    .maybeSingle();
+  if (readErr) throw readErr;
+  if (!existing) throw new Error('School not found.');
+
+  const nextDocument = { ...(existing.document || {}), ...updates };
+  const { error } = await supabase
+    .from(SCHOOLS_TABLE)
+    .update({ document: nextDocument })
+    .eq('firestore_id', schoolId);
+  if (error) throw error;
+  return { id: schoolId, ...nextDocument };
 }
