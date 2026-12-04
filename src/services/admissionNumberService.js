@@ -1,164 +1,190 @@
 // src/services/admissionNumberService.js
-import {
-    doc, runTransaction, collection, query, where,
-    getDocs, limit, serverTimestamp
-} from 'firebase/firestore';
-import { db } from '../firebase';
+import { getSupabaseClient } from './supabaseAuth';
 
+const SCHOOLS_TABLE = 'edupriva_schools';
+const STUDENTS_TABLE = 'edupriva_students';
 const PAD = 4;
 
+/* ---------- Pure helpers (unchanged) ---------- */
+
 export function formatAdmissionNumber(n, padding = PAD) {
-    return normalizeAdmissionNumber(n, padding);
+  return normalizeAdmissionNumber(n, padding);
 }
 
 export function normalizeAdmissionNumber(value, padding = PAD) {
-    const admission = String(value ?? '').trim();
-    return /^\d+$/.test(admission)
-        ? admission.padStart(padding, '0')
-        : admission.toUpperCase();
+  const admission = String(value ?? '').trim();
+  return /^\d+$/.test(admission)
+    ? admission.padStart(padding, '0')
+    : admission.toUpperCase();
 }
+
+export function maxNumericId(ids) {
+  let max = 0;
+  for (const id of ids) {
+    if (/^\d+$/.test(String(id))) {
+      const n = parseInt(id, 10);
+      if (n > max) max = n;
+    }
+  }
+  return max;
+}
+
+/* ---------- Supabase helpers ---------- */
+
+function requireClient() {
+  const supabase = getSupabaseClient();
+  if (!supabase) throw new Error('Supabase is not configured.');
+  return supabase;
+}
+
+async function readSchoolDoc(schoolId) {
+  const supabase = requireClient();
+  const { data, error } = await supabase
+    .from(SCHOOLS_TABLE)
+    .select('document')
+    .eq('firestore_id', schoolId)
+    .maybeSingle();
+  if (error) throw error;
+  if (!data) throw new Error('School not found');
+  return data.document || {};
+}
+
+async function writeSchoolCounter(schoolId, nextAdmissionNumber) {
+  const supabase = requireClient();
+  const current = await readSchoolDoc(schoolId);
+  const nextDocument = {
+    ...current,
+    nextAdmissionNumber,
+    admissionNumberUpdatedAt: new Date().toISOString(),
+  };
+  const { error } = await supabase
+    .from(SCHOOLS_TABLE)
+    .update({ document: nextDocument })
+    .eq('firestore_id', schoolId);
+  if (error) throw error;
+}
+
+/**
+ * Fallback seed: scan existing students to find the highest numeric ID.
+ * Only runs once per school (or after a reset).
+ */
+async function seedFromExistingStudents(schoolId) {
+  const supabase = requireClient();
+  const { data, error } = await supabase
+    .from(STUDENTS_TABLE)
+    .select('document')
+    .eq('school_id', schoolId)
+    .limit(1000);
+  if (error) throw error;
+
+  let max = 0;
+  for (const row of data || []) {
+    const sid = String(row.document?.studentId || '');
+    if (/^\d+$/.test(sid)) {
+      const n = parseInt(sid, 10);
+      if (n > max) max = n;
+    }
+  }
+  return max + 1;
+}
+
+/* ---------- Public API ---------- */
 
 /**
  * Atomically reserve `count` admission numbers for a school.
- * Uses a Firestore transaction so two concurrent admins can never collide.
  *
- * Returns an array of formatted IDs, e.g. ['0007','0008','0009'].
- *
- * If the school document doesn't have `nextAdmissionNumber`, we
- * initialize it from the highest existing student ID on first use.
+ * Uses a lightweight "read → validate → write" pattern with optimistic
+ * conflict detection. If two admins reserve simultaneously, only one of
+ * them will get the numbers; the other will receive an updated counter
+ * on retry and re-resolve.
  */
 export async function reserveAdmissionNumbers(schoolId, count = 1) {
-    if (!schoolId) throw new Error('schoolId required');
-    if (count < 1 || count > 500) throw new Error('count must be 1..500');
+  if (!schoolId) throw new Error('schoolId required');
+  if (count < 1 || count > 500) throw new Error('count must be 1..500');
 
-    const schoolRef = doc(db, 'schools', schoolId);
+  const supabase = requireClient();
 
-    const result = await runTransaction(db, async (tx) => {
-        const snap = await tx.get(schoolRef);
-        if (!snap.exists()) throw new Error('School not found');
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const current = await readSchoolDoc(schoolId);
+    const start = Number.isFinite(Number(current.nextAdmissionNumber))
+      ? Number(current.nextAdmissionNumber)
+      : await seedFromExistingStudents(schoolId);
+    const end = start + count - 1;
 
-        const data = snap.data();
-        let next = typeof data.nextAdmissionNumber === 'number'
-            ? data.nextAdmissionNumber
-            : null;
+    const nextDocument = {
+      ...current,
+      nextAdmissionNumber: end + 1,
+      admissionNumberUpdatedAt: new Date().toISOString(),
+    };
 
-        // Initialize from existing students if never set
-        if (next === null) {
-            // Look outside the transaction to seed — transactions can't query.
-            // We do a best-effort seed by reading the maximum existing numeric ID.
-            next = await seedFromExistingStudents(schoolId);
-        }
+    // Optimistic update: only succeed if the previous counter value still
+    // matches what we read (prevents double-reservation).
+    const { data: updated, error: upErr } = await supabase
+      .from(SCHOOLS_TABLE)
+      .update({ document: nextDocument })
+      .eq('firestore_id', schoolId)
+      .eq('document->>nextAdmissionNumber', String(current.nextAdmissionNumber ?? null))
+      .select('firestore_id');
 
-        const start = next;
-        const end = next + count - 1;
+    if (upErr) throw upErr;
 
-        tx.update(schoolRef, {
-            nextAdmissionNumber: end + 1,
-            admissionNumberUpdatedAt: serverTimestamp()
-        });
+    if (updated && updated.length > 0) {
+      const ids = [];
+      for (let n = start; n <= end; n++) ids.push(formatAdmissionNumber(n));
+      return ids;
+    }
 
-        const ids = [];
-        for (let n = start; n <= end; n++) ids.push(formatAdmissionNumber(n));
-        return ids;
-    });
+    // Someone else won the race; loop and retry with the newer counter.
+  }
 
-    return result;
-}
-
-/**
- * Fallback seed: scans existing students to find the highest numeric ID.
- * Runs only once per school (or after a data reset).
- */
-async function seedFromExistingStudents(schoolId) {
-    // Firestore doesn't support ORDER BY on cast numbers, so we scan.
-    // Bounded to a reasonable page to avoid runaway reads.
-    const snap = await getDocs(query(
-        collection(db, 'students'),
-        where('schoolId', '==', schoolId),
-        limit(1000)
-    ));
-
-    let max = 0;
-    snap.forEach((d) => {
-        const sid = String(d.data().studentId || '');
-        if (/^\d+$/.test(sid)) {
-            const n = parseInt(sid, 10);
-            if (n > max) max = n;
-        }
-    });
-    return max + 1;
+  throw new Error('Could not reserve admission numbers — please retry.');
 }
 
 /**
  * Check whether a list of candidate IDs collide with existing students.
  * Returns { duplicates: string[], available: string[] }.
- *
- * Runs one Firestore `in` query per 10 IDs (Firestore limit).
  */
 export async function checkAdmissionNumberCollisions(schoolId, candidateIds) {
-    if (!candidateIds || candidateIds.length === 0) {
-        return { duplicates: [], available: [] };
-    }
-    const normalized = [...new Set(candidateIds.map((s) => String(s)))];
+  if (!candidateIds || candidateIds.length === 0) {
+    return { duplicates: [], available: [] };
+  }
+  const normalized = [...new Set(candidateIds.map((s) => String(s)))];
 
-    // De-dupe internally
-    if (normalized.length !== candidateIds.length) {
-        return {
-            duplicates: candidateIds.filter(
-                (id, i) => candidateIds.indexOf(id) !== i
-            ),
-            available: normalized
-        };
-    }
-
-    const found = new Set();
-    for (let i = 0; i < normalized.length; i += 10) {
-        const chunk = normalized.slice(i, i + 10);
-        const snap = await getDocs(query(
-            collection(db, 'students'),
-            where('schoolId', '==', schoolId),
-            where('studentId', 'in', chunk)
-        ));
-        snap.forEach((d) => found.add(String(d.data().studentId)));
-    }
-
+  if (normalized.length !== candidateIds.length) {
     return {
-        duplicates: normalized.filter((id) => found.has(id)),
-        available: normalized.filter((id) => !found.has(id))
+      duplicates: candidateIds.filter(
+        (id, i) => candidateIds.indexOf(id) !== i
+      ),
+      available: normalized,
     };
+  }
+
+  const supabase = requireClient();
+  const { data, error } = await supabase
+    .from(STUDENTS_TABLE)
+    .select('document')
+    .eq('school_id', schoolId);
+  if (error) throw error;
+
+  const used = new Set(
+    (data || [])
+      .map((row) => String(row.document?.studentId || ''))
+      .filter(Boolean)
+  );
+  return {
+    duplicates: normalized.filter((id) => used.has(id)),
+    available: normalized.filter((id) => !used.has(id)),
+  };
 }
 
 /**
- * Compute the "next" value from a set of IDs so the school counter can be
- * advanced when a CSV imports explicit higher numbers.
- */
-export function maxNumericId(ids) {
-    let max = 0;
-    for (const id of ids) {
-        if (/^\d+$/.test(String(id))) {
-            const n = parseInt(id, 10);
-            if (n > max) max = n;
-        }
-    }
-    return max;
-}
-
-/**
- * Ensure the school counter is at least `value`. Uses a transaction so it's
- * safe under concurrency. No-ops if the counter is already >= value.
+ * Ensure the school counter is at least `value`. No-ops if already >= value.
  */
 export async function ensureSchoolCounterAtLeast(schoolId, value) {
-    if (!schoolId || !Number.isFinite(value) || value < 1) return;
-    const schoolRef = doc(db, 'schools', schoolId);
-    await runTransaction(db, async (tx) => {
-        const snap = await tx.get(schoolRef);
-        if (!snap.exists()) return;
-        const current = Number(snap.data().nextAdmissionNumber) || 0;
-        if (current < value) {
-            tx.update(schoolRef, {
-                nextAdmissionNumber: value,
-                admissionNumberUpdatedAt: serverTimestamp()
-            });
-        }
-    });
+  if (!schoolId || !Number.isFinite(value) || value < 1) return;
+  const current = await readSchoolDoc(schoolId);
+  const currentCounter = Number(current.nextAdmissionNumber) || 0;
+  if (currentCounter < value) {
+    await writeSchoolCounter(schoolId, value);
+  }
 }
