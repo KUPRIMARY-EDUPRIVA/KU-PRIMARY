@@ -2,6 +2,7 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useAuth } from './AuthContext';
 import { useSync } from './SyncContext';
+import { getSupabaseClient } from '../services/supabaseAuth';
 import {
     requireSchoolId, getStudents, getFeeTransactions, getInvoices, getBalancesForSchool,
     createInvoicesBatch, postTransaction, voidTransaction, getInvoiceSummary,
@@ -22,6 +23,18 @@ export function useFee() {
     return ctx;
 }
 
+// Helper: normalize Firestore Timestamp OR ISO string to a millisecond value.
+// Safe for both migrated (ISO) and any lingering Firestore-shaped data.
+const toMillis = (value) => {
+    if (!value) return 0;
+    if (typeof value.toMillis === 'function') return value.toMillis();
+    if (typeof value.toDate === 'function') {
+        try { return value.toDate().getTime(); } catch { return 0; }
+    }
+    const d = new Date(value);
+    return Number.isFinite(d.getTime()) ? d.getTime() : 0;
+};
+
 const generateInvoiceNumber = (schoolId, seq) => {
     const prefix = (schoolId || 'SCH').substring(0, 4).toUpperCase();
     const d = new Date();
@@ -35,12 +48,12 @@ const generateInvoiceNumber = (schoolId, seq) => {
 const createPaginationState = (pageSize = DEFAULT_PAGE_SIZE) => ({
     items: [],
     pageSize,
-    cursor: null,        // cursor for next page
-    cursorPrev: null,    // cursor for prev page
+    cursor: null,
+    cursorPrev: null,
     hasMore: false,
     hasPrev: false,
-    pageIndex: 0,        // 0-based
-    total: null,         // total count (fetched separately)
+    pageIndex: 0,
+    total: null,
     loading: false,
     error: null,
     direction: 'first'
@@ -75,7 +88,7 @@ export function FeeProvider({ children }) {
     const transactionsQueryRef = useRef({ term: '', year: '', studentId: '', type: '', sortDirection: 'desc' });
 
     // ============================================================
-    // PAGINATED FETCHERS
+    // PAGINATED FETCHERS (unchanged — they call Supabase-backed feeService)
     // ============================================================
 
     const fetchStudentsPage = useCallback(async (opts = {}) => {
@@ -90,7 +103,6 @@ export function FeeProvider({ children }) {
             ...prev,
             loading: true,
             error: null,
-            // reset cursor if starting fresh
             cursor: direction === 'first' ? null : prev.cursor,
             cursorPrev: direction === 'first' ? null : prev.cursorPrev,
             pageIndex: direction === 'first' ? 0 : (opts.pageIndex ?? prev.pageIndex)
@@ -294,7 +306,7 @@ export function FeeProvider({ children }) {
     }, [userData, transactionsPage.pageSize, transactionsPage.cursor, transactionsPage.cursorPrev]);
 
     // ============================================================
-    // Filter changers (update refs then reset to first page)
+    // Filter changers
     // ============================================================
 
     const setStudentsQuery = useCallback((patch) => {
@@ -355,7 +367,7 @@ export function FeeProvider({ children }) {
     }, [fetchStudentsPage, fetchBalancesPage, fetchInvoicesPage, fetchTransactionsPage]);
 
     // ============================================================
-    // Legacy load (non-paginated) - still used for backward compat
+    // Legacy load (non-paginated)
     // ============================================================
 
     const loadFeeData = useCallback(async (overrideScope) => {
@@ -415,11 +427,10 @@ export function FeeProvider({ children }) {
         }
     }, [userData, scope, isOnline, saveToIndexedDB, getFromIndexedDB]);
 
-    // Initial mount: load both legacy data and first paginated pages
+    // Initial mount
     useEffect(() => {
         if (!userData?.schoolId) return;
         loadFeeData();
-        // Initialize paginated queries with scope
         fetchStudentsPage({ direction: 'first' });
         fetchBalancesPage({
             direction: 'first',
@@ -465,7 +476,6 @@ export function FeeProvider({ children }) {
         }
         setMemory(`inv_${schoolId}_${meta.term}_${meta.year}_all_all`, null, 0);
         await loadFeeData();
-        // Refresh paginated views
         fetchInvoicesPage({ direction: 'first', term: meta.term, year: meta.year });
         fetchBalancesPage({ direction: 'first', term: meta.term, year: meta.year });
         return results;
@@ -486,7 +496,6 @@ export function FeeProvider({ children }) {
             });
 
             setFeeTransactions(prev => [{ id: result.id, ...txnData }, ...prev]);
-            // Refresh balances and transactions pages
             fetchBalancesPage({ direction: 'first' });
             fetchTransactionsPage({ direction: 'first' });
             return { success: true, id: result.id, alreadyExisted: result.alreadyExisted };
@@ -542,8 +551,9 @@ export function FeeProvider({ children }) {
     const getStudentBalance = useCallback((studentId) => balances[studentId] || null, [balances]);
 
     const getStudentInvoices = useCallback((studentId, opts = {}) =>
-        invoices.filter(i => i.studentId === studentId && (opts.includeCancelled || i.status !== 'cancelled'))
-            .sort((a, b) => new Date(b.createdAt?.toDate?.() || b.createdAt) - new Date(a.createdAt?.toDate?.() || a.createdAt)),
+        invoices
+            .filter(i => i.studentId === studentId && (opts.includeCancelled || i.status !== 'cancelled'))
+            .sort((a, b) => toMillis(b.createdAt) - toMillis(a.createdAt)),
         [invoices]);
 
     const getInvoiceStats = useCallback(() => {
@@ -558,9 +568,18 @@ export function FeeProvider({ children }) {
 
     const aging = useMemo(() => computeAging(invoices), [invoices]);
 
+    // ─────────────────────────────────────────────────────────
+    // sendInvoiceReminder — Supabase session token (replaces Firebase getIdToken)
+    // ─────────────────────────────────────────────────────────
     const sendInvoiceReminder = useCallback(async (invoiceId) => {
         try {
-            const token = await currentUser?.getIdToken();
+            let token = '';
+            const supabase = getSupabaseClient();
+            if (supabase) {
+                const { data: { session } } = await supabase.auth.getSession();
+                token = session?.access_token || '';
+            }
+
             const res = await fetchNetlifyFunction('send-invoice-reminder', {
                 method: 'POST',
                 headers: {
@@ -574,7 +593,7 @@ export function FeeProvider({ children }) {
         } catch (err) {
             return { success: false, error: err.message };
         }
-    }, [userData, currentUser]);
+    }, [userData]);
 
     const saveFeeStructureAction = useCallback(async (targetKey, year, structure, term = 'all') => {
         const schoolId = requireSchoolId(userData);
