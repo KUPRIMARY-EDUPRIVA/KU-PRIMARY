@@ -1,5 +1,4 @@
 // src/pages/Reports.jsx
-// src/pages/Reports.jsx
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useSchool } from '../context/SchoolContext';
@@ -29,6 +28,7 @@ const TERMS = ['Term 1', 'Term 2', 'Term 3'];
 const currentYear = new Date().getFullYear();
 const YEARS = [currentYear, currentYear - 1, currentYear - 2];
 
+// ---------- Supabase tables ----------
 const SCORES_TABLE = 'edupriva_student_scores';
 const EXAMS_TABLE = 'edupriva_exams';
 
@@ -45,15 +45,12 @@ function mean(arr) {
 
 /**
  * Normalise a score record's numeric value to a 0–100 percentage.
- *
- * `Results.jsx` writes `{ score, maxScore }`. Older / other paths may
- * write `{ score, outOf }`. Multi-paper subjects additionally write
- * `computedPercentage` which already accounts for paper weights, so we
- * prefer it whenever present.
+ * Handles `{ score, maxScore }`, `{ score, outOf }`, and multi-paper
+ * `computedPercentage`. Since the migration stores records as `{ document: {...} }`,
+ * callers must pass the flattened document — not the raw row.
  */
 function scoreToPercent(sc) {
     if (!sc) return null;
-    // Multi-paper: percentage is already computed with weights.
     const cp = Number(sc.computedPercentage);
     if (sc.computedPercentage != null && Number.isFinite(cp)) return cp;
 
@@ -70,10 +67,6 @@ function scoreToPercent(sc) {
     return (raw / denom) * 100;
 }
 
-/**
- * Normalise a term field to "Term N" regardless of storage shape
- * (e.g. "Term 1", "term 1", "1", 1).
- */
 function normaliseTerm(value) {
     if (value == null) return '';
     const s = String(value).trim();
@@ -83,13 +76,9 @@ function normaliseTerm(value) {
 }
 
 /**
- * Given a `student_scores` record, decide whether it belongs to `year`.
- * Sources of truth, in order:
- *   1. explicit `year` field (numeric)
- *   2. `createdAt` / `updatedAt` Firestore Timestamp
- *   3. `recordedAt` ISO string
- * If none are present, we **include** the record (treat as this year) —
- * otherwise we'd hide all historical data that predates the `year` field.
+ * Year matcher: `year` field first, then `createdAt`/`updatedAt`/`recordedAt`.
+ * Under Supabase these are ISO strings, not Firestore Timestamps — so this is
+ * simpler than the original. Anything without a date is included (optimistic).
  */
 function recordMatchesYear(sc, year) {
     const y = Number(year);
@@ -98,22 +87,11 @@ function recordMatchesYear(sc, year) {
     if (sc.year != null && Number.isFinite(Number(sc.year))) {
         return Number(sc.year) === y;
     }
-    // Firestore Timestamp: has toMillis or toDate method
-    const ts =
-        sc.createdAt && typeof sc.createdAt.toDate === 'function' ? sc.createdAt
-        : sc.updatedAt && typeof sc.updatedAt.toDate === 'function' ? sc.updatedAt
-        : sc.createdAt && typeof sc.createdAt.toMillis === 'function' ? sc.createdAt
-        : sc.updatedAt && typeof sc.updatedAt.toMillis === 'function' ? sc.updatedAt
-        : null;
-    if (ts) {
-        const date = typeof ts.toDate === 'function' ? ts.toDate() : new Date(ts.toMillis());
-        return date.getFullYear() === y;
-    }
-    if (typeof sc.recordedAt === 'string' && sc.recordedAt) {
-        const d = new Date(sc.recordedAt);
+    const iso = sc.createdAt || sc.updatedAt || sc.recordedAt;
+    if (typeof iso === 'string' && iso) {
+        const d = new Date(iso);
         if (!Number.isNaN(d.getTime())) return d.getFullYear() === y;
     }
-    // No date info: include it (optimistic) rather than dropping it.
     return true;
 }
 
@@ -123,6 +101,14 @@ function gradeBand(avg) {
     if (avg >= 58) return { label: 'Meeting Expectation',   cls: 'rp-band rp-band-me' };
     if (avg >= 31) return { label: 'Approaching Expectation', cls: 'rp-band rp-band-ae' };
     return { label: 'Below Expectation', cls: 'rp-band rp-band-be' };
+}
+
+/**
+ * Flatten a Supabase row `{ firestore_id, document }` into the shape
+ * the rest of this file expects: `{ id, ...document }`.
+ */
+function flattenRow(row) {
+    return { id: row.firestore_id, ...(row.document || {}) };
 }
 
 export default function Reports() {
@@ -157,36 +143,36 @@ export default function Reports() {
         setLoading(true);
         setError(null);
         try {
-            // Roster
+            const supabase = getSupabaseClient();
+            if (!supabase) throw new Error('Supabase is not configured.');
+
+            // ---- Roster ----
             const studentList = await loadStudentRoster(schoolId);
             setStudents(studentList);
 
             // ---- Scores ----
-            // Query by term only (no `year` filter). Older writes lack the
-            // `year` field, so a hard where() on year returns nothing.
-            // We fetch this term's records and filter by year client-side.
-            const scoresSnap = await getDocs(query(
-                collection(db, 'student_scores'),
-                where('schoolId', '==', schoolId),
-                where('term', '==', term),
-                limit(5000)
-            ));
-            const rawScores = scoresSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+            // Fetch by school + term, then filter year client-side.
+            const { data: scoreRows, error: scoreErr } = await supabase
+                .from(SCORES_TABLE)
+                .select('firestore_id, document')
+                .eq('school_id', schoolId)
+                .eq('document->>term', term)
+                .limit(5000);
+            if (scoreErr) throw scoreErr;
 
-            // Keep only records that belong to the selected year (see helper).
-            const filteredByYear = rawScores.filter(sc => recordMatchesYear(sc, year));
-            setScores(filteredByYear);
+            const rawScores = (scoreRows || []).map(flattenRow);
+            setScores(rawScores.filter(sc => recordMatchesYear(sc, year)));
 
             // ---- Exams ----
-            // Same issue on the `exams` collection. Fetch by term only and
-            // filter by year client-side.
-            const examsSnap = await getDocs(query(
-                collection(db, 'exams'),
-                where('schoolId', '==', schoolId),
-                where('term', '==', term),
-                limit(500)
-            ));
-            const rawExams = examsSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+            const { data: examRows, error: examErr } = await supabase
+                .from(EXAMS_TABLE)
+                .select('firestore_id, document')
+                .eq('school_id', schoolId)
+                .eq('document->>term', term)
+                .limit(500);
+            if (examErr) throw examErr;
+
+            const rawExams = (examRows || []).map(flattenRow);
             setExams(rawExams.filter(e => recordMatchesYear(e, year)));
         } catch (err) {
             console.error('Reports.loadData:', err);
@@ -355,9 +341,7 @@ export default function Reports() {
         return withScores[0] || null;
     }, [classRanksData]);
 
-    // ---------- CBC grade distribution (per STUDENT, not per raw score) ----------
-    // The whole-school "grade distribution" is the count of students in each
-    // band based on their *overall average*, not the count of subject scores.
+    // ---------- CBC grade distribution (per student) ----------
     const gradeDistribution = useMemo(() => {
         const counts = { EE: 0, ME: 0, AE: 0, BE: 0 };
         const byStudent = new Map();
@@ -420,18 +404,21 @@ export default function Reports() {
                 return;
             }
             try {
-                // Fetch every score for the year across all terms. We can't
-                // filter by term here (we want all of them) but we DO want to
-                // limit to the selected year via client-side `recordMatchesYear`.
-                const snap = await getDocs(query(
-                    collection(db, 'student_scores'),
-                    where('schoolId', '==', schoolId),
-                    limit(5000)
-                ));
+                const supabase = getSupabaseClient();
+                if (!supabase) throw new Error('Supabase is not configured.');
+
+                // Fetch every score for the school (bounded), filter client-side.
+                const { data: rows, error: trendErr } = await supabase
+                    .from(SCORES_TABLE)
+                    .select('firestore_id, document')
+                    .eq('school_id', schoolId)
+                    .limit(5000);
+                if (trendErr) throw trendErr;
                 if (cancelled) return;
+
                 const byTerm = new Map();
-                for (const d of snap.docs) {
-                    const sc = d.data();
+                for (const row of rows || []) {
+                    const sc = row.document || {};
                     if (!filteredStudentIds.has(sc.studentId)) continue;
                     if (!recordMatchesYear(sc, year)) continue;
                     const t = normaliseTerm(sc.term) || 'Unknown';
@@ -446,7 +433,7 @@ export default function Reports() {
                         ? Number(mean(byTerm.get(t)).toFixed(1))
                         : null
                 }));
-                setTrendData(points);
+                if (!cancelled) setTrendData(points);
             } catch (err) {
                 console.warn('Trend fetch failed:', err);
                 if (!cancelled) setTrendData([]);
@@ -456,7 +443,6 @@ export default function Reports() {
     }, [schoolId, year, filteredStudentIds]);
 
     // ---------- PDF export ----------
-    // Pass the whole picture so the executive PDF can render pages 2–5.
     const handleExportPDF = async () => {
         setExporting(true);
         try {
