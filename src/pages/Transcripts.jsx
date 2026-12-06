@@ -9,15 +9,8 @@ import { downloadTranscriptPDF } from '../services/pdf';
 import { isSchoolAdminRole } from '../utils/roles';
 import './Transcripts.css';
 
-// ─────────────────────────────────────────────────────────────
-// Tables (standard { firestore_id, document } shape)
-// ─────────────────────────────────────────────────────────────
-const ARCHIVED_TABLE = 'edupriva_archived_students';
-const SCORES_TABLE = 'edupriva_student_scores';
+const ARCHIVE_TABLE = 'edupriva_transcript_archive';
 
-// ─────────────────────────────────────────────────────────────
-// Helpers
-// ─────────────────────────────────────────────────────────────
 const toDate = (value) => {
     if (!value) return null;
     const date = new Date(value);
@@ -27,30 +20,84 @@ const toDate = (value) => {
 const displayName = (student) =>
     [student?.firstName, student?.lastName].filter(Boolean).join(' ') || 'Student';
 
-/** Flatten a Supabase row to the shape the UI already expects. */
 const flattenRow = (row) => ({ id: row.firestore_id, ...(row.document || {}) });
+
+/**
+ * Group archived score rows into "student-year" summaries.
+ * Each summary is one archived academic year for one student —
+ * e.g. "Jane Doe, Grade 3, 2026" — with all the score rows for
+ * that year bundled in.
+ */
+function groupArchivedByStudentYear(rows) {
+    const byKey = new Map();
+
+    for (const row of rows) {
+        // Prefer studentId, fall back to admission number so imports still group.
+        const studentKey =
+            row.studentId ||
+            (row.admissionNumber ? `adm:${row.admissionNumber}` : null);
+        if (!studentKey) continue;
+
+        const year = String(row.year || row.academicYear || 'unknown');
+        const key = `${studentKey}::${year}`;
+
+        if (!byKey.has(key)) {
+            byKey.set(key, {
+                id: key,
+                studentId: row.studentId || null,
+                admissionNumber: row.admissionNumber || '',
+                firstName: row.firstName || '',
+                lastName: row.lastName || '',
+                studentName:
+                    row.studentName ||
+                    `${row.firstName || ''} ${row.lastName || ''}`.trim() ||
+                    'Student',
+                class: row.class || '',
+                level: row.level || '',
+                gender: row.gender || '',
+                academicYear: year,
+                year,
+                archivedAt: row.archivedAt || '',
+                scores: [],
+                promotionHistory: [],
+            });
+        }
+
+        const summary = byKey.get(key);
+        summary.scores.push(row);
+
+        // Anything the promotion flow stored gets surfaced too, if present.
+        if (Array.isArray(row.history)) {
+            summary.promotionHistory.push(...row.history);
+        }
+    }
+
+    return [...byKey.values()].sort((a, b) => {
+        const yearDiff = Number(b.academicYear) - Number(a.academicYear);
+        if (yearDiff) return yearDiff;
+        return displayName(a).localeCompare(displayName(b));
+    });
+}
 
 export default function Transcripts() {
     const { userData, userRole } = useAuth();
     const schoolId = userData?.schoolId;
     const isAdmin = isSchoolAdminRole(userRole || userData?.role);
 
-    const [archivedStudents, setArchivedStudents] = useState([]);
+    const [archiveRows, setArchiveRows] = useState([]);
     const [loading, setLoading] = useState(true);
     const [loadError, setLoadError] = useState('');
     const [searchTerm, setSearchTerm] = useState('');
     const [selectedYear, setSelectedYear] = useState('all');
-    const [selectedStudent, setSelectedStudent] = useState(null);
-    const [studentScores, setStudentScores] = useState([]);
-    const [loadingScores, setLoadingScores] = useState(false);
-    const [allSchoolScores, setAllSchoolScores] = useState(null);
+    const [selectedRecord, setSelectedRecord] = useState(null);
     const [exporting, setExporting] = useState(false);
     const [notice, setNotice] = useState('');
 
     /* ==========================================================
-       Load archived students
+       Load every archived score row for this school.
+       One query — grouping happens client-side.
        ========================================================== */
-    const loadArchivedStudents = useCallback(async () => {
+    const loadArchive = useCallback(async () => {
         if (!schoolId || !isAdmin) {
             setLoading(false);
             return;
@@ -62,134 +109,80 @@ export default function Transcripts() {
             if (!supabase) throw new Error('Supabase is not configured.');
 
             const { data, error } = await supabase
-                .from(ARCHIVED_TABLE)
+                .from(ARCHIVE_TABLE)
                 .select('firestore_id, document')
                 .eq('school_id', schoolId);
 
             if (error) throw error;
-            setArchivedStudents((data || []).map(flattenRow));
-        } catch (error) {
-            console.error('Error loading archived students:', error);
-            setLoadError(error.message || 'Could not load archived student records.');
+            setArchiveRows((data || []).map(flattenRow));
+        } catch (err) {
+            console.error('Error loading transcript archive:', err);
+            setLoadError(err.message || 'Could not load archived transcripts.');
         } finally {
             setLoading(false);
         }
     }, [schoolId, isAdmin]);
 
     useEffect(() => {
-        loadArchivedStudents();
-    }, [loadArchivedStudents]);
-
-    useEffect(() => {
-        setAllSchoolScores(null);
-    }, [schoolId]);
+        loadArchive();
+    }, [loadArchive]);
 
     /* ==========================================================
-       Derived
+       Derived list — grouped into student-year summaries
        ========================================================== */
-    const years = useMemo(
-        () =>
-            [
-                ...new Set(
-                    archivedStudents
-                        .map((student) => String(student.academicYear || student.year || ''))
-                        .filter(Boolean)
-                ),
-            ].sort((a, b) => Number(b) - Number(a)),
-        [archivedStudents]
+    const allSummaries = useMemo(
+        () => groupArchivedByStudentYear(archiveRows),
+        [archiveRows]
     );
 
-    const filteredStudents = useMemo(() => {
+    const years = useMemo(
+        () =>
+            [...new Set(allSummaries.map((s) => s.academicYear))]
+                .filter(Boolean)
+                .sort((a, b) => Number(b) - Number(a)),
+        [allSummaries]
+    );
+
+    const filteredSummaries = useMemo(() => {
         const term = searchTerm.trim().toLowerCase();
-        return archivedStudents
+        return allSummaries
             .filter(
-                (student) =>
-                    selectedYear === 'all' ||
-                    String(student.academicYear || student.year || '') === selectedYear
+                (s) => selectedYear === 'all' || s.academicYear === selectedYear
             )
-            .filter((student) => {
-                const admission = String(
-                    student.admissionNumber || student.studentId || ''
-                ).toLowerCase();
+            .filter((s) => {
+                if (!term) return true;
                 return (
-                    !term ||
-                    displayName(student).toLowerCase().includes(term) ||
-                    admission.includes(term)
+                    s.studentName.toLowerCase().includes(term) ||
+                    String(s.admissionNumber || '').toLowerCase().includes(term)
                 );
-            })
-            .sort((a, b) => displayName(a).localeCompare(displayName(b)));
-    }, [archivedStudents, searchTerm, selectedYear]);
+            });
+    }, [allSummaries, selectedYear, searchTerm]);
 
     /* ==========================================================
-       Load a student's scores
-       ========================================================== */
-    const handleViewTranscript = async (student) => {
-        setSelectedStudent(student);
-        setStudentScores([]);
-        setNotice('');
-        setLoadingScores(true);
-        try {
-            let scores = allSchoolScores;
-            if (!scores) {
-                const supabase = getSupabaseClient();
-                if (!supabase) throw new Error('Supabase is not configured.');
-
-                const { data, error } = await supabase
-                    .from(SCORES_TABLE)
-                    .select('firestore_id, document')
-                    .eq('school_id', schoolId);
-
-                if (error) throw error;
-                scores = (data || []).map(flattenRow);
-                setAllSchoolScores(scores);
-            }
-
-            const admission = normalizeAdmissionNumber(
-                student.admissionNumber || student.studentId || ''
-            );
-
-            const records = scores
-                .filter(
-                    (score) =>
-                        score.studentId === student.studentId ||
-                        score.studentId === student.id ||
-                        (admission &&
-                            normalizeAdmissionNumber(score.admissionNumber) === admission)
-                )
-                .sort((a, b) => {
-                    const yearDiff =
-                        Number(a.year || a.academicYear || 0) -
-                        Number(b.year || b.academicYear || 0);
-                    if (yearDiff) return yearDiff;
-                    return String(a.term || '').localeCompare(String(b.term || ''));
-                });
-
-            setStudentScores(records);
-
-            if (!records.length) {
-                setNotice(
-                    'No academic score records were found for this student. Archived promotion history is shown below when available.'
-                );
-            }
-        } catch (error) {
-            console.error('Transcript score lookup failed:', error);
-            setNotice(`Could not load academic scores: ${error.message}`);
-        } finally {
-            setLoadingScores(false);
-        }
-    };
-
-    /* ==========================================================
-       Export PDF
+       Export PDF for one selected archive record
        ========================================================== */
     const handleExport = async () => {
-        if (!selectedStudent) return;
+        if (!selectedRecord) return;
         setExporting(true);
         setNotice('');
         try {
+            // downloadTranscriptPDF expects `(student, scores, schoolBranding)`.
+            // Build the student object and scores array from the summary.
+            const studentForPdf = {
+                id: selectedRecord.studentId,
+                firstName: selectedRecord.firstName,
+                lastName: selectedRecord.lastName,
+                admissionNumber: selectedRecord.admissionNumber,
+                class: selectedRecord.class,
+                level: selectedRecord.level,
+                academicYear: selectedRecord.academicYear,
+                gender: selectedRecord.gender,
+                archivedAt: selectedRecord.archivedAt,
+                history: selectedRecord.promotionHistory,
+            };
             const result = await downloadTranscriptPDF(
-                selectedStudent,
-                studentScores,
+                studentForPdf,
+                selectedRecord.scores,
                 userData
             );
             setNotice(
@@ -197,26 +190,23 @@ export default function Transcripts() {
                     result?.filename ? ` as ${result.filename}` : ' to Downloads'
                 }.`
             );
-        } catch (error) {
-            console.error('Transcript PDF export failed:', error);
-            setNotice(`Transcript export failed: ${error.message}`);
+        } catch (err) {
+            console.error('Transcript PDF export failed:', err);
+            setNotice(`Transcript export failed: ${err.message}`);
         } finally {
             setExporting(false);
         }
     };
 
     /* ==========================================================
-       Guard
+       Guards
        ========================================================== */
     if (!isAdmin) {
         return (
             <Layout title="Transcripts">
                 <div className="transcripts-denied">
                     <h2>Access denied</h2>
-                    <p>
-                        Student transcripts and archives are available to school administrators
-                        only.
-                    </p>
+                    <p>Student transcripts are available to school administrators only.</p>
                 </div>
             </Layout>
         );
@@ -225,13 +215,13 @@ export default function Transcripts() {
     if (loading) {
         return (
             <Layout title="Transcripts">
-                <LoadingSpinner fullScreen text="Loading student archives..." />
+                <LoadingSpinner fullScreen text="Loading transcript archive..." />
             </Layout>
         );
     }
 
     /* ==========================================================
-       Render (byte-for-byte identical)
+       Render
        ========================================================== */
     return (
         <Layout title="Student Transcripts">
@@ -240,14 +230,14 @@ export default function Transcripts() {
                     <div>
                         <h1>Student Transcripts &amp; Archives</h1>
                         <p>
-                            Review historical academic results and promotion records for archived
-                            students.
+                            Every year a student completes is archived here — Grade 3 2026,
+                            Grade 4 2027, and so on.
                         </p>
                     </div>
                     <button
                         type="button"
                         className="transcripts-button secondary"
-                        onClick={loadArchivedStudents}
+                        onClick={loadArchive}
                     >
                         <i className="fas fa-sync-alt" aria-hidden="true"></i> Refresh
                     </button>
@@ -264,45 +254,49 @@ export default function Transcripts() {
                     </div>
                 )}
 
-                <section className="transcripts-toolbar" aria-label="Transcript filters">
+                <section className="transcripts-toolbar">
                     <label>
                         Academic year
                         <select
                             value={selectedYear}
-                            onChange={(event) => setSelectedYear(event.target.value)}
+                            onChange={(e) => setSelectedYear(e.target.value)}
                         >
                             <option value="all">All years</option>
-                            {years.map((year) => (
-                                <option key={year} value={year}>
-                                    {year}
+                            {years.map((y) => (
+                                <option key={y} value={y}>
+                                    {y}
                                 </option>
                             ))}
                         </select>
                     </label>
                     <label className="transcripts-search">
-                        Search archived students
+                        Search students
                         <input
                             type="search"
                             value={searchTerm}
-                            onChange={(event) => setSearchTerm(event.target.value)}
+                            onChange={(e) => setSearchTerm(e.target.value)}
                             placeholder="Name or admission number"
                         />
                     </label>
                 </section>
 
                 <div
-                    className={`transcripts-content${selectedStudent ? ' has-selection' : ''}`}
+                    className={`transcripts-content${
+                        selectedRecord ? ' has-selection' : ''
+                    }`}
                 >
                     <section className="transcripts-card transcripts-list">
                         <h2>
-                            Archived students <span>({filteredStudents.length})</span>
+                            Archived academic years{' '}
+                            <span>({filteredSummaries.length})</span>
                         </h2>
-                        {!filteredStudents.length ? (
+                        {!filteredSummaries.length ? (
                             <div className="transcripts-empty">
                                 <i className="fas fa-archive" aria-hidden="true"></i>
-                                <strong>No archived students found</strong>
+                                <strong>No archived years found</strong>
                                 <p>
-                                    Try another year or search term, or refresh the records.
+                                    Try another year or search term. Archived transcripts
+                                    appear here after each academic year closes.
                                 </p>
                             </div>
                         ) : (
@@ -313,33 +307,32 @@ export default function Transcripts() {
                                             <th>Admission No.</th>
                                             <th>Student</th>
                                             <th>Class</th>
+                                            <th>Year</th>
                                             <th></th>
                                         </tr>
                                     </thead>
                                     <tbody>
-                                        {filteredStudents.map((student) => (
+                                        {filteredSummaries.map((record) => (
                                             <tr
-                                                key={student.id}
+                                                key={record.id}
                                                 className={
-                                                    selectedStudent?.id === student.id
+                                                    selectedRecord?.id === record.id
                                                         ? 'selected'
                                                         : ''
                                                 }
                                             >
-                                                <td>
-                                                    {student.admissionNumber ||
-                                                        student.studentId ||
-                                                        '—'}
-                                                </td>
-                                                <td>{displayName(student)}</td>
-                                                <td>{student.class || student.level || '—'}</td>
+                                                <td>{record.admissionNumber || '—'}</td>
+                                                <td>{record.studentName}</td>
+                                                <td>{record.class || record.level || '—'}</td>
+                                                <td>{record.academicYear}</td>
                                                 <td>
                                                     <button
                                                         type="button"
                                                         className="transcripts-button view"
-                                                        onClick={() =>
-                                                            handleViewTranscript(student)
-                                                        }
+                                                        onClick={() => {
+                                                            setSelectedRecord(record);
+                                                            setNotice('');
+                                                        }}
                                                     >
                                                         View
                                                     </button>
@@ -352,24 +345,23 @@ export default function Transcripts() {
                         )}
                     </section>
 
-                    {selectedStudent && (
+                    {selectedRecord && (
                         <section className="transcripts-card transcripts-detail">
                             <header>
                                 <div>
                                     <h2>Official academic transcript</h2>
                                     <p>
-                                        {displayName(selectedStudent)} ·{' '}
-                                        {selectedStudent.admissionNumber ||
-                                            selectedStudent.studentId ||
-                                            '—'}
+                                        {selectedRecord.studentName} ·{' '}
+                                        {selectedRecord.admissionNumber || '—'} ·{' '}
+                                        {selectedRecord.class || selectedRecord.level || '—'} ·{' '}
+                                        {selectedRecord.academicYear}
                                     </p>
                                 </div>
                                 <button
                                     type="button"
                                     className="transcripts-close"
                                     onClick={() => {
-                                        setSelectedStudent(null);
-                                        setStudentScores([]);
+                                        setSelectedRecord(null);
                                         setNotice('');
                                     }}
                                     aria-label="Close transcript"
@@ -381,152 +373,122 @@ export default function Transcripts() {
                             <div className="transcripts-student-facts">
                                 <div>
                                     <span>Academic year</span>
-                                    <strong>
-                                        {selectedStudent.academicYear ||
-                                            selectedStudent.year ||
-                                            '—'}
-                                    </strong>
+                                    <strong>{selectedRecord.academicYear}</strong>
                                 </div>
                                 <div>
                                     <span>Class / level</span>
                                     <strong>
-                                        {[selectedStudent.class, selectedStudent.level]
+                                        {[selectedRecord.class, selectedRecord.level]
                                             .filter(Boolean)
                                             .join(' / ') || '—'}
                                     </strong>
                                 </div>
                                 <div>
                                     <span>Gender</span>
-                                    <strong>{selectedStudent.gender || '—'}</strong>
+                                    <strong>{selectedRecord.gender || '—'}</strong>
                                 </div>
                                 <div>
                                     <span>Archived</span>
                                     <strong>
-                                        {toDate(selectedStudent.archivedAt)?.toLocaleDateString() ||
+                                        {toDate(selectedRecord.archivedAt)?.toLocaleDateString() ||
                                             '—'}
                                     </strong>
                                 </div>
                             </div>
 
                             <h3>Academic results</h3>
-                            {loadingScores ? (
-                                <LoadingSpinner text="Loading academic results..." />
-                            ) : (
-                                <div className="transcripts-table-scroll">
-                                    <table>
-                                        <thead>
-                                            <tr>
-                                                <th>Year</th>
-                                                <th>Term</th>
-                                                <th>Assessment</th>
-                                                <th>Subject</th>
-                                                <th>Score</th>
-                                                <th>Grade</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody>
-                                            {studentScores.map((score) => (
-                                                <tr key={score.id}>
-                                                    <td>
-                                                        {score.year ||
-                                                            score.academicYear ||
-                                                            '—'}
-                                                    </td>
-                                                    <td>{score.term || '—'}</td>
-                                                    <td>
-                                                        {score.assessmentType ||
-                                                            score.assessment ||
-                                                            '—'}
-                                                    </td>
-                                                    <td>
-                                                        {score.subject ||
-                                                            score.subjectName ||
-                                                            '—'}
-                                                    </td>
-                                                    <td>
-                                                        {score.score ?? '—'}
-                                                        {score.outOf ? ` / ${score.outOf}` : ''}
-                                                    </td>
-                                                    <td>{score.grade || '—'}</td>
-                                                </tr>
-                                            ))}
-                                            {!studentScores.length && !loadingScores && (
-                                                <tr>
-                                                    <td
-                                                        colSpan="6"
-                                                        className="transcripts-no-results"
-                                                    >
-                                                        No scores found for this archived student.
-                                                    </td>
-                                                </tr>
-                                            )}
-                                        </tbody>
-                                    </table>
-                                </div>
-                            )}
-
-                            <h3>Promotion history</h3>
                             <div className="transcripts-table-scroll">
                                 <table>
                                     <thead>
                                         <tr>
-                                            <th>Year</th>
-                                            <th>Previous class</th>
-                                            <th>Promoted to</th>
-                                            <th>Date</th>
+                                            <th>Term</th>
+                                            <th>Assessment</th>
+                                            <th>Subject</th>
+                                            <th>Score</th>
+                                            <th>Grade</th>
                                         </tr>
                                     </thead>
                                     <tbody>
-                                        {(selectedStudent.historicalRecords ||
-                                            selectedStudent.history ||
-                                            [])
-                                            .filter((record) => record.type === 'promotion')
-                                            .map((record, index) => (
-                                                <tr
-                                                    key={`${
-                                                        record.year ||
-                                                        record.academicYear ||
-                                                        'promotion'
-                                                    }-${index}`}
-                                                >
-                                                    <td>
-                                                        {record.year ||
-                                                            record.academicYear ||
-                                                            '—'}
-                                                    </td>
-                                                    <td>
-                                                        {[record.fromLevel, record.fromClass]
-                                                            .filter(Boolean)
-                                                            .join(' / ') || '—'}
-                                                    </td>
-                                                    <td>
-                                                        {[record.toLevel, record.toClass]
-                                                            .filter(Boolean)
-                                                            .join(' / ') || '—'}
-                                                    </td>
-                                                    <td>
-                                                        {toDate(record.date)?.toLocaleDateString() ||
-                                                            '—'}
-                                                    </td>
-                                                </tr>
-                                            ))}
-                                        {!(
-                                            selectedStudent.historicalRecords ||
-                                            selectedStudent.history ||
-                                            []
-                                        ).some((record) => record.type === 'promotion') && (
+                                        {selectedRecord.scores.map((score) => (
+                                            <tr key={score.id}>
+                                                <td>{score.term || '—'}</td>
+                                                <td>
+                                                    {score.assessmentType ||
+                                                        score.assessment ||
+                                                        '—'}
+                                                </td>
+                                                <td>
+                                                    {score.subject ||
+                                                        score.subjectName ||
+                                                        '—'}
+                                                </td>
+                                                <td>
+                                                    {score.score ?? '—'}
+                                                    {score.outOf
+                                                        ? ` / ${score.outOf}`
+                                                        : ''}
+                                                </td>
+                                                <td>{score.grade || '—'}</td>
+                                            </tr>
+                                        ))}
+                                        {!selectedRecord.scores.length && (
                                             <tr>
                                                 <td
-                                                    colSpan="4"
+                                                    colSpan="5"
                                                     className="transcripts-no-results"
                                                 >
-                                                    No promotion history is recorded.
+                                                    No scores found in this archive.
                                                 </td>
                                             </tr>
                                         )}
                                     </tbody>
                                 </table>
                             </div>
+
+                            {selectedRecord.promotionHistory.length > 0 && (
+                                <>
+                                    <h3>Promotion history</h3>
+                                    <div className="transcripts-table-scroll">
+                                        <table>
+                                            <thead>
+                                                <tr>
+                                                    <th>Year</th>
+                                                    <th>Previous class</th>
+                                                    <th>Promoted to</th>
+                                                    <th>Date</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                {selectedRecord.promotionHistory
+                                                    .filter((r) => r.type === 'promotion')
+                                                    .map((r, idx) => (
+                                                        <tr key={idx}>
+                                                            <td>
+                                                                {r.year ||
+                                                                    r.academicYear ||
+                                                                    '—'}
+                                                            </td>
+                                                            <td>
+                                                                {[r.fromLevel, r.fromClass]
+                                                                    .filter(Boolean)
+                                                                    .join(' / ') || '—'}
+                                                            </td>
+                                                            <td>
+                                                                {[r.toLevel, r.toClass]
+                                                                    .filter(Boolean)
+                                                                    .join(' / ') || '—'}
+                                                            </td>
+                                                            <td>
+                                                                {toDate(r.date)?.toLocaleDateString() ||
+                                                                    '—'}
+                                                            </td>
+                                                        </tr>
+                                                    ))}
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </>
+                            )}
 
                             <div className="transcripts-actions">
                                 <button
@@ -540,11 +502,13 @@ export default function Transcripts() {
                                     type="button"
                                     className="transcripts-button primary"
                                     onClick={handleExport}
-                                    disabled={exporting || loadingScores}
+                                    disabled={exporting}
                                 >
                                     <i
                                         className={`fas ${
-                                            exporting ? 'fa-spinner fa-spin' : 'fa-file-pdf'
+                                            exporting
+                                                ? 'fa-spinner fa-spin'
+                                                : 'fa-file-pdf'
                                         }`}
                                         aria-hidden="true"
                                     ></i>
