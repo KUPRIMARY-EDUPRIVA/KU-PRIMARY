@@ -1,11 +1,9 @@
 // src/pages/Reports.jsx
+// src/pages/Reports.jsx
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useSchool } from '../context/SchoolContext';
-import { db } from '../firebase';
-import {
-    collection, query, where, getDocs, limit
-} from 'firebase/firestore';
+import { getSupabaseClient } from '../services/supabaseAuth';
 import Layout from '../components/Layout/Layout';
 import LoadingSpinner from '../components/Common/LoadingSpinner';
 import { LEVEL_DISPLAY_NAMES, getCBCGrade } from '../utils/constants';
@@ -30,6 +28,9 @@ const CHART_COLORS = ['var(--brand-primary)', 'var(--brand-primary)', 'var(--bra
 const TERMS = ['Term 1', 'Term 2', 'Term 3'];
 const currentYear = new Date().getFullYear();
 const YEARS = [currentYear, currentYear - 1, currentYear - 2];
+
+const SCORES_TABLE = 'edupriva_student_scores';
+const EXAMS_TABLE = 'edupriva_exams';
 
 // ---------- helpers ----------
 
