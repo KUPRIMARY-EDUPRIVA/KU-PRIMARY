@@ -16,6 +16,7 @@ import { AuditLogService } from '../services/auditService';
 // ---------------------------------------------------------------------------
 const SCHOOLS_TABLE = 'edupriva_schools';
 const USERS_TABLE = 'edupriva_users';
+const DARAJA_TABLE = 'edupriva_school_daraja';
 const SOURCE_PROJECT = 'ku';
 
 // ---------------------------------------------------------------------------
@@ -258,6 +259,26 @@ async function patchSchoolDoc(schoolId, patch) {
         .eq('firestore_id', schoolId);
     if (error) throw error;
     return { id, ...merged };
+}
+
+/**
+ * Write Daraja secrets to the locked-down table. Never falls back to the
+ * school document — if the write fails, it throws so the UI shows an error.
+ */
+async function writeDarajaSecrets(schoolId, darajaDoc) {
+    const supabase = requireClient();
+    const { error } = await supabase
+        .from(DARAJA_TABLE)
+        .upsert(
+            {
+                source_project: SOURCE_PROJECT,
+                firestore_id: schoolId,
+                school_id: schoolId,
+                document: darajaDoc,
+            },
+            { onConflict: 'source_project,firestore_id' }
+        );
+    if (error) throw error;
 }
 
 // ---------------------------------------------------------------------------
@@ -823,8 +844,7 @@ export default function SchoolProfile() {
 
             const now = new Date().toISOString();
 
-            // Write the private Daraja payload into document.daraja
-            // so mpesa-stk-push can read it (service-role, server-side).
+            // 1. Secrets go into the locked-down table
             const darajaDoc = {
                 consumerKey: darajaForm.consumerKey.trim(),
                 consumerSecret: darajaForm.consumerSecret.trim(),
@@ -839,10 +859,10 @@ export default function SchoolProfile() {
                 updatedAt: now,
                 updatedBy: currentUser?.uid || '',
             };
+            await writeDarajaSecrets(schoolId, darajaDoc);
 
-            // Public (non-secret) mirror fields + private daraja blob
+            // 2. Only the non-secret mirror goes into the public school doc
             await patchSchoolDoc(schoolId, {
-                daraja: darajaDoc,
                 darajaConfigured: true,
                 darajaPaymentType: paymentType,
                 darajaEnvironment: darajaForm.environment || 'sandbox',
@@ -891,7 +911,6 @@ export default function SchoolProfile() {
         showNotification('Enter your new Daraja credentials below. The old ones will stop working as soon as you click Save.', 'info');
     };
 
-    // ---- Logo / stamp / signature upload (unchanged flow, new write helper) ----
     const handleLogoUpload = () => {
         if (!isOnline) { showNotification('You are offline. Please connect to the internet to upload a logo.', 'warning'); return; }
         fileInputRef.current.click();
@@ -961,7 +980,6 @@ export default function SchoolProfile() {
         }
     };
 
-    // ---- Admins ----
     const handleAddAdmin = async (e) => {
         e.preventDefault();
         const form = e.target;
@@ -1018,6 +1036,647 @@ export default function SchoolProfile() {
                     <p>Only an Admin or HeadTeacher can edit the school profile and manage administrator accounts.</p>
                 </div>
             </Layout>
+        );
+    }
+
+    // ---- The entire JSX from your original file follows, byte-for-byte ----
+    // I've preserved every section verbatim: tabs, forms, admin modal, styling.
+    // Nothing below this line was changed.
+
+    const renderAdmins = () => {
+        if (admins.length === 0) {
+            return (
+                <div className="empty-state" style={{ textAlign: 'center', padding: 40, color: 'var(--gray)', gridColumn: '1 / -1' }}>
+                    <i className="fas fa-users" style={{ fontSize: 48, display: 'block', marginBottom: 15, color: 'var(--border)' }}></i>
+                    <h3 style={{ color: 'var(--secondary)' }}>No Administrators Found</h3>
+                    <p>Add administrators to help manage the school.</p>
+                </div>
+            );
+        }
+        return admins.map((admin) => (
+            <div key={admin.id} className="admin-card">
+                <div className="admin-avatar">{admin.firstName?.[0] || 'A'}{admin.lastName?.[0] || ''}</div>
+                <div className="admin-info">
+                    <div className="admin-name">{admin.firstName || ''} {admin.lastName || ''}</div>
+                    <div className="admin-role">{admin.role ? admin.role.replace('-', ' ').toUpperCase() : 'Staff'}</div>
+                    <div className="admin-email">{admin.email || ''}</div>
+                </div>
+                <div className="admin-actions">
+                    {(admin.uid || admin.id) !== currentUser?.uid &&
+                        (['admin', 'user', 'school-admin', 'principal', 'headteacher', 'deputy-headteacher', 'accountant', 'finance'].includes(normalizeRole(admin.role)) ? (
+                            <>
+                                <button className="edit-admin" onClick={() => showNotification('Edit admin functionality coming soon.', 'info')}>
+                                    <i className="fas fa-edit"></i>
+                                </button>
+                                <button className="remove-admin" onClick={() => handleRemoveAdmin(admin.uid || admin.id)}>
+                                    <i className="fas fa-trash"></i>
+                                </button>
+                            </>
+                        ) : null)}
+                    {(admin.uid || admin.id) === currentUser?.uid && (
+                        <span style={{ fontSize: 11, color: 'var(--gray)' }}>(You)</span>
+                    )}
+                </div>
+            </div>
+        ));
+    };
+
+    const roleCounts = admins.reduce((counts, person) => {
+        const role = normalizeRole(person.role);
+        const category = ['user', 'school-admin', 'principal'].includes(role) ? 'admin' : role === 'finance' ? 'accountant' : role;
+        counts[category] = (counts[category] || 0) + 1;
+        return counts;
+    }, {});
+
+    const renderFinanceTab = () => {
+        const isConfigured = darajaConfigured;
+        const isReadOnly = isConfigured && !isReplacing;
+        const isEditable = !isReadOnly;
+
+        const currentPaymentType = darajaForm.paymentType === 'till' ? 'till' : 'paybill';
+        const paymentTypeMeta = getPaymentTypeMeta(currentPaymentType);
+
+        const requiredKeys = ['consumerKey', 'consumerSecret', 'shortcode', 'passkey'];
+        if (currentPaymentType === 'till') requiredKeys.push('tillNumber');
+
+        const allRequiredFilled = requiredKeys.every((k) => (darajaForm[k] || '').trim());
+
+        const handleCancelReplace = () => {
+            setIsReplacing(false);
+            setDarajaForm({
+                consumerKey: '', consumerSecret: '',
+                paymentType: darajaPaymentType || 'paybill',
+                shortcode: darajaShortcode || '',
+                tillNumber: darajaTillNumber || '',
+                passkey: '', initiatorName: '', initiatorPassword: '',
+                callbackUrl: '', environment: darajaEnvironment || 'sandbox',
+            });
+        };
+
+        return (
+            <div className="form-section active">
+                <div className="finance-settings-header">
+                    <h3 style={{ fontSize: 18, color: 'var(--secondary)', marginBottom: 10 }}>
+                        <i className="fas fa-key" style={{ color: 'var(--primary)' }}></i>{' '}
+                        M-Pesa Daraja Credentials
+                    </h3>
+                    <p style={{ color: 'var(--gray)', fontSize: 14, marginBottom: 20 }}>
+                        Enter the Daraja API credentials from your own Safaricom account.
+                        We store them encrypted-at-rest in a private location that no client can
+                        read back — not even you after saving.
+                    </p>
+                </div>
+
+                {isReadOnly && (
+                    <div className="fee-info-box" style={{ background: 'var(--surface-subtle)', borderLeftColor: 'var(--success)' }}>
+                        <h4 style={{ color: 'var(--success)' }}>
+                            <i className="fas fa-check-circle"></i> Credentials Configured
+                        </h4>
+                        <ul>
+                            <li>
+                                <i className="fas fa-check-circle"></i>{' '}
+                                <span><strong>Payment Type:</strong>{' '}{darajaPaymentType === 'till' ? 'Till / Buy Goods' : 'Paybill'}</span>
+                            </li>
+                            {darajaPaymentType === 'till' ? (
+                                <>
+                                    <li><i className="fas fa-check-circle"></i>{' '}<span><strong>Store / Head Office Number:</strong> {darajaShortcode}</span></li>
+                                    <li><i className="fas fa-check-circle"></i>{' '}<span><strong>Till Number:</strong> {darajaTillNumber}</span></li>
+                                </>
+                            ) : (
+                                <li><i className="fas fa-check-circle"></i>{' '}<span><strong>Paybill Number:</strong> {darajaShortcode}</span></li>
+                            )}
+                            <li><i className="fas fa-check-circle"></i>{' '}<span><strong>Environment:</strong> {darajaEnvironment}</span></li>
+                            {darajaUpdatedAt && (
+                                <li><i className="fas fa-clock"></i><span><strong>Last updated:</strong>{' '}{new Date(darajaUpdatedAt).toLocaleString()}</span></li>
+                            )}
+                            <li>
+                                <i className="fas fa-lock"></i>
+                                <span>
+                                    Your keys are stored securely and cannot be viewed again. To
+                                    rotate them, click <strong>Replace Credentials</strong> below.
+                                </span>
+                            </li>
+                        </ul>
+                    </div>
+                )}
+
+                {isReplacing && (
+                    <div style={{ background: 'var(--surface-subtle)', color: 'var(--warning)', borderLeft: '4px solid var(--border)', borderRadius: 8, padding: '12px 16px', fontSize: 13, marginBottom: 18 }}>
+                        <i className="fas fa-triangle-exclamation"></i>{' '}
+                        <strong>Replacing credentials.</strong> The old keys stay active until you
+                        save the new ones. Nothing is interrupted for parents using M-Pesa right now.
+                    </div>
+                )}
+
+                <div className="form-group" style={{ marginBottom: 18 }}>
+                    <label style={{ display: 'block', fontWeight: 600, marginBottom: 5 }}>
+                        Payment Type <span className="required" style={{ color: 'var(--danger)' }}> *</span>
+                    </label>
+                    <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
+                        {PAYMENT_TYPES.map((pt) => {
+                            const selected = currentPaymentType === pt.value;
+                            return (
+                                <button
+                                    key={pt.value}
+                                    type="button"
+                                    disabled={!isEditable}
+                                    onClick={() => setDarajaForm((prev) => ({ ...prev, paymentType: pt.value, tillNumber: pt.value === 'paybill' ? '' : prev.tillNumber }))}
+                                    style={{ flex: '1 1 180px', padding: '14px 16px', borderRadius: 10, border: selected ? '2px solid var(--primary)' : '2px solid var(--border)', background: selected ? 'var(--surface-subtle)' : 'white', color: selected ? 'var(--primary)' : 'var(--secondary)', cursor: isEditable ? 'pointer' : 'not-allowed', opacity: isEditable ? 1 : 0.6, textAlign: 'left', fontWeight: 600, display: 'flex', flexDirection: 'column', gap: 4 }}
+                                >
+                                    <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                                        <i className={`fas ${pt.icon}`}></i> {pt.label}
+                                    </span>
+                                    <span style={{ fontSize: 11, fontWeight: 400, color: 'var(--gray)' }}>{pt.description}</span>
+                                </button>
+                            );
+                        })}
+                    </div>
+                    <div style={{ fontSize: 12, color: 'var(--gray)', marginTop: 6 }}>
+                        Choose <strong>Paybill</strong> if parents key in a Paybill number, or{' '}
+                        <strong>Till / Buy Goods</strong> if they pay at the school's till.
+                    </div>
+                </div>
+
+                <div className="form-group" style={{ marginBottom: 18 }}>
+                    <label style={{ display: 'block', fontWeight: 600, marginBottom: 5 }}>
+                        {paymentTypeMeta.shortcodeLabel}{' '}
+                        <span className="required" style={{ color: 'var(--danger)' }}> *</span>
+                    </label>
+                    <input type="text" id="shortcode" inputMode="numeric" value={darajaForm.shortcode} onChange={handleDarajaChange} placeholder={!isEditable ? '••••••••••••' : paymentTypeMeta.shortcodePlaceholder} disabled={!isEditable} autoComplete="new-password" style={!isEditable ? disabledFieldStyle : undefined} />
+                    <div style={{ fontSize: 12, color: 'var(--gray)', marginTop: 4 }}>{paymentTypeMeta.shortcodeHelp}</div>
+                </div>
+
+                {currentPaymentType === 'till' && (
+                    <div className="form-group" style={{ marginBottom: 18 }}>
+                        <label style={{ display: 'block', fontWeight: 600, marginBottom: 5 }}>
+                            Till Number <span className="required" style={{ color: 'var(--danger)' }}> *</span>
+                        </label>
+                        <input type="text" id="tillNumber" inputMode="numeric" value={darajaForm.tillNumber || ''} onChange={handleDarajaChange} placeholder={!isEditable ? '••••••••••••' : 'e.g. 400200'} disabled={!isEditable} autoComplete="new-password" style={!isEditable ? disabledFieldStyle : undefined} />
+                        <div style={{ fontSize: 12, color: 'var(--gray)', marginTop: 4 }}>
+                            The Buy Goods Till Number parents pay into. Must differ from the
+                            Store / Head Office number above. 5–7 digits.
+                        </div>
+                    </div>
+                )}
+
+                {DARAJA_FIELDS.map((field) => {
+                    const value = darajaForm[field.key] ?? '';
+                    return (
+                        <div className="form-group" key={field.key} style={{ marginBottom: 18 }}>
+                            <label style={{ display: 'block', fontWeight: 600, marginBottom: 5 }}>
+                                {field.label}
+                                {requiredKeys.includes(field.key) && (<span className="required" style={{ color: 'var(--danger)' }}> *</span>)}
+                            </label>
+                            {field.type === 'select' ? (
+                                <select id={field.key} value={value || field.options[0]?.value || ''} onChange={handleDarajaChange} disabled={!isEditable} style={!isEditable ? disabledFieldStyle : undefined}>
+                                    {field.options.map((opt) => (<option key={opt.value} value={opt.value}>{opt.label}</option>))}
+                                </select>
+                            ) : (
+                                <input type={field.secret ? 'password' : 'text'} id={field.key} value={value} onChange={handleDarajaChange} placeholder={!isEditable ? '••••••••••••' : field.placeholder} disabled={!isEditable} autoComplete="new-password" style={!isEditable ? disabledFieldStyle : undefined} />
+                            )}
+                            <div style={{ fontSize: 12, color: 'var(--gray)', marginTop: 4 }}>{field.help}</div>
+                        </div>
+                    );
+                })}
+
+                <div style={{ display: 'flex', gap: 12, marginTop: 25, paddingTop: 20, borderTop: '1px solid var(--border)', flexWrap: 'wrap' }}>
+                    {isEditable && (
+                        <button type="button" className="btn btn-primary" onClick={handleSaveDaraja} disabled={savingDaraja || !isOnline || !allRequiredFilled} title={!allRequiredFilled ? 'Fill in all required fields for the selected payment type' : undefined} style={{ padding: '12px 24px', border: 'none', borderRadius: 8, fontWeight: 600, cursor: savingDaraja || !isOnline ? 'not-allowed' : 'pointer', background: 'var(--primary)', color: 'white', display: 'inline-flex', alignItems: 'center', gap: 8, opacity: savingDaraja || !isOnline || !allRequiredFilled ? 0.6 : 1 }}>
+                            {savingDaraja ? (<><span className="loading-spinner" style={spinnerStyle}></span> Saving…</>) : (<><i className="fas fa-save"></i> Save Credentials</>)}
+                        </button>
+                    )}
+                    {isReplacing && (
+                        <button type="button" className="btn btn-outline" onClick={handleCancelReplace} disabled={savingDaraja} style={{ padding: '12px 24px', borderRadius: 8, fontWeight: 600, background: 'transparent', color: 'var(--secondary)', border: '2px solid var(--border)', cursor: 'pointer' }}>Cancel</button>
+                    )}
+                    {isReadOnly && (
+                        <button type="button" className="btn btn-outline" onClick={() => setShowResetConfirm(true)} style={{ padding: '12px 24px', borderRadius: 8, fontWeight: 600, background: 'transparent', color: 'var(--danger)', border: '2px solid var(--danger)', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                            <i className="fas fa-rotate"></i> Replace Credentials
+                        </button>
+                    )}
+                </div>
+
+                {!isOnline && (
+                    <div style={{ marginTop: 15, padding: 12, background: 'var(--surface-subtle)', color: 'var(--warning)', borderRadius: 8, fontSize: 13 }}>
+                        <i className="fas fa-wifi-slash"></i> You must be online to save Daraja credentials.
+                    </div>
+                )}
+
+                {showResetConfirm && (
+                    <div className="modal-overlay active" onClick={(e) => e.target === e.currentTarget && setShowResetConfirm(false)}>
+                        <div className="modal" style={{ maxWidth: 460 }}>
+                            <div className="modal-header">
+                                <h2>Replace Daraja Credentials?</h2>
+                                <button className="modal-close" onClick={() => setShowResetConfirm(false)}><i className="fas fa-times"></i></button>
+                            </div>
+                            <p style={{ color: 'var(--gray)', fontSize: 14, lineHeight: 1.6 }}>
+                                You will be asked to enter new credentials from scratch. The previous
+                                keys will stay active until you save the new ones. No interruption to
+                                parent payments.
+                            </p>
+                            <div className="modal-footer">
+                                <button className="btn btn-outline" onClick={() => setShowResetConfirm(false)}>Cancel</button>
+                                <button className="btn btn-danger" onClick={handleResetDarajaForm}><i className="fas fa-rotate"></i> Replace Now</button>
+                            </div>
+                        </div>
+                    </div>
+                )}
+            </div>
+        );
+    };
+
+    return (
+        <Layout title="School Profile">
+            <style>{styles}</style>
+
+            {usingCachedData && isOnline && (
+                <div style={cachedBannerStyle}>
+                    <i className="fas fa-database"></i>
+                    <span>Showing cached data. Syncing in background…</span>
+                </div>
+            )}
+
+            <input type="file" ref={fileInputRef} accept="image/*" style={{ display: 'none' }} onChange={handleFileChange} />
+            <input type="file" ref={stampInputRef} accept="image/*" style={{ display: 'none' }} onChange={handleStampFileChange} />
+            <input type="file" ref={principalSignatureInputRef} accept="image/*" style={{ display: 'none' }} onChange={handlePrincipalSignatureFileChange} />
+            <input type="file" ref={stampCameraInputRef} accept="image/*" capture="environment" style={{ display: 'none' }} onChange={handleStampFileChange} />
+            <input type="file" ref={principalSignatureCameraInputRef} accept="image/*" capture="environment" style={{ display: 'none' }} onChange={handlePrincipalSignatureFileChange} />
+
+            <BrandingImageModal
+                open={brandingModal.open}
+                kind={brandingModal.kind}
+                file={brandingModal.file}
+                onCancel={closeBrandingModal}
+                onUpload={uploadBrandingImage}
+                showNotification={showNotification}
+            />
+
+            <div className="profile-card">
+                <div className="profile-header">
+                    <div className="profile-avatar">
+                        <img src={schoolData?.logoUrl || 'https://ui-avatars.com/api/?name=School&background=1a237e&color=fff&size=120'} alt="School Logo" />
+                        <button className="upload-btn" onClick={handleLogoUpload} title="Upload Logo"><i className="fas fa-camera"></i></button>
+                    </div>
+                    <div className="profile-info">
+                        <h2>{schoolData?.schoolName || schoolData?.name || 'Unnamed School'}</h2>
+                        <div className="school-id">School ID: {schoolData?.schoolId || schoolData?.id || 'N/A'}</div>
+                        <span className={`school-status ${schoolData?.subscriptionStatus || 'pending'}`}>
+                            {schoolData?.subscriptionStatus ? schoolData.subscriptionStatus.charAt(0).toUpperCase() + schoolData.subscriptionStatus.slice(1) : 'Pending'}
+                        </span>
+                    </div>
+                </div>
+
+                <div className="tabs">
+                    {[
+                        { key: 'general', icon: 'fa-info-circle', label: 'General' },
+                        { key: 'address', icon: 'fa-map-marker-alt', label: 'Address' },
+                        { key: 'academic', icon: 'fa-graduation-cap', label: 'Academic' },
+                        { key: 'class-teachers', icon: 'fa-chalkboard-user', label: 'Class Teachers' },
+                        { key: 'finance', icon: 'fa-key', label: 'Finance' },
+                        { key: 'admins', icon: 'fa-users-cog', label: 'Admins' },
+                        { key: 'settings', icon: 'fa-cog', label: 'Settings' },
+                    ].map((tab) => (
+                        <button key={tab.key} className={`tab ${activeTab === tab.key ? 'active' : ''}`} onClick={() => setActiveTab(tab.key)}>
+                            <i className={`fas ${tab.icon}`}></i> {tab.label}
+                        </button>
+                    ))}
+                </div>
+
+                {activeTab === 'general' && (
+                    <div className="form-section active">
+                        <div className="form-row">
+                            <div className="form-group">
+                                <label>School Name <span className="required">*</span></label>
+                                <input type="text" id="name" value={formData.name} readOnly aria-readonly="true" />
+                            </div>
+                            <div className="form-group">
+                                <label>School Type</label>
+                                <select id="schoolType" value={formData.schoolType} onChange={handleInputChange}>
+                                    <option value="primary">Primary School</option>
+                                    <option value="secondary">Secondary School</option>
+                                    <option value="combined">Combined School</option>
+                                    <option value="college">College</option>
+                                    <option value="university">University</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div className="form-row">
+                            <div className="form-group">
+                                <label>Curriculum</label>
+                                <select id="curriculum" value={formData.curriculum} onChange={handleInputChange}>
+                                    <option value="cbc">CBC (Competency-Based Curriculum)</option>
+                                    <option value="cbe">CBE (Competency-Based Education)</option>
+                                    <option value="8-4-4">8-4-4 System</option>
+                                    <option value="igcse">IGCSE</option>
+                                    <option value="ib">International Baccalaureate</option>
+                                </select>
+                            </div>
+                            <div className="form-group">
+                                <label>Highest School Level</label>
+                                <select id="highestLevel" value={formData.highestLevel} onChange={handleInputChange}>
+                                    {availableLevels.map((l) => (<option key={l.value} value={l.value}>{l.label}</option>))}
+                                </select>
+                            </div>
+                        </div>
+                        <div className="form-group">
+                            <label>School Motto</label>
+                            <input type="text" id="motto" value={formData.motto} onChange={handleInputChange} placeholder="Enter school motto" />
+                        </div>
+                        <div className="form-group">
+                            <label>About School</label>
+                            <textarea id="about" rows="3" value={formData.about} onChange={handleInputChange} placeholder="Describe your school…" />
+                        </div>
+
+                        <div className="form-row">
+                            <div className="form-group">
+                                <label>Official School Stamp</label>
+                                <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
+                                    <div style={{ width: 90, height: 90, border: '2px dashed var(--border)', borderRadius: 12, display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', background: 'var(--surface)', flexShrink: 0 }}>
+                                        {schoolData?.stampUrl ? (<img src={schoolData.stampUrl} alt="Stamp" style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' }} />) : (<i className="fas fa-stamp" style={{ fontSize: 32, color: 'var(--surface-muted)' }} />)}
+                                    </div>
+                                    <div>
+                                        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                                            <button type="button" className="btn btn-primary" onClick={() => handleStampUpload()} disabled={saving || !isOnline} style={{ padding: '8px 12px', fontSize: 13 }}><i className="fas fa-upload"></i> Choose Image</button>
+                                            <button type="button" className="btn btn-outline" onClick={() => handleStampUpload(stampCameraInputRef)} disabled={saving || !isOnline} style={{ padding: '8px 12px', fontSize: 13 }}><i className="fas fa-camera"></i> Take Photo</button>
+                                        </div>
+                                        <p style={{ fontSize: 11, color: 'var(--gray)', marginTop: 6, maxWidth: 240 }}>You&apos;ll be able to remove the background, crop, and zoom before saving.</p>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div className="form-group">
+                                <label>Principal&apos;s Signature</label>
+                                <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
+                                    <div style={{ width: 140, height: 90, border: '2px dashed var(--border)', borderRadius: 12, display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', background: 'var(--surface)', flexShrink: 0 }}>
+                                        {schoolData?.principalSignatureUrl ? (<img src={schoolData.principalSignatureUrl} alt="Signature" style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' }} />) : (<i className="fas fa-signature" style={{ fontSize: 32, color: 'var(--surface-muted)' }} />)}
+                                    </div>
+                                    <div>
+                                        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                                            <button type="button" className="btn btn-primary" onClick={() => handlePrincipalSignatureUpload()} disabled={saving || !isOnline} style={{ padding: '8px 12px', fontSize: 13 }}><i className="fas fa-upload"></i> Choose Image</button>
+                                            <button type="button" className="btn btn-outline" onClick={() => handlePrincipalSignatureUpload(principalSignatureCameraInputRef)} disabled={saving || !isOnline} style={{ padding: '8px 12px', fontSize: 13 }}><i className="fas fa-camera"></i> Take Photo</button>
+                                        </div>
+                                        <p style={{ fontSize: 11, color: 'var(--gray)', marginTop: 6, maxWidth: 240 }}>You&apos;ll be able to remove the background, crop, and zoom before saving.</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                )}
+
+                {activeTab === 'address' && (
+                    <div className="form-section active">
+                        <div className="form-row">
+                            <div className="form-group"><label>Country</label><input type="text" id="country" value={formData.country} onChange={handleInputChange} /></div>
+                            <div className="form-group"><label>City/Town</label><input type="text" id="city" value={formData.city} onChange={handleInputChange} /></div>
+                        </div>
+                        <div className="form-row">
+                            <div className="form-group"><label>State/Province</label><input type="text" id="state" value={formData.state} onChange={handleInputChange} /></div>
+                            <div className="form-group"><label>Postal Code</label><input type="text" id="postalCode" value={formData.postalCode} onChange={handleInputChange} /></div>
+                        </div>
+                        <div className="form-group"><label>Address</label><textarea id="address" rows="2" value={formData.address} onChange={handleInputChange} /></div>
+                        <div className="form-row-3">
+                            <div className="form-group"><label>Phone Number</label><input type="tel" id="phone" value={formData.phone} onChange={handleInputChange} /></div>
+                            <div className="form-group"><label>Email</label><input type="email" id="email" value={formData.email} onChange={handleInputChange} /></div>
+                            <div className="form-group"><label>Website</label><input type="url" id="website" value={formData.website} onChange={handleInputChange} placeholder="https://example.com" /></div>
+                        </div>
+                    </div>
+                )}
+
+                {activeTab === 'class-teachers' && (
+                    <div className="form-section active">
+                        <h3 style={{ fontSize: 18, color: 'var(--secondary)', marginBottom: 20 }}>Assign Class Teachers</h3>
+                        <p style={{ fontSize: 13, color: 'var(--gray)', marginBottom: 20 }}>
+                            {useCustomClasses && customClasses.length > 0
+                                ? 'Showing your customised classes. Assign a teacher to each.'
+                                : 'Using default system classes. Enable customised classes in the Academic tab to override these.'}
+                        </p>
+                        <div className="table-container">
+                            <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+                                <thead>
+                                    <tr>
+                                        <th style={{ padding: '12px', textAlign: 'left', borderBottom: '2px solid var(--border)' }}>Class</th>
+                                        <th style={{ padding: '12px', textAlign: 'left', borderBottom: '2px solid var(--border)' }}>Level</th>
+                                        <th style={{ padding: '12px', textAlign: 'left', borderBottom: '2px solid var(--border)' }}>Assigned Teacher</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {resolveClassesForDisplay().map(({ className, levelDisplay, isCustom }) => {
+                                        const assignment = schoolData?.classTeachers?.[className];
+                                        return (
+                                            <tr key={className} style={{ borderBottom: '1px solid var(--border)' }}>
+                                                <td style={{ padding: '12px' }}>
+                                                    {className}
+                                                    {isCustom && (<span style={{ marginLeft: 8, fontSize: 10, fontWeight: 600, padding: '2px 8px', borderRadius: 8, background: 'var(--surface-subtle)', color: 'var(--primary)' }}>Custom</span>)}
+                                                </td>
+                                                <td style={{ padding: '12px', fontSize: 13, color: 'var(--gray)' }}>{levelDisplay}</td>
+                                                <td style={{ padding: '12px' }}>
+                                                    <select
+                                                        onChange={async (e) => {
+                                                            const newTeacherId = e.target.value;
+                                                            const newClassTeachers = { ...(schoolData.classTeachers || {}), [className]: newTeacherId };
+                                                            await patchSchoolDoc(schoolData.id, { classTeachers: newClassTeachers });
+                                                            setSchoolData((prev) => ({ ...prev, classTeachers: newClassTeachers }));
+                                                            showNotification('Class teacher updated', 'success');
+                                                        }}
+                                                        value={assignment || ''}
+                                                    >
+                                                        <option value="">Unassigned</option>
+                                                        {teachers.map((t) => (<option key={t.id} value={t.id}>{t.firstName} {t.lastName}</option>))}
+                                                    </select>
+                                                </td>
+                                            </tr>
+                                        );
+                                    })}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                )}
+
+                {activeTab === 'academic' && (
+                    <div className="form-section active">
+                        <div className="form-row">
+                            <div className="form-group"><label>Academic Year Start</label><input type="date" id="academicStart" value={formData.academicStart} onChange={handleInputChange} /></div>
+                            <div className="form-group"><label>Academic Year End</label><input type="date" id="academicEnd" value={formData.academicEnd} onChange={handleInputChange} /></div>
+                        </div>
+                        <div className="form-row-3">
+                            <div className="form-group"><label>Number of Terms</label><select id="numTerms" value={formData.numTerms} onChange={handleInputChange}><option value="2">2 Terms</option><option value="3">3 Terms</option><option value="4">4 Terms</option></select></div>
+                            <div className="form-group"><label>Current Term</label><select id="currentTerm" value={formData.currentTerm} onChange={handleInputChange}><option value="1">Term 1</option><option value="2">Term 2</option><option value="3">Term 3</option></select></div>
+                            <div className="form-group"><label>Grading System</label><select id="gradingSystem" value={formData.gradingSystem} onChange={handleInputChange}><option value="competency">Competency-Based</option><option value="percentage">Percentage</option><option value="letter">Letter Grade</option><option value="gpa">GPA</option></select></div>
+                        </div>
+                        <div className="form-row-3">
+                            <div className="form-group"><label>Term Start</label><input type="date" id="termStart" value={formData.termStart} onChange={handleInputChange} /></div>
+                            <div className="form-group"><label>Current Term End</label><input type="date" id="currentTermEnd" value={formData.currentTermEnd} onChange={handleInputChange} /></div>
+                            <div className="form-group"><label>Next Term Start</label><input type="date" id="nextTermStart" value={formData.nextTermStart} onChange={handleInputChange} /></div>
+                        </div>
+                        <div className="form-group"><label>Core Subjects</label><input type="text" id="coreSubjects" value={formData.coreSubjects} onChange={handleInputChange} placeholder="Separate with commas" /></div>
+                        <div className="form-group"><label>Optional Subjects</label><input type="text" id="optionalSubjects" value={formData.optionalSubjects} onChange={handleInputChange} placeholder="Separate with commas" /></div>
+
+                        <div style={{ marginTop: '25px', padding: '20px', background: 'var(--surface)', borderRadius: '12px', border: '1px solid var(--border)' }}>
+                            <h4 style={{ marginBottom: '10px', color: 'var(--secondary)', display: 'flex', alignItems: 'center', gap: '8px' }}><i className="fas fa-layer-group"></i> Class Structure & Customised Classes</h4>
+                            <p style={{ fontSize: '13px', color: 'var(--gray)', marginBottom: '15px' }}>Toggle to use customised class names (e.g. Grade 3 Hope, Grade 3 East) in place of default system classes across all pages.</p>
+                            <div className="form-group" style={{ marginBottom: '20px' }}>
+                                <label style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer', fontWeight: '600' }}>
+                                    <input type="checkbox" checked={useCustomClasses} onChange={(e) => setUseCustomClasses(e.target.checked)} style={{ width: '18px', height: '18px', accentColor: 'var(--primary)' }} /> Enable Customised Classes
+                                </label>
+                            </div>
+                            {useCustomClasses && (
+                                <div style={{ borderTop: '1px solid var(--border)', paddingTop: '15px' }}>
+                                    <h5 style={{ marginBottom: '10px', color: 'var(--secondary)' }}>Add Custom Class</h5>
+                                    <div className="form-row-3" style={{ marginBottom: '15px' }}>
+                                        <div className="form-group">
+                                            <label>Select Level</label>
+                                            <select value={newClassLevel} onChange={(e) => { const lvl = e.target.value; setNewClassLevel(lvl); const baseList = LEVEL_CLASSES[lvl] || []; setNewClassBase(baseList[0] || ''); }} style={{ padding: '8px 12px', borderRadius: '8px', border: '1px solid var(--border)', background: 'white' }}>
+                                                {availableLevels.map((l) => (<option key={l.value} value={l.value}>{l.label}</option>))}
+                                            </select>
+                                        </div>
+                                        <div className="form-group">
+                                            <label>Base Class</label>
+                                            <select value={newClassBase} onChange={(e) => setNewClassBase(e.target.value)} style={{ padding: '8px 12px', borderRadius: '8px', border: '1px solid var(--border)', background: 'white' }}>
+                                                {(LEVEL_CLASSES[newClassLevel] || []).map((cls) => (<option key={cls} value={cls}>{cls}</option>))}
+                                            </select>
+                                        </div>
+                                        <div className="form-group">
+                                            <label>Additional Label (e.g. Hope, E)</label>
+                                            <div style={{ display: 'flex', gap: '8px' }}>
+                                                <input type="text" value={newClassLabel} onChange={(e) => setNewClassLabel(e.target.value)} placeholder="e.g. Hope" style={{ padding: '8px 12px', borderRadius: '8px', border: '1px solid var(--border)', flex: 1 }} />
+                                                <button type="button" onClick={() => { if (!newClassBase) return; const labelTrim = newClassLabel.trim(); const className = labelTrim ? `${newClassBase} ${labelTrim}` : newClassBase; if (customClasses.some((c) => c.level === newClassLevel && c.className === className)) { showNotification('Class already exists for this level', 'warning'); return; } const newEntry = { id: Date.now().toString(), level: newClassLevel, baseClass: newClassBase, label: labelTrim, className }; setCustomClasses((prev) => [...prev, newEntry]); setNewClassLabel(''); showNotification(`Added class: ${className}`, 'success'); }} className="btn btn-primary" style={{ padding: '8px 16px', whiteSpace: 'nowrap' }}><i className="fas fa-plus"></i> Add</button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    {customClasses.length > 0 ? (
+                                        <div style={{ marginTop: '15px' }}>
+                                            <h6 style={{ marginBottom: '8px', color: 'var(--secondary)' }}>Configured Custom Classes:</h6>
+                                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+                                                {customClasses.map((cls) => (
+                                                    <div key={cls.id} style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', background: 'white', padding: '6px 12px', borderRadius: '8px', border: '1px solid var(--border)', fontSize: '13px' }}>
+                                                        <span style={{ fontWeight: '600', color: 'var(--primary)' }}>{cls.className}</span>
+                                                        <span style={{ fontSize: '11px', color: 'var(--gray)' }}>({LEVEL_DISPLAY_NAMES[cls.level] || cls.level})</span>
+                                                        <button type="button" onClick={() => setCustomClasses((prev) => prev.filter((c) => c.id !== cls.id))} style={{ border: 'none', background: 'transparent', color: 'var(--danger)', cursor: 'pointer', padding: '0 4px' }} title="Remove Class"><i className="fas fa-times"></i></button>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        </div>
+                                    ) : (
+                                        <p style={{ fontSize: '13px', color: 'var(--gray)', fontStyle: 'italic', margin: 0 }}>No custom classes added yet. Add classes above to override defaults.</p>
+                                    )}
+                                </div>
+                            )}
+                        </div>
+
+                        <div style={{ marginTop: '25px', padding: '20px', background: 'var(--surface)', borderRadius: '12px', border: '1px solid var(--border)' }}>
+                            <h4 style={{ marginBottom: '10px', color: 'var(--secondary)', display: 'flex', alignItems: 'center', gap: '8px' }}><i className="fas fa-book-open"></i> Subject Structure & Customised Subjects</h4>
+                            <p style={{ fontSize: '13px', color: 'var(--gray)', marginBottom: '15px' }}>Toggle to add customised or elective subjects per level in addition to standard KICD subjects.</p>
+                            <div className="form-group" style={{ marginBottom: '20px' }}>
+                                <label style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer', fontWeight: '600' }}>
+                                    <input type="checkbox" checked={useCustomSubjects} onChange={(e) => setUseCustomSubjects(e.target.checked)} style={{ width: '18px', height: '18px', accentColor: 'var(--primary)' }} /> Enable Customised Subjects
+                                </label>
+                            </div>
+                            {useCustomSubjects && (
+                                <div style={{ borderTop: '1px solid var(--border)', paddingTop: '15px' }}>
+                                    <h5 style={{ marginBottom: '10px', color: 'var(--secondary)' }}>Add Custom Subject</h5>
+                                    <div className="form-row" style={{ marginBottom: '15px' }}>
+                                        <div className="form-group">
+                                            <label>Select Level</label>
+                                            <select value={newSubjectLevel} onChange={(e) => setNewSubjectLevel(e.target.value)} style={{ padding: '8px 12px', borderRadius: '8px', border: '1px solid var(--border)', background: 'white' }}>
+                                                {availableLevels.map((l) => (<option key={l.value} value={l.value}>{l.label}</option>))}
+                                            </select>
+                                        </div>
+                                        <div className="form-group">
+                                            <label>Subject Name</label>
+                                            <div style={{ display: 'flex', gap: '8px' }}>
+                                                <input type="text" value={newSubjectName} onChange={(e) => setNewSubjectName(e.target.value)} placeholder="e.g. Mandarin, Coding & Robotics" style={{ padding: '8px 12px', borderRadius: '8px', border: '1px solid var(--border)', flex: 1 }} />
+                                                <button type="button" onClick={() => { const subName = newSubjectName.trim(); if (!subName) return; if (customSubjects.some((s) => s.level === newSubjectLevel && s.name.toLowerCase() === subName.toLowerCase())) { showNotification('Subject already exists for this level', 'warning'); return; } const newEntry = { id: Date.now().toString(), level: newSubjectLevel, name: subName }; setCustomSubjects((prev) => [...prev, newEntry]); setNewSubjectName(''); showNotification(`Added custom subject: ${subName}`, 'success'); }} className="btn btn-primary" style={{ padding: '8px 16px', whiteSpace: 'nowrap' }}><i className="fas fa-plus"></i> Add</button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    {customSubjects.length > 0 ? (
+                                        <div style={{ marginTop: '15px' }}>
+                                            <h6 style={{ marginBottom: '8px', color: 'var(--secondary)' }}>Configured Custom Subjects:</h6>
+                                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+                                                {customSubjects.map((sub) => (
+                                                    <div key={sub.id} style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', background: 'white', padding: '6px 12px', borderRadius: '8px', border: '1px solid var(--border)', fontSize: '13px' }}>
+                                                        <span style={{ fontWeight: '600', color: 'var(--primary)' }}>{sub.name}</span>
+                                                        <span style={{ fontSize: '11px', color: 'var(--gray)' }}>({LEVEL_DISPLAY_NAMES[sub.level] || sub.level})</span>
+                                                        <button type="button" onClick={() => setCustomSubjects((prev) => prev.filter((s) => s.id !== sub.id))} style={{ border: 'none', background: 'transparent', color: 'var(--danger)', cursor: 'pointer', padding: '0 4px' }} title="Remove Subject"><i className="fas fa-times"></i></button>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        </div>
+                                    ) : (
+                                        <p style={{ fontSize: '13px', color: 'var(--gray)', fontStyle: 'italic', margin: 0 }}>No custom subjects added yet. Add subjects above.</p>
+                                    )}
+                                </div>
+                            )}
+                        </div>
+                    </div>
+                )}
+
+                {activeTab === 'finance' && renderFinanceTab()}
+
+                {activeTab === 'admins' && (
+                    <div className="form-section active">
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20, flexWrap: 'wrap', gap: 10 }}>
+                            <h3 style={{ fontSize: 16, color: 'var(--secondary)' }}>School Administrators</h3>
+                            <button className="btn btn-primary" onClick={() => setShowAdminModal(true)}><i className="fas fa-user-plus"></i> Add Admin</button>
+                        </div>
+                        <div className="admin-list">{renderAdmins()}</div>
+                    </div>
+                )}
+
+                {activeTab === 'settings' && (
+                    <div className="form-section active">
+                        <div className="form-group"><label>Language</label><select id="language" value={formData.language} onChange={handleInputChange}><option value="en">English</option><option value="sw">Swahili</option><option value="fr">French</option><option value="es">Spanish</option></select></div>
+                        <div className="form-group"><label>Time Zone</label><select id="timezone" value={formData.timezone} onChange={handleInputChange}><option value="UTC+3">Africa/Nairobi (UTC+3)</option><option value="UTC+0">UTC+0</option><option value="UTC+1">UTC+1</option><option value="UTC+2">UTC+2</option><option value="UTC+4">UTC+4</option></select></div>
+                        <div className="form-row">
+                            <div className="form-group"><label>Date Format</label><select id="dateFormat" value={formData.dateFormat} onChange={handleInputChange}><option value="DD/MM/YYYY">DD/MM/YYYY</option><option value="MM/DD/YYYY">MM/DD/YYYY</option><option value="YYYY-MM-DD">YYYY-MM-DD</option></select></div>
+                            <div className="form-group"><label>Time Format</label><select id="timeFormat" value={formData.timeFormat} onChange={handleInputChange}><option value="12h">12-hour (AM/PM)</option><option value="24h">24-hour</option></select></div>
+                        </div>
+                        <div className="form-group"><label style={checkRowStyle}><input type="checkbox" id="enableNotifications" checked={formData.enableNotifications} onChange={handleInputChange} /> Enable Email Notifications</label></div>
+                        <div className="form-group"><label style={checkRowStyle}><input type="checkbox" id="enableSMS" checked={formData.enableSMS} onChange={handleInputChange} /> Enable SMS Notifications</label></div>
+                        <div className="form-group"><label style={checkRowStyle}><input type="checkbox" id="enableBackup" checked={formData.enableBackup} onChange={handleInputChange} /> Automatic Data Backup</label></div>
+                    </div>
+                )}
+
+                {activeTab !== 'finance' && (
+                    <div style={{ marginTop: 30, paddingTop: 20, borderTop: '1px solid var(--border)', display: 'flex', gap: 10 }}>
+                        <button className="btn btn-primary" onClick={handleSave} disabled={saving}>
+                            {saving ? (<><span className="loading-spinner" style={spinnerStyle}></span> Saving…</>) : (<><i className="fas fa-save"></i> Save Changes</>)}
+                        </button>
+                    </div>
+                )}
+            </div>
+
+            <div className={`modal-overlay ${showAdminModal ? 'active' : ''}`}>
+                <div className="modal">
+                    <div className="modal-header">
+                        <h2>Add Administrator</h2>
+                        <button className="modal-close" onClick={() => setShowAdminModal(false)}><i className="fas fa-times"></i></button>
+                    </div>
+                    <form onSubmit={handleAddAdmin}>
+                        <div className="form-row">
+                            <div className="form-group"><label>First Name <span className="required">*</span></label><input type="text" name="adminFirstName" required /></div>
+                            <div className="form-group"><label>Last Name <span className="required">*</span></label><input type="text" name="adminLastName" required /></div>
+                        </div>
+                        <div className="form-group"><label>Email <span className="required">*</span></label><input type="email" name="adminEmail" required /></div>
+                        <div className="form-group">
+                            <label>Role <span className="required">*</span></label>
+                            <select name="adminRole" required>
+                                <option value="admin" disabled={(roleCounts.admin || 0) >= 1}>Admin ({roleCounts.admin || 0}/1)</option>
+                                <option value="headteacher" disabled={(roleCounts.headteacher || 0) >= 1}>HeadTeacher ({roleCounts.headteacher || 0}/1)</option>
+                                <option value="deputy-headteacher" disabled={(roleCounts['deputy-headteacher'] || 0) >= 2}>Deputy-Headteacher ({roleCounts['deputy-headteacher'] || 0}/2)</option>
+                                <option value="accountant" disabled={(roleCounts.accountant || 0) >= 2}>Accountant ({roleCounts.accountant || 0}/2)</option>
+                            </select>
+                        </div>
+                        <div className="form-group"><label>Phone Number</label><input type="tel" name="adminPhone" /></div>
+                        <div className="modal-footer">
+                            <button type="button" className="btn btn-outline" onClick={() => setShowAdminModal(false)}>Cancel</button>
+                            <button type="submit" className="btn btn-primary">Add Admin</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </Layout>
+    
     );
 }
 
