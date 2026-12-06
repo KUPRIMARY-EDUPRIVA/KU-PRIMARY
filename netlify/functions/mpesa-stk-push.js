@@ -19,6 +19,7 @@ const TRANSACTION_TYPE = {
 };
 
 const SOURCE_PROJECT = 'ku';
+const DARAJA_TABLE = 'edupriva_school_daraja';
 
 /* ============================================================
    Supabase admin client
@@ -71,6 +72,39 @@ async function readInvoice(supabase, invoiceId) {
     .maybeSingle();
   if (error) throw error;
   return data ? { id: data.firestore_id, ...(data.document || {}) } : null;
+}
+
+/**
+ * Load the school's Daraja credentials.
+ *
+ * Prefers the locked-down `edupriva_school_daraja` table (service-role only,
+ * never readable by clients). Falls back to `school.document.daraja` during
+ * the migration window — once every school has been moved to the new table,
+ * the fallback can be deleted.
+ */
+async function readDarajaConfig(supabase, schoolId, school) {
+  const { data, error } = await supabase
+    .from(DARAJA_TABLE)
+    .select('document')
+    .eq('firestore_id', schoolId)
+    .maybeSingle();
+  if (error) {
+    console.warn('[mpesa-stk-push] Daraja table read failed:', error.message);
+  }
+  if (data?.document) return data.document;
+
+  // Fallback: legacy in-document blob
+  if (school && school.daraja) {
+    console.warn(
+      '[mpesa-stk-push] Using legacy school.document.daraja — migrate to',
+      DARAJA_TABLE,
+      'for school',
+      schoolId
+    );
+    return school.daraja;
+  }
+
+  return {};
 }
 
 /* ============================================================
@@ -164,8 +198,6 @@ async function handler(event) {
     });
   }
 
-  // TENANT ISOLATION: school-bound roles must match the target school.
-  // Platform admins may act on any existing school, but that school must be real.
   if (!isPlatformAdmin && actor.schoolId !== schoolId) {
     return json(403, {
       success: false,
@@ -207,7 +239,7 @@ async function handler(event) {
       student.name ||
       '';
 
-    /* ---------- 2. Verify the school + its Daraja config ---------- */
+    /* ---------- 2. Verify the school ---------- */
     const school = await readSchool(supabase, schoolId);
     if (!school) {
       return json(404, { success: false, message: 'School not found.' });
@@ -227,10 +259,9 @@ async function handler(event) {
     }
 
     /* ---------- 4. Daraja credentials ---------- */
-    // Migration note: previously stored in Firestore subcollection
-    // schools/{id}/private/daraja. Now stored inside
-    // edupriva_schools.document.daraja = { consumerKey, consumerSecret, shortcode, ... }
-    const daraja = school.daraja || {};
+    // Read from the locked-down table first; fall back to the legacy
+    // school.document.daraja blob during migration.
+    const daraja = await readDarajaConfig(supabase, schoolId, school);
 
     const consumerKey = daraja.consumerKey || process.env.MPESA_CONSUMER_KEY;
     const consumerSecret =
