@@ -17,6 +17,8 @@ const MANAGED_ADMIN_ROLES = new Set([
     'headteacher', 'deputy-headteacher', 'accountant', 'finance',
 ]);
 
+const SOFT_DELETE_DAYS = 30;
+
 // ─────────────────────────────────────────────────────────────
 // Helpers
 // ─────────────────────────────────────────────────────────────
@@ -31,7 +33,6 @@ function flattenUserRow(row) {
     return {
         id: row.firestore_id,
         ...doc,
-        // uid and id are the same thing post-migration; keep both for callers
         uid: doc.uid || row.firestore_id,
     };
 }
@@ -61,6 +62,7 @@ export default function PlatformUsers() {
     const [users, setUsers] = useState([]);
     const [loading, setLoading] = useState(true);
     const [searchTerm, setSearchTerm] = useState('');
+    const [showDeleted, setShowDeleted] = useState(false);
 
     useEffect(() => {
         loadUsers();
@@ -68,7 +70,7 @@ export default function PlatformUsers() {
     }, []);
 
     // ─────────────────────────────────────────────────────────
-    // Load all users across every school
+    // Load all users (active by default)
     // ─────────────────────────────────────────────────────────
     const loadUsers = async () => {
         setLoading(true);
@@ -139,9 +141,13 @@ export default function PlatformUsers() {
     };
 
     // ─────────────────────────────────────────────────────────
-    // Delete a user
-    //   - Managed admin roles → request deletion, owner approves
-    //   - Everything else     → direct document delete
+    // Soft-delete a user
+    //   - Managed admin roles → request deletion via Netlify
+    //   - Everything else     → mark document as deleted
+    //
+    // The row stays in edupriva_users with status='deleted' until the
+    // nightly sweep (30-day delay) hard-deletes both the row and the
+    // Supabase Auth account.
     // ─────────────────────────────────────────────────────────
     const handleDeleteUser = async (userId) => {
         const target = users.find((user) => user.id === userId);
@@ -150,7 +156,7 @@ export default function PlatformUsers() {
         const isManagedAdmin = MANAGED_ADMIN_ROLES.has(normalizeRole(target.role));
         const confirmation = isManagedAdmin
             ? 'This will request deletion of the administrator account. The account owner must approve before their sign-in credentials and school record are deleted. Continue?'
-            : 'Are you sure you want to delete this user?';
+            : `Mark this user for deletion?\n\nThey will be hidden from the platform immediately. Their account and all data will be permanently removed after ${SOFT_DELETE_DAYS} days. You can restore them any time before then.`;
 
         if (!window.confirm(confirmation)) return;
 
@@ -161,25 +167,94 @@ export default function PlatformUsers() {
                 return;
             }
 
+            // Non-managed users: soft delete via document patch
             const supabase = requireClient();
-            const { error } = await supabase
-                .from(USERS_TABLE)
-                .delete()
-                .eq('firestore_id', userId);
-            if (error) throw error;
 
-            setUsers(users.filter((u) => u.id !== userId));
-            alert('User deleted successfully!');
+            const { data: existing, error: readErr } = await supabase
+                .from(USERS_TABLE)
+                .select('document')
+                .eq('firestore_id', userId)
+                .maybeSingle();
+            if (readErr) throw readErr;
+            if (!existing) throw new Error('User not found.');
+
+            const merged = {
+                ...(existing.document || {}),
+                status: 'deleted',
+                deletedAt: new Date().toISOString(),
+                deletedBy: currentUser?.uid || null,
+                updatedAt: new Date().toISOString(),
+            };
+
+            const { error: updErr } = await supabase
+                .from(USERS_TABLE)
+                .update({ document: merged })
+                .eq('firestore_id', userId);
+            if (updErr) throw updErr;
+
+            setUsers(users.map((u) => (u.id === userId ? { ...u, status: 'deleted', deletedAt: merged.deletedAt } : u)));
+            alert(`User marked for deletion. Data will be removed after ${SOFT_DELETE_DAYS} days.`);
         } catch (error) {
             console.error('Error deleting user:', error);
             alert('Failed to delete user: ' + error.message);
         }
     };
 
-    const filteredUsers = users.filter((user) =>
+    // ─────────────────────────────────────────────────────────
+    // Restore a soft-deleted user
+    // ─────────────────────────────────────────────────────────
+    const handleRestoreUser = async (userId) => {
+        if (!window.confirm('Restore this user account?')) return;
+
+        try {
+            const supabase = requireClient();
+
+            const { data: existing, error: readErr } = await supabase
+                .from(USERS_TABLE)
+                .select('document')
+                .eq('firestore_id', userId)
+                .maybeSingle();
+            if (readErr) throw readErr;
+            if (!existing) throw new Error('User not found.');
+
+            const merged = {
+                ...(existing.document || {}),
+                status: 'active',
+                deletedAt: null,
+                deletedBy: null,
+                updatedAt: new Date().toISOString(),
+            };
+
+            const { error: updErr } = await supabase
+                .from(USERS_TABLE)
+                .update({ document: merged })
+                .eq('firestore_id', userId);
+            if (updErr) throw updErr;
+
+            setUsers(users.map((u) => (u.id === userId ? { ...u, status: 'active', deletedAt: null } : u)));
+            alert('User restored successfully.');
+        } catch (error) {
+            console.error('Error restoring user:', error);
+            alert('Failed to restore user: ' + error.message);
+        }
+    };
+
+    // ─────────────────────────────────────────────────────────
+    // Filtered + sorted view
+    // ─────────────────────────────────────────────────────────
+    const visibleUsers = users.filter((user) => {
+        const isDeleted = user.status === 'deleted';
+        if (showDeleted && !isDeleted) return false;
+        if (!showDeleted && isDeleted) return false;
+        return true;
+    });
+
+    const filteredUsers = visibleUsers.filter((user) =>
         (user.fullName || user.firstName || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
         (user.email || '').toLowerCase().includes(searchTerm.toLowerCase())
     );
+
+    const deletedCount = users.filter((u) => u.status === 'deleted').length;
 
     if (loading) {
         return <LoadingSpinner fullScreen text="Loading users..." />;
@@ -201,19 +276,38 @@ export default function PlatformUsers() {
                     <h2 style={{ color: 'var(--secondary)' }}>
                         <i className="fas fa-users-cog"></i> Platform Users
                     </h2>
-                    <input
-                        type="text"
-                        placeholder="Search users..."
-                        value={searchTerm}
-                        onChange={(e) => setSearchTerm(e.target.value)}
-                        style={{
-                            padding: '10px 15px',
-                            border: '2px solid var(--border)',
-                            borderRadius: '8px',
-                            fontSize: '14px',
-                            minWidth: '250px',
-                        }}
-                    />
+                    <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+                        <button
+                            type="button"
+                            onClick={() => setShowDeleted((v) => !v)}
+                            style={{
+                                padding: '8px 14px',
+                                borderRadius: 8,
+                                fontWeight: 600,
+                                fontSize: 13,
+                                background: showDeleted ? 'var(--danger)' : 'transparent',
+                                color: showDeleted ? 'white' : 'var(--secondary)',
+                                border: '2px solid var(--border)',
+                                cursor: 'pointer',
+                            }}
+                        >
+                            <i className={`fas ${showDeleted ? 'fa-undo' : 'fa-trash'}`}></i>{' '}
+                            {showDeleted ? 'Back to active users' : `View deleted (${deletedCount})`}
+                        </button>
+                        <input
+                            type="text"
+                            placeholder="Search users..."
+                            value={searchTerm}
+                            onChange={(e) => setSearchTerm(e.target.value)}
+                            style={{
+                                padding: '10px 15px',
+                                border: '2px solid var(--border)',
+                                borderRadius: '8px',
+                                fontSize: '14px',
+                                minWidth: '250px',
+                            }}
+                        />
+                    </div>
                 </div>
 
                 <div
@@ -240,81 +334,112 @@ export default function PlatformUsers() {
                                     <tr>
                                         <td colSpan="5" style={{ textAlign: 'center', padding: '40px', color: 'var(--gray)' }}>
                                             <i className="fas fa-users" style={{ fontSize: '48px', display: 'block', marginBottom: '15px', color: 'var(--border)' }}></i>
-                                            No users found
+                                            {showDeleted ? 'No deleted users' : 'No users found'}
                                         </td>
                                     </tr>
                                 ) : (
-                                    filteredUsers.map((user) => (
-                                        <tr key={user.id} style={{ borderBottom: '1px solid var(--border)' }}>
-                                            <td style={{ padding: '12px 20px' }}>
-                                                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                                                    <div
+                                    filteredUsers.map((user) => {
+                                        const isDeleted = user.status === 'deleted';
+                                        return (
+                                            <tr key={user.id} style={{ borderBottom: '1px solid var(--border)', opacity: isDeleted ? 0.7 : 1 }}>
+                                                <td style={{ padding: '12px 20px' }}>
+                                                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                                                        <div
+                                                            style={{
+                                                                width: '35px',
+                                                                height: '35px',
+                                                                borderRadius: '50%',
+                                                                background: isDeleted ? 'var(--gray)' : 'var(--primary)',
+                                                                color: 'white',
+                                                                display: 'flex',
+                                                                alignItems: 'center',
+                                                                justifyContent: 'center',
+                                                                fontWeight: '600',
+                                                                fontSize: '14px',
+                                                            }}
+                                                        >
+                                                            {(user.fullName || user.firstName || 'U')[0].toUpperCase()}
+                                                        </div>
+                                                        <span style={{ fontWeight: '500' }}>
+                                                            {user.fullName || user.firstName || 'Unknown'}
+                                                            {isDeleted && (
+                                                                <span style={{ marginLeft: 8, fontSize: 11, color: 'var(--danger)', fontWeight: 700 }}>
+                                                                    (deleted)
+                                                                </span>
+                                                            )}
+                                                        </span>
+                                                    </div>
+                                                </td>
+                                                <td style={{ padding: '12px 20px', color: 'var(--gray)' }}>
+                                                    {user.email || 'N/A'}
+                                                </td>
+                                                <td style={{ padding: '12px 20px' }}>
+                                                    <select
+                                                        value={user.role || 'user'}
+                                                        onChange={(e) => handleRoleChange(user.id, e.target.value)}
+                                                        disabled={isDeleted}
                                                         style={{
-                                                            width: '35px',
-                                                            height: '35px',
-                                                            borderRadius: '50%',
-                                                            background: 'var(--primary)',
-                                                            color: 'white',
-                                                            display: 'flex',
-                                                            alignItems: 'center',
-                                                            justifyContent: 'center',
-                                                            fontWeight: '600',
-                                                            fontSize: '14px',
+                                                            padding: '4px 10px',
+                                                            border: '2px solid var(--border)',
+                                                            borderRadius: '6px',
+                                                            fontSize: '12px',
+                                                            background: 'white',
+                                                            opacity: isDeleted ? 0.5 : 1,
+                                                            cursor: isDeleted ? 'not-allowed' : 'pointer',
                                                         }}
                                                     >
-                                                        {(user.fullName || user.firstName || 'U')[0].toUpperCase()}
-                                                    </div>
-                                                    <span style={{ fontWeight: '500' }}>
-                                                        {user.fullName || user.firstName || 'Unknown'}
-                                                    </span>
-                                                </div>
-                                            </td>
-                                            <td style={{ padding: '12px 20px', color: 'var(--gray)' }}>
-                                                {user.email || 'N/A'}
-                                            </td>
-                                            <td style={{ padding: '12px 20px' }}>
-                                                <select
-                                                    value={user.role || 'user'}
-                                                    onChange={(e) => handleRoleChange(user.id, e.target.value)}
-                                                    style={{
-                                                        padding: '4px 10px',
-                                                        border: '2px solid var(--border)',
-                                                        borderRadius: '6px',
-                                                        fontSize: '12px',
-                                                        background: 'white',
-                                                    }}
-                                                >
-                                                    <option value="user">User</option>
-                                                    <option value="admin">Admin</option>
-                                                    <option value="teacher">Teacher</option>
-                                                    <option value="student">Student</option>
-                                                    <option value="super-admin">Super Admin</option>
-                                                </select>
-                                            </td>
-                                            <td style={{ padding: '12px 20px', fontSize: '13px', color: 'var(--gray)' }}>
-                                                {user.schoolId || user.school_id || 'N/A'}
-                                            </td>
-                                            <td style={{ padding: '12px 20px', textAlign: 'center' }}>
-                                                <button
-                                                    onClick={() => handleDeleteUser(user.id)}
-                                                    style={{
-                                                        padding: '5px 12px',
-                                                        background: 'var(--danger)',
-                                                        color: 'white',
-                                                        border: 'none',
-                                                        borderRadius: '6px',
-                                                        cursor: 'pointer',
-                                                        fontSize: '12px',
-                                                        transition: 'all 0.3s',
-                                                    }}
-                                                    onMouseEnter={(e) => (e.currentTarget.style.opacity = '0.8')}
-                                                    onMouseLeave={(e) => (e.currentTarget.style.opacity = '1')}
-                                                >
-                                                    <i className="fas fa-trash"></i> Delete
-                                                </button>
-                                            </td>
-                                        </tr>
-                                    ))
+                                                        <option value="user">User</option>
+                                                        <option value="admin">Admin</option>
+                                                        <option value="teacher">Teacher</option>
+                                                        <option value="student">Student</option>
+                                                        <option value="super-admin">Super Admin</option>
+                                                    </select>
+                                                </td>
+                                                <td style={{ padding: '12px 20px', fontSize: '13px', color: 'var(--gray)' }}>
+                                                    {user.schoolId || user.school_id || 'N/A'}
+                                                </td>
+                                                <td style={{ padding: '12px 20px', textAlign: 'center' }}>
+                                                    {isDeleted ? (
+                                                        <button
+                                                            onClick={() => handleRestoreUser(user.id)}
+                                                            style={{
+                                                                padding: '5px 12px',
+                                                                background: 'var(--success)',
+                                                                color: 'white',
+                                                                border: 'none',
+                                                                borderRadius: '6px',
+                                                                cursor: 'pointer',
+                                                                fontSize: '12px',
+                                                                transition: 'all 0.3s',
+                                                            }}
+                                                            onMouseEnter={(e) => (e.currentTarget.style.opacity = '0.8')}
+                                                            onMouseLeave={(e) => (e.currentTarget.style.opacity = '1')}
+                                                        >
+                                                            <i className="fas fa-undo"></i> Restore
+                                                        </button>
+                                                    ) : (
+                                                        <button
+                                                            onClick={() => handleDeleteUser(user.id)}
+                                                            style={{
+                                                                padding: '5px 12px',
+                                                                background: 'var(--danger)',
+                                                                color: 'white',
+                                                                border: 'none',
+                                                                borderRadius: '6px',
+                                                                cursor: 'pointer',
+                                                                fontSize: '12px',
+                                                                transition: 'all 0.3s',
+                                                            }}
+                                                            onMouseEnter={(e) => (e.currentTarget.style.opacity = '0.8')}
+                                                            onMouseLeave={(e) => (e.currentTarget.style.opacity = '1')}
+                                                        >
+                                                            <i className="fas fa-trash"></i> Delete
+                                                        </button>
+                                                    )}
+                                                </td>
+                                            </tr>
+                                        );
+                                    })
                                 )}
                             </tbody>
                         </table>
