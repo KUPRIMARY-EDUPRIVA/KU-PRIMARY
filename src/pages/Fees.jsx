@@ -6,8 +6,7 @@ import { useSchool } from '../context/SchoolContext';
 import { useSync } from '../context/SyncContext';
 import { useFee } from '../context/FeeContext';
 import { normalizeRole, isSchoolAdminRole } from '../utils/roles';
-import { db } from '../firebase';
-import { doc, updateDoc, collection, query, where, getDocs, limit } from 'firebase/firestore';
+import { getSupabaseClient } from '../services/supabaseAuth';
 import Layout from '../components/Layout/Layout';
 import LoadingSpinner from '../components/Common/LoadingSpinner';
 import ReceiptModal from '../components/Fees/ReceiptModal';
@@ -78,6 +77,12 @@ const pageBtnStyle = (disabled) => ({
     cursor: disabled ? 'not-allowed' : 'pointer',
     fontWeight: '500', opacity: disabled ? 0.5 : 1
 });
+
+function requireClient() {
+    const supabase = getSupabaseClient();
+    if (!supabase) throw new Error('Supabase is not configured.');
+    return supabase;
+}
 
 export default function Fees() {
     const navigate = useNavigate();
@@ -169,7 +174,7 @@ export default function Fees() {
     });
 
     // ---- Student self-service state ----
-    const [myStudent, setMyStudent] = useState(null);          // student doc
+    const [myStudent, setMyStudent] = useState(null);
     const [myLoading, setMyLoading] = useState(false);
     const [myInvoices, setMyInvoices] = useState([]);
 
@@ -226,7 +231,7 @@ export default function Fees() {
     }, [isOnline, isStudent]);
 
     /* =========================================================
-       Student bootstrap: resolve own record
+       Student bootstrap: resolve own record (Supabase)
        ========================================================= */
     useEffect(() => {
         if (!isStudent) return;
@@ -238,19 +243,21 @@ export default function Fees() {
         (async () => {
             setMyLoading(true);
             try {
-                const snap = await getDocs(query(
-                    collection(db, 'students'),
-                    where('schoolId', '==', schoolId),
-                    where('email', '==', email),
-                    limit(1)
-                ));
+                const supabase = requireClient();
+                const { data: rows, error } = await supabase
+                    .from('edupriva_students')
+                    .select('firestore_id, document')
+                    .eq('school_id', schoolId)
+                    .eq('document->>email', email)
+                    .limit(1);
+
                 if (cancelled) return;
-                if (snap.empty) {
+                if (error || !rows || rows.length === 0) {
                     showNotification('Your student record was not found. Please contact the school office.', 'error');
                     return;
                 }
-                const docData = snap.docs[0];
-                setMyStudent({ id: docData.id, ...docData.data() });
+                const row = rows[0];
+                setMyStudent({ id: row.firestore_id, ...(row.document || {}) });
             } catch (e) {
                 console.error('Failed to load own student record:', e);
                 showNotification('Failed to load your fee record: ' + e.message, 'error');
@@ -493,13 +500,30 @@ export default function Fees() {
             setReceiptData(receipt);
             setShowReceiptModal(true);
 
+            // Supabase write (replaces Firestore updateDoc)
             if (isOnline && transaction.id) {
                 try {
-                    await updateDoc(doc(db, 'fee_transactions', transaction.id), {
-                        receiptNumber: receipt.receiptNumber,
-                        receiptGeneratedAt: new Date().toISOString()
-                    });
-                } catch (error) { console.error('Error saving receipt number:', error); }
+                    const supabase = requireClient();
+                    const { data: existing, error: readErr } = await supabase
+                        .from('edupriva_fee_transactions')
+                        .select('document')
+                        .eq('firestore_id', transaction.id)
+                        .maybeSingle();
+                    if (readErr) throw readErr;
+                    if (existing) {
+                        const merged = {
+                            ...(existing.document || {}),
+                            receiptNumber: receipt.receiptNumber,
+                            receiptGeneratedAt: new Date().toISOString(),
+                        };
+                        await supabase
+                            .from('edupriva_fee_transactions')
+                            .update({ document: merged })
+                            .eq('firestore_id', transaction.id);
+                    }
+                } catch (error) {
+                    console.error('Error saving receipt number:', error);
+                }
             }
         } catch (error) {
             console.error('Error generating receipt:', error);
@@ -691,8 +715,6 @@ export default function Fees() {
                 return;
             }
 
-            // For students, hard-cap against the outstanding balance to prevent
-            // accidental overpayment via a typo.
             if (isStudent) {
                 const balance = feeBalances[student.id]?.balance
                     ?? getStudentBalance(student.id)?.balance
@@ -712,11 +734,14 @@ export default function Fees() {
                 return;
             }
 
+            // Supabase session token (replaces Firebase getIdToken)
             let token = '';
             try {
-                if (currentUser?.getIdToken) token = await currentUser.getIdToken();
+                const supabase = requireClient();
+                const { data: { session } } = await supabase.auth.getSession();
+                token = session?.access_token || '';
             } catch (error) {
-                console.error('Could not refresh session token before M-Pesa request:', error);
+                console.error('Could not read session token before M-Pesa request:', error);
             }
             if (!token) {
                 showNotification('Your login session has expired. Sign in again before sending an M-Pesa request.', 'error');
@@ -754,7 +779,6 @@ export default function Fees() {
                         : 'M-Pesa STK push sent! Check the phone to complete payment.',
                     result.trackingPersisted === false ? 'warning' : 'success'
                 );
-                // Best-effort audit log
                 AuditLogService.logAction(
                     userData?.schoolId,
                     { uid: currentUser?.uid, fullName: userData?.fullName, email: currentUser?.email, role },
@@ -1444,33 +1468,32 @@ export default function Fees() {
                 admissionNumber: feeBalances[student.id]?.admissionNumber
                     || student.admissionNumber || student.studentId || '',
                 balance: feeBalances[student.id]?.balance || 0,
+                totalPaid: feeBalances[student.id]?.totalPaid || 0,
+                totalInvoiced: feeBalances[student.id]?.totalInvoiced || 0,
+                status: feeBalances[student.id]?.status || 'no_invoice',
+                _liveSearch: true,
             }))
             : paginatedBalances;
-        return balancesToShow.map(studentBalance => {
-            const enriched = {
-                ...studentBalance,
-                studentName: studentBalance.studentName || 'Unnamed Student',
-                studentClass: studentBalance.studentClass || 'N/A',
-                admissionNumber: studentBalance.admissionNumber || 'N/A',
-                totalInvoiced: studentBalance.totalInvoiced || 0,
-                totalPaid: studentBalance.totalPaid || 0,
-                totalDiscount: studentBalance.totalDiscount || 0,
-                totalWaived: studentBalance.totalWaived || 0,
-                balance: studentBalance.balance || 0,
-                status: studentBalance.status || 'no_invoice'
-            };
-            const studentInvoices = getStudentInvoices(enriched.studentId) || [];
-            if (studentInvoices.length > 0) {
-                enriched.invoiceSummary = {
-                    total: studentInvoices.length,
-                    unpaid: studentInvoices.filter(i => ['pending', 'overdue', 'partial'].includes(i.status)).length,
-                    overdue: studentInvoices.filter(i => i.status === 'overdue').length
-                };
-            }
-            return enriched;
-        });
-    }, [paginatedBalances, hasLiveSearch, liveSearchResults, feeBalances, getStudentInvoices]);
 
+        return balancesToShow.map((balance) => ({
+            ...balance,
+            studentName: balance.studentName || 'Unnamed Student',
+            studentClass: balance.studentClass || 'N/A',
+            admissionNumber: balance.admissionNumber || balance.studentId || '',
+            balance: balance.balance || 0,
+            totalPaid: balance.totalPaid || 0,
+            totalInvoiced: balance.totalInvoiced || 0,
+            status: balance.status || 'no_invoice',
+        }));
+    }, [hasLiveSearch, liveSearchResults, paginatedBalances, feeBalances]);
+
+    const totalPages = balancesPage.totalPages || 1;
+
+    if (loading && !isStudent) {
+        return <LoadingSpinner fullScreen text="Loading fee data..." />;
+    }
+
+    
     /* =========================================================
        Render helpers (admin)
        ========================================================= */
