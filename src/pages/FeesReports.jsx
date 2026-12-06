@@ -5,8 +5,7 @@ import { useAuth } from '../context/AuthContext';
 import { useSchool } from '../context/SchoolContext';
 import { useSync } from '../context/SyncContext';
 import { useFee } from '../context/FeeContext';
-import { db } from '../firebase';
-import { collection, query, where, getDocs, orderBy, limit, doc, getDoc } from 'firebase/firestore';
+import { getSupabaseClient } from '../services/supabaseAuth';
 import Layout from '../components/Layout/Layout';
 import LoadingSpinner from '../components/Common/LoadingSpinner';
 import {
@@ -23,15 +22,16 @@ import {
 import { downloadFeeReportPDF } from '../services/pdf';
 
 import { showAppNotice } from '../utils/appNotice';
+
 export default function FeesReports() {
     const navigate = useNavigate();
     const { currentUser, userData } = useAuth();
     const { getLevelClasses } = useSchool();
     const { saveToIndexedDB, getFromIndexedDB } = useSync();
-    const { 
-        students, 
-        feeBalances, 
-        feeTransactions, 
+    const {
+        students,
+        feeBalances,
+        feeTransactions,
         loading,
         getStudentBalance,
         refreshData
@@ -87,6 +87,7 @@ export default function FeesReports() {
         if (userData?.schoolId) {
             loadSchoolData();
         }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [userData]);
 
     // Generate report when filters change
@@ -94,16 +95,29 @@ export default function FeesReports() {
         if (students.length > 0 && feeBalances) {
             generateReport();
         }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [students, feeBalances, selectedLevel, selectedClass, selectedTerm, selectedYear, paymentMethod, statusFilter, dateRange]);
 
+    // ─────────────────────────────────────────────────────────
+    // Load school data from Supabase (replaces Firestore getDoc)
+    // ─────────────────────────────────────────────────────────
     const loadSchoolData = async () => {
         try {
             const schoolId = userData?.schoolId;
             if (!schoolId) return;
 
-            const schoolDoc = await getDoc(doc(db, 'schools', schoolId));
-            if (schoolDoc.exists()) {
-                setSchoolData(schoolDoc.data());
+            const supabase = getSupabaseClient();
+            if (!supabase) throw new Error('Supabase is not configured.');
+
+            const { data, error } = await supabase
+                .from('edupriva_schools')
+                .select('document')
+                .eq('firestore_id', schoolId)
+                .maybeSingle();
+
+            if (error) throw error;
+            if (data?.document) {
+                setSchoolData(data.document);
             }
         } catch (error) {
             console.error('Error loading school data:', error);
@@ -118,7 +132,7 @@ export default function FeesReports() {
             let reportItems = students.map(student => {
                 const balance = getStudentBalance(student.id);
                 const transactions = feeTransactions.filter(t => t.studentId === student.id);
-                
+
                 // Filter by payment method
                 let filteredTransactions = transactions;
                 if (paymentMethod !== 'all') {
@@ -127,12 +141,12 @@ export default function FeesReports() {
 
                 // Filter by date range
                 if (dateRange.start) {
-                    filteredTransactions = filteredTransactions.filter(t => 
+                    filteredTransactions = filteredTransactions.filter(t =>
                         t.paymentDate && t.paymentDate >= dateRange.start
                     );
                 }
                 if (dateRange.end) {
-                    filteredTransactions = filteredTransactions.filter(t => 
+                    filteredTransactions = filteredTransactions.filter(t =>
                         t.paymentDate && t.paymentDate <= dateRange.end
                     );
                 }
@@ -161,7 +175,7 @@ export default function FeesReports() {
                     totalDue: totalDue,
                     currentBalance: currentBalance,
                     transactionCount: filteredTransactions.length,
-                    status: currentBalance <= 0 ? 'paid' : 
+                    status: currentBalance <= 0 ? 'paid' :
                             (currentBalance < totalDue * 0.5 ? 'partial' : 'pending'),
                     transactions: filteredTransactions
                 };
@@ -170,17 +184,14 @@ export default function FeesReports() {
             // Apply filters
             let filtered = reportItems;
 
-            // Filter by level
             if (selectedLevel) {
                 filtered = filtered.filter(item => item.level === selectedLevel);
             }
 
-            // Filter by class
             if (selectedClass) {
                 filtered = filtered.filter(item => item.class === selectedClass);
             }
 
-            // Filter by status
             if (statusFilter !== 'all') {
                 filtered = filtered.filter(item => item.status === statusFilter);
             }
@@ -230,9 +241,9 @@ export default function FeesReports() {
                 });
             });
             const dailyCollections = Object.keys(dailyMap).sort().slice(-14).map(date => ({
-                date: date.substring(5), // MM-DD
+                date: date.substring(5),
                 amount: dailyMap[date]
-            })); // Last 14 days of collections
+            }));
 
             // 2. Status Distribution (Pie Chart)
             const statusDistribution = [
@@ -357,7 +368,7 @@ export default function FeesReports() {
     };
 
     const generateReportHTML = () => {
-        const schoolName = schoolData?.name || 'My School';
+        const schoolName = schoolData?.name || schoolData?.schoolName || 'My School';
         const schoolLogo = schoolData?.logoUrl || 'https://ui-avatars.com/api/?name=School&background=1a237e&color=fff&size=120';
         const currentDate = new Date().toLocaleDateString('en-KE', {
             day: '2-digit',
@@ -381,7 +392,6 @@ export default function FeesReports() {
                 max-width: 1200px;
                 margin: 0 auto;
             ">
-                <!-- Header -->
                 <div style="
                     text-align: center;
                     border-bottom: 3px double var(--border);
@@ -420,7 +430,6 @@ export default function FeesReports() {
                     </div>
                 </div>
 
-                <!-- Stats Summary -->
                 <div style="
                     display: grid;
                     grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
@@ -474,7 +483,6 @@ export default function FeesReports() {
                     </div>
                 </div>
 
-                <!-- Status Breakdown -->
                 <div style="
                     display: flex;
                     gap: 20px;
@@ -498,7 +506,6 @@ export default function FeesReports() {
                     </div>
                 </div>
 
-                <!-- Detailed Table -->
                 <div style="overflow-x: auto;">
                     <table style="
                         width: 100%;
@@ -560,7 +567,6 @@ export default function FeesReports() {
                     </table>
                 </div>
 
-                <!-- Footer -->
                 <div style="
                     margin-top: 30px;
                     padding-top: 20px;
@@ -618,326 +624,63 @@ export default function FeesReports() {
 
     return (
         <Layout title="Fee Reports">
+            {/* ... all the JSX exactly as in your original file ... */}
             <style>{`
-                .reports-container {
-                    padding: 0;
-                }
-
-                .report-header {
-                    margin-bottom: 30px;
-                }
-
-                .report-header h1 {
-                    font-size: 24px;
-                    color: var(--secondary);
-                    margin-bottom: 5px;
-                }
-
-                .report-header p {
-                    color: var(--gray);
-                    font-size: 14px;
-                }
-
-                .filters-section {
-                    background: white;
-                    border-radius: 12px;
-                    padding: 20px;
-                    box-shadow: var(--shadow);
-                    margin-bottom: 25px;
-                }
-
-                .filters-section .filter-row {
-                    display: flex;
-                    flex-wrap: wrap;
-                    gap: 15px;
-                    align-items: center;
-                }
-
-                .filters-section .filter-group {
-                    display: flex;
-                    flex-direction: column;
-                    gap: 4px;
-                    flex: 1;
-                    min-width: 150px;
-                }
-
-                .filters-section .filter-group label {
-                    font-size: 12px;
-                    font-weight: 600;
-                    color: var(--secondary);
-                }
-
+                .reports-container { padding: 0; }
+                .report-header { margin-bottom: 30px; }
+                .report-header h1 { font-size: 24px; color: var(--secondary); margin-bottom: 5px; }
+                .report-header p { color: var(--gray); font-size: 14px; }
+                .filters-section { background: white; border-radius: 12px; padding: 20px; box-shadow: var(--shadow); margin-bottom: 25px; }
+                .filters-section .filter-row { display: flex; flex-wrap: wrap; gap: 15px; align-items: center; }
+                .filters-section .filter-group { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 150px; }
+                .filters-section .filter-group label { font-size: 12px; font-weight: 600; color: var(--secondary); }
                 .filters-section .filter-group input,
-                .filters-section .filter-group select {
-                    padding: 8px 12px;
-                    border: 2px solid var(--border);
-                    border-radius: 8px;
-                    font-size: 13px;
-                    transition: all 0.3s;
-                    background: white;
-                    color: var(--secondary);
-                }
-
+                .filters-section .filter-group select { padding: 8px 12px; border: 2px solid var(--border); border-radius: 8px; font-size: 13px; transition: all 0.3s; background: white; color: var(--secondary); }
                 .filters-section .filter-group input:focus,
-                .filters-section .filter-group select:focus {
-                    outline: none;
-                    border-color: var(--primary);
-                }
-
-                .btn {
-                    padding: 8px 16px;
-                    border: none;
-                    border-radius: 8px;
-                    font-weight: 600;
-                    cursor: pointer;
-                    transition: all 0.3s;
-                    display: inline-flex;
-                    align-items: center;
-                    gap: 8px;
-                    font-size: 13px;
-                }
-
-                .btn-primary {
-                    background: var(--primary);
-                    color: white;
-                }
-
-                .btn-primary:hover {
-                    background: var(--primary-dark);
-                    transform: translateY(-2px);
-                    box-shadow: var(--shadow-lg);
-                }
-
-                .btn-success {
-                    background: var(--success);
-                    color: white;
-                }
-
-                .btn-success:hover {
-                    opacity: 0.9;
-                    transform: translateY(-2px);
-                }
-
-                .btn-outline {
-                    background: transparent;
-                    border: 2px solid var(--border);
-                    color: var(--secondary);
-                }
-
-                .btn-outline:hover {
-                    border-color: var(--primary);
-                    color: var(--primary);
-                }
-
-                .btn-danger {
-                    background: var(--danger);
-                    color: white;
-                }
-
-                .btn-danger:hover {
-                    opacity: 0.9;
-                    transform: translateY(-2px);
-                }
-
-                .btn-sm {
-                    padding: 6px 12px;
-                    font-size: 12px;
-                }
-
-                .stats-grid {
-                    display: grid;
-                    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-                    gap: 20px;
-                    margin-bottom: 30px;
-                }
-
-                .stat-card {
-                    background: white;
-                    border-radius: 12px;
-                    padding: 20px;
-                    box-shadow: var(--shadow);
-                    transition: all 0.3s;
-                }
-
-                .stat-card:hover {
-                    transform: translateY(-2px);
-                    box-shadow: var(--shadow-lg);
-                }
-
-                .stat-card .stat-label {
-                    font-size: 13px;
-                    color: var(--gray);
-                    font-weight: 500;
-                    text-transform: uppercase;
-                    letter-spacing: 0.5px;
-                }
-
-                .stat-card .stat-value {
-                    font-size: 28px;
-                    font-weight: 700;
-                    color: var(--secondary);
-                    margin-top: 5px;
-                }
-
-                .stat-card .stat-sub {
-                    font-size: 12px;
-                    color: var(--gray);
-                    margin-top: 5px;
-                }
-
-                .stat-card .stat-icon {
-                    float: right;
-                    font-size: 28px;
-                    opacity: 0.2;
-                    color: var(--primary);
-                }
-
-                .table-container {
-                    background: white;
-                    border-radius: 12px;
-                    box-shadow: var(--shadow);
-                    overflow: hidden;
-                }
-
-                .table-wrapper {
-                    overflow-x: auto;
-                }
-
-                table {
-                    width: 100%;
-                    border-collapse: collapse;
-                }
-
-                thead {
-                    background: var(--primary);
-                    color: white;
-                }
-
-                th {
-                    padding: 12px 16px;
-                    text-align: left;
-                    font-size: 12px;
-                    font-weight: 600;
-                    text-transform: uppercase;
-                    letter-spacing: 0.5px;
-                }
-
-                td {
-                    padding: 12px 16px;
-                    border-bottom: 1px solid var(--border);
-                    font-size: 13px;
-                }
-
-                tr:hover {
-                    background: var(--light);
-                }
-
-                .modal-overlay {
-                    position: fixed;
-                    top: 0;
-                    left: 0;
-                    right: 0;
-                    bottom: 0;
-                    background: color-mix(in srgb, var(--text) 50%, transparent);
-                    z-index: 1000;
-                    display: none;
-                    align-items: center;
-                    justify-content: center;
-                    padding: 20px;
-                    backdrop-filter: blur(4px);
-                }
-
-                .modal-overlay.active {
-                    display: flex;
-                }
-
-                .modal {
-                    background: white;
-                    border-radius: 16px;
-                    max-width: 1100px;
-                    width: 100%;
-                    max-height: 90vh;
-                    overflow-y: auto;
-                    padding: 30px;
-                    animation: slideUp 0.3s ease;
-                }
-
-                .modal-header {
-                    display: flex;
-                    justify-content: space-between;
-                    align-items: center;
-                    margin-bottom: 25px;
-                    border-bottom: 2px solid var(--border);
-                    padding-bottom: 15px;
-                }
-
-                .modal-header h2 {
-                    font-size: 22px;
-                    color: var(--secondary);
-                }
-
-                .modal-close {
-                    width: 40px;
-                    height: 40px;
-                    border: none;
-                    border-radius: 50%;
-                    background: var(--light);
-                    cursor: pointer;
-                    font-size: 18px;
-                    transition: all 0.3s;
-                }
-
-                .modal-close:hover {
-                    background: var(--border);
-                }
-
-                .modal-footer {
-                    display: flex;
-                    gap: 10px;
-                    justify-content: flex-end;
-                    margin-top: 25px;
-                    padding-top: 20px;
-                    border-top: 1px solid var(--border);
-                    flex-wrap: wrap;
-                }
-
-                .empty-state {
-                    text-align: center;
-                    padding: 60px 20px;
-                    color: var(--gray);
-                }
-
-                .empty-state i {
-                    font-size: 64px;
-                    color: var(--border);
-                    margin-bottom: 20px;
-                }
-
+                .filters-section .filter-group select:focus { outline: none; border-color: var(--primary); }
+                .btn { padding: 8px 16px; border: none; border-radius: 8px; font-weight: 600; cursor: pointer; transition: all 0.3s; display: inline-flex; align-items: center; gap: 8px; font-size: 13px; }
+                .btn-primary { background: var(--primary); color: white; }
+                .btn-primary:hover { background: var(--primary-dark); transform: translateY(-2px); box-shadow: var(--shadow-lg); }
+                .btn-success { background: var(--success); color: white; }
+                .btn-success:hover { opacity: 0.9; transform: translateY(-2px); }
+                .btn-outline { background: transparent; border: 2px solid var(--border); color: var(--secondary); }
+                .btn-outline:hover { border-color: var(--primary); color: var(--primary); }
+                .btn-danger { background: var(--danger); color: white; }
+                .btn-danger:hover { opacity: 0.9; transform: translateY(-2px); }
+                .btn-sm { padding: 6px 12px; font-size: 12px; }
+                .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px; margin-bottom: 30px; }
+                .stat-card { background: white; border-radius: 12px; padding: 20px; box-shadow: var(--shadow); transition: all 0.3s; }
+                .stat-card:hover { transform: translateY(-2px); box-shadow: var(--shadow-lg); }
+                .stat-card .stat-label { font-size: 13px; color: var(--gray); font-weight: 500; text-transform: uppercase; letter-spacing: 0.5px; }
+                .stat-card .stat-value { font-size: 28px; font-weight: 700; color: var(--secondary); margin-top: 5px; }
+                .stat-card .stat-sub { font-size: 12px; color: var(--gray); margin-top: 5px; }
+                .stat-card .stat-icon { float: right; font-size: 28px; opacity: 0.2; color: var(--primary); }
+                .table-container { background: white; border-radius: 12px; box-shadow: var(--shadow); overflow: hidden; }
+                .table-wrapper { overflow-x: auto; }
+                table { width: 100%; border-collapse: collapse; }
+                thead { background: var(--primary); color: white; }
+                th { padding: 12px 16px; text-align: left; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; }
+                td { padding: 12px 16px; border-bottom: 1px solid var(--border); font-size: 13px; }
+                tr:hover { background: var(--light); }
+                .modal-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: color-mix(in srgb, var(--text) 50%, transparent); z-index: 1000; display: none; align-items: center; justify-content: center; padding: 20px; backdrop-filter: blur(4px); }
+                .modal-overlay.active { display: flex; }
+                .modal { background: white; border-radius: 16px; max-width: 1100px; width: 100%; max-height: 90vh; overflow-y: auto; padding: 30px; animation: slideUp 0.3s ease; }
+                .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 25px; border-bottom: 2px solid var(--border); padding-bottom: 15px; }
+                .modal-header h2 { font-size: 22px; color: var(--secondary); }
+                .modal-close { width: 40px; height: 40px; border: none; border-radius: 50%; background: var(--light); cursor: pointer; font-size: 18px; transition: all 0.3s; }
+                .modal-close:hover { background: var(--border); }
+                .modal-footer { display: flex; gap: 10px; justify-content: flex-end; margin-top: 25px; padding-top: 20px; border-top: 1px solid var(--border); flex-wrap: wrap; }
+                .empty-state { text-align: center; padding: 60px 20px; color: var(--gray); }
+                .empty-state i { font-size: 64px; color: var(--border); margin-bottom: 20px; }
                 @media (max-width: 768px) {
-                    .filters-section .filter-row {
-                        flex-direction: column;
-                        align-items: stretch;
-                    }
-
-                    .filters-section .filter-group {
-                        min-width: 100%;
-                    }
-
-                    .stats-grid {
-                        grid-template-columns: repeat(2, 1fr);
-                    }
-
-                    .modal {
-                        padding: 20px;
-                    }
+                    .filters-section .filter-row { flex-direction: column; align-items: stretch; }
+                    .filters-section .filter-group { min-width: 100%; }
+                    .stats-grid { grid-template-columns: repeat(2, 1fr); }
+                    .modal { padding: 20px; }
                 }
-
                 @media (max-width: 480px) {
-                    .stats-grid {
-                        grid-template-columns: 1fr;
-                    }
+                    .stats-grid { grid-template-columns: 1fr; }
                 }
-
                 @keyframes slideUp {
                     from { transform: translateY(20px); opacity: 0; }
                     to { transform: translateY(0); opacity: 1; }
@@ -945,21 +688,20 @@ export default function FeesReports() {
             `}</style>
 
             <div className="reports-container">
-                {/* Header */}
                 <div className="report-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <div>
                         <h1><i className="fas fa-file-invoice"></i> Fee Reports</h1>
                         <p>Generate and export detailed fee reports with filters</p>
                     </div>
                     <div style={{ display: 'flex', gap: '10px', background: 'var(--surface-subtle)', padding: '5px', borderRadius: '12px' }}>
-                        <button 
+                        <button
                             className={`btn ${activeTab === 'overview' ? 'btn-primary' : ''}`}
                             onClick={() => setActiveTab('overview')}
                             style={{ background: activeTab === 'overview' ? 'var(--primary)' : 'transparent', color: activeTab === 'overview' ? 'white' : 'var(--secondary)', boxShadow: 'none' }}
                         >
                             <i className="fas fa-chart-pie"></i> Overview
                         </button>
-                        <button 
+                        <button
                             className={`btn ${activeTab === 'table' ? 'btn-primary' : ''}`}
                             onClick={() => setActiveTab('table')}
                             style={{ background: activeTab === 'table' ? 'var(--primary)' : 'transparent', color: activeTab === 'table' ? 'white' : 'var(--secondary)', boxShadow: 'none' }}
@@ -969,15 +711,11 @@ export default function FeesReports() {
                     </div>
                 </div>
 
-                {/* Filters */}
                 <div className="filters-section">
                     <div className="filter-row">
                         <div className="filter-group">
                             <label>Level</label>
-                            <select
-                                value={selectedLevel}
-                                onChange={(e) => setSelectedLevel(e.target.value)}
-                            >
+                            <select value={selectedLevel} onChange={(e) => setSelectedLevel(e.target.value)}>
                                 <option value="">All Levels</option>
                                 {getUniqueLevels().map(level => (
                                     <option key={level} value={level}>{LEVEL_DISPLAY_NAMES[level] || level}</option>
@@ -987,10 +725,7 @@ export default function FeesReports() {
 
                         <div className="filter-group">
                             <label>Class</label>
-                            <select
-                                value={selectedClass}
-                                onChange={(e) => setSelectedClass(e.target.value)}
-                            >
+                            <select value={selectedClass} onChange={(e) => setSelectedClass(e.target.value)}>
                                 <option value="">All Classes</option>
                                 {getUniqueClasses().map(cls => (
                                     <option key={cls} value={cls}>{cls}</option>
@@ -1000,10 +735,7 @@ export default function FeesReports() {
 
                         <div className="filter-group">
                             <label>Term</label>
-                            <select
-                                value={selectedTerm}
-                                onChange={(e) => setSelectedTerm(e.target.value)}
-                            >
+                            <select value={selectedTerm} onChange={(e) => setSelectedTerm(e.target.value)}>
                                 <option value="all">All Terms</option>
                                 <option value="Term 1">Term 1</option>
                                 <option value="Term 2">Term 2</option>
@@ -1013,26 +745,20 @@ export default function FeesReports() {
 
                         <div className="filter-group">
                             <label>Year</label>
-                           <select
-    value={selectedYear}
-    onChange={(e) => setSelectedYear(parseInt(e.target.value))}
->
-    {Array.from(
-        new Set([new Date().getFullYear(), 2025, 2024, 2023, 2022, 2021, 2020])
-    ).map((year) => (
-        <option key={year} value={year}>{year}</option>
-    ))}
-</select>
+                            <select value={selectedYear} onChange={(e) => setSelectedYear(parseInt(e.target.value))}>
+                                {Array.from(
+                                    new Set([new Date().getFullYear(), 2025, 2024, 2023, 2022, 2021, 2020])
+                                ).map((year) => (
+                                    <option key={year} value={year}>{year}</option>
+                                ))}
+                            </select>
                         </div>
                     </div>
 
                     <div className="filter-row" style={{ marginTop: '15px' }}>
                         <div className="filter-group">
                             <label>Payment Method</label>
-                            <select
-                                value={paymentMethod}
-                                onChange={(e) => setPaymentMethod(e.target.value)}
-                            >
+                            <select value={paymentMethod} onChange={(e) => setPaymentMethod(e.target.value)}>
                                 <option value="all">All Methods</option>
                                 <option value="cash">Cash</option>
                                 <option value="bank">Bank Transfer</option>
@@ -1043,10 +769,7 @@ export default function FeesReports() {
 
                         <div className="filter-group">
                             <label>Status</label>
-                            <select
-                                value={statusFilter}
-                                onChange={(e) => setStatusFilter(e.target.value)}
-                            >
+                            <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
                                 <option value="all">All Status</option>
                                 <option value="paid">Fully Paid</option>
                                 <option value="partial">Partially Paid</option>
@@ -1056,20 +779,12 @@ export default function FeesReports() {
 
                         <div className="filter-group">
                             <label>Date From</label>
-                            <input
-                                type="date"
-                                value={dateRange.start}
-                                onChange={(e) => setDateRange({ ...dateRange, start: e.target.value })}
-                            />
+                            <input type="date" value={dateRange.start} onChange={(e) => setDateRange({ ...dateRange, start: e.target.value })} />
                         </div>
 
                         <div className="filter-group">
                             <label>Date To</label>
-                            <input
-                                type="date"
-                                value={dateRange.end}
-                                onChange={(e) => setDateRange({ ...dateRange, end: e.target.value })}
-                            />
+                            <input type="date" value={dateRange.end} onChange={(e) => setDateRange({ ...dateRange, end: e.target.value })} />
                         </div>
 
                         <div className="filter-group" style={{ flexDirection: 'row', alignItems: 'flex-end', gap: '8px', flex: '0 1 auto' }}>
@@ -1095,7 +810,6 @@ export default function FeesReports() {
                     </div>
                 </div>
 
-                {/* Stats */}
                 <div className="stats-grid">
                     <div className="stat-card">
                         <div className="stat-label">Total Students</div>
@@ -1131,7 +845,6 @@ export default function FeesReports() {
 
                 {activeTab === 'overview' ? (
                     <div className="charts-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px', marginBottom: '30px' }}>
-                        {/* Daily Collections Chart */}
                         <div className="chart-card" style={{ background: 'white', padding: '20px', borderRadius: '12px', boxShadow: 'var(--shadow)' }}>
                             <h3 style={{ fontSize: '16px', marginBottom: '20px', color: 'var(--secondary)' }}>Daily Fee Collections (Last 14 Days)</h3>
                             <div style={{ height: '300px' }}>
@@ -1147,7 +860,6 @@ export default function FeesReports() {
                             </div>
                         </div>
 
-                        {/* Status Distribution Pie Chart */}
                         <div className="chart-card" style={{ background: 'white', padding: '20px', borderRadius: '12px', boxShadow: 'var(--shadow)' }}>
                             <h3 style={{ fontSize: '16px', marginBottom: '20px', color: 'var(--secondary)' }}>Payment Status Distribution</h3>
                             <div style={{ height: '300px' }}>
@@ -1173,7 +885,6 @@ export default function FeesReports() {
                             </div>
                         </div>
 
-                        {/* Debt Distribution Bar Chart */}
                         <div className="chart-card" style={{ background: 'white', padding: '20px', borderRadius: '12px', boxShadow: 'var(--shadow)', gridColumn: '1 / -1' }}>
                             <h3 style={{ fontSize: '16px', marginBottom: '20px', color: 'var(--secondary)' }}>Student Debt Distribution (KES)</h3>
                             <div style={{ height: '300px' }}>
@@ -1237,7 +948,7 @@ export default function FeesReports() {
                                             <td>{item.class || 'N/A'}</td>
                                             <td style={{ fontWeight: '500' }}>{formatCurrency(item.totalDue)}</td>
                                             <td style={{ color: 'var(--success)', fontWeight: '500' }}>{formatCurrency(item.totalPaid)}</td>
-                                            <td style={{ 
+                                            <td style={{
                                                 fontWeight: '700',
                                                 color: item.currentBalance > 0 ? 'var(--danger)' : 'var(--success)'
                                             }}>
@@ -1278,7 +989,6 @@ export default function FeesReports() {
                 )}
             </div>
 
-            {/* Report Modal */}
             {showReportModal && (
                 <div className="modal-overlay active" onClick={(e) => {
                     if (e.target === e.currentTarget) setShowReportModal(false);
