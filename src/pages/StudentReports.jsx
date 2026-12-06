@@ -3,8 +3,7 @@ import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useSchool } from '../context/SchoolContext';
 import { normalizeRole } from '../utils/roles';
-import { db } from '../firebase';
-import { collection, query, where, getDocs, limit } from 'firebase/firestore';
+import { getSupabaseClient } from '../services/supabaseAuth';
 import Layout from '../components/Layout/Layout';
 import LoadingSpinner from '../components/Common/LoadingSpinner';
 import { showAppNotice } from '../utils/appNotice';
@@ -17,7 +16,6 @@ import {
     downloadStudentReportForm,
 } from '../services/pdf';
 import { loadStudentRoster } from '../services/studentRosterService';
-import { getAllPaperConfigsForLevel } from '../services/firestore';
 
 const MAX_STUDENTS = 500;
 const MAX_SCORES = 4000;
@@ -52,6 +50,17 @@ const SAMPLE_STUDENT = {
 
 const HEAD_TEACHER_ROLES = ['headteacher', 'principal'];
 
+// ---------- Supabase tables ----------
+const SCORES_TABLE = 'edupriva_student_scores';
+const USERS_TABLE = 'edupriva_users';
+const STUDENTS_TABLE = 'edupriva_students';
+const PAPER_CONFIGS_TABLE = 'edupriva_paper_configs';
+
+// ---------- helpers ----------
+function flattenRow(row) {
+    return { id: row.firestore_id, ...(row.document || {}) };
+}
+
 const resolveClassList = (level, getLevelClassesFn) => {
     if (!level) return [];
     const custom = getLevelClassesFn ? getLevelClassesFn(level) : null;
@@ -71,6 +80,38 @@ function userDisplayName(u) {
     return '';
 }
 
+/**
+ * Load paper configs for a level from Supabase.
+ * Mirrors `getAllPaperConfigsForLevel(schoolId, level)` but uses the
+ * `edupriva_paper_configs` table.
+ */
+async function loadPaperConfigsForLevel(schoolId, level) {
+    if (!schoolId || !level) return {};
+    const supabase = getSupabaseClient();
+    if (!supabase) return {};
+
+    const { data, error } = await supabase
+        .from(PAPER_CONFIGS_TABLE)
+        .select('firestore_id, document')
+        .eq('school_id', schoolId)
+        .eq('document->>level', level);
+    if (error) {
+        console.warn('[StudentReports] paper configs fetch failed:', error.message);
+        return {};
+    }
+
+    // The Firestore helper returned `{ subject: config }`. Reconstruct that
+    // shape from the flat rows.
+    const out = {};
+    for (const row of data || []) {
+        const doc = row.document || {};
+        const subject = doc.subject || doc.subjectName || doc.name;
+        if (!subject) continue;
+        out[subject] = doc.config || doc;
+    }
+    return out;
+}
+
 // ------------------------------------------------------------
 // Resolve a student's full data set (identity + scores) for a
 // given term. Used by both the admin flow and the student
@@ -82,8 +123,11 @@ async function buildEnrichedStudents({
     cls,
     termName,
     subjects,
-    studentFilterIds = null, // null = all in class; otherwise array of ids
+    studentFilterIds = null,
 }) {
+    const supabase = getSupabaseClient();
+    if (!supabase) throw new Error('Supabase is not configured.');
+
     const studentsData = (await loadStudentRoster(schoolId))
         .filter((s) => s.level === level && s.class === cls)
         .filter((s) => (studentFilterIds ? studentFilterIds.includes(s.id) : true))
@@ -92,19 +136,21 @@ async function buildEnrichedStudents({
 
     if (studentsData.length === 0) return [];
 
-    const scoresSnap = await getDocs(query(
-        collection(db, 'student_scores'),
-        where('schoolId', '==', schoolId),
-        where('level', '==', level),
-        where('class', '==', cls),
-        where('term', '==', termName),
-        limit(MAX_SCORES)
-    ));
+    // Fetch all scores for this class + term in a single query.
+    const { data: scoreRows, error: scoreErr } = await supabase
+        .from(SCORES_TABLE)
+        .select('firestore_id, document')
+        .eq('school_id', schoolId)
+        .eq('document->>level', level)
+        .eq('document->>class', cls)
+        .eq('document->>term', termName)
+        .limit(MAX_SCORES);
+    if (scoreErr) throw scoreErr;
 
     const bucket = new Map();
-    scoresSnap.forEach((d) => {
-        const s = d.data();
-        if (!s.studentId || !s.subject) return;
+    for (const row of scoreRows || []) {
+        const s = row.document || {};
+        if (!s.studentId || !s.subject) continue;
         if (!bucket.has(s.studentId)) bucket.set(s.studentId, new Map());
         const bySubj = bucket.get(s.studentId);
         if (!bySubj.has(s.subject)) {
@@ -124,7 +170,7 @@ async function buildEnrichedStudents({
         if (s.papers && typeof s.papers === 'object') {
             Object.assign(entry.papers, s.papers);
         }
-    });
+    }
 
     const enriched = studentsData.map((student) => {
         const bySubj = bucket.get(student.id) || new Map();
@@ -210,9 +256,9 @@ export default function StudentReports() {
     const [hasLoadedOnce, setHasLoadedOnce] = useState(false);
 
     // ---- Student self-service ----
-    const [studentRecord, setStudentRecord] = useState(null);      // student doc
+    const [studentRecord, setStudentRecord] = useState(null);
     const [studentLoaded, setStudentLoaded] = useState(false);
-    const [studentEnriched, setStudentEnriched] = useState(null);  // enriched single record
+    const [studentEnriched, setStudentEnriched] = useState(null);
 
     // ---- Preview ----
     const [previewStudent, setPreviewStudent] = useState(null);
@@ -264,9 +310,7 @@ export default function StudentReports() {
         [students]
     );
 
-    const ready = isStudent
-        ? !!studentEnriched
-        : students.length > 0;
+    const ready = isStudent ? !!studentEnriched : students.length > 0;
 
     const showNotification = useCallback((message, type = 'info') => {
         showAppNotice(message, type);
@@ -318,9 +362,10 @@ export default function StudentReports() {
         const schoolId = userData?.schoolId;
         const levelForConfigs = isStudent ? studentRecord?.level : selectedLevel;
         if (!schoolId || !levelForConfigs) { setPaperConfigsRaw({}); return; }
+
         (async () => {
             try {
-                const raw = (await getAllPaperConfigsForLevel(schoolId, levelForConfigs)) || {};
+                const raw = (await loadPaperConfigsForLevel(schoolId, levelForConfigs)) || {};
                 const normalised = {};
                 Object.entries(raw).forEach(([subject, val]) => {
                     if (Array.isArray(val)) {
@@ -338,6 +383,7 @@ export default function StudentReports() {
                 if (!cancelled) setPaperConfigsRaw({});
             }
         })();
+
         return () => { cancelled = true; };
     }, [userData?.schoolId, isStudent, studentRecord?.level, selectedLevel]);
 
@@ -354,17 +400,23 @@ export default function StudentReports() {
                 const map = schoolData?.classTeachers || {};
                 const teacherUid = map[cls];
                 if (!teacherUid) { setClassTeacherName(''); return; }
-                const snaps = await Promise.all([
-                    getDocs(query(collection(db, 'users'), where('uid', '==', teacherUid), limit(1))),
-                ]);
+
+                const supabase = getSupabaseClient();
+                if (!supabase) { setClassTeacherName(''); return; }
+
+                const { data, error } = await supabase
+                    .from(USERS_TABLE)
+                    .select('document')
+                    .eq('firestore_id', teacherUid)
+                    .maybeSingle();
+
                 if (cancelled) return;
-                let doc = snaps[0].docs[0];
-                if (!doc) {
-                    const alt = await getDocs(query(collection(db, 'users'), where('id', '==', teacherUid), limit(1)));
-                    if (cancelled) return;
-                    doc = alt.docs[0];
+                if (error) {
+                    console.warn('Class teacher lookup failed:', error.message);
+                    setClassTeacherName('');
+                    return;
                 }
-                setClassTeacherName(doc ? userDisplayName(doc.data()) : '');
+                setClassTeacherName(data ? userDisplayName(data.document || {}) : '');
             } catch (e) {
                 console.warn('Could not resolve class teacher:', e?.message || e);
             }
@@ -382,17 +434,22 @@ export default function StudentReports() {
             const schoolId = userData?.schoolId;
             if (!schoolId) { setHeadTeacherName(''); return; }
             try {
-                const snap = await getDocs(query(
-                    collection(db, 'users'),
-                    where('schoolId', '==', schoolId),
-                    where('role', 'in', HEAD_TEACHER_ROLES),
-                    limit(1)
-                ));
+                const supabase = getSupabaseClient();
+                if (!supabase) { setHeadTeacherName(''); return; }
+
+                const { data, error } = await supabase
+                    .from(USERS_TABLE)
+                    .select('document')
+                    .eq('school_id', schoolId)
+                    .in('document->>role', HEAD_TEACHER_ROLES)
+                    .limit(1)
+                    .maybeSingle();
+
                 if (cancelled) return;
-                if (!snap.empty) {
-                    setHeadTeacherName(userDisplayName(snap.docs[0].data()));
-                } else {
+                if (error || !data) {
                     setHeadTeacherName(schoolData?.principalName || '');
+                } else {
+                    setHeadTeacherName(userDisplayName(data.document || {}));
                 }
             } catch (e) {
                 console.warn('Could not resolve head teacher:', e?.message || e);
@@ -416,20 +473,23 @@ export default function StudentReports() {
         (async () => {
             setLoading(true);
             try {
-                // Find the student's own doc by email (matching login).
-                const snap = await getDocs(query(
-                    collection(db, 'students'),
-                    where('schoolId', '==', schoolId),
-                    where('email', '==', email),
-                    limit(1)
-                ));
+                const supabase = getSupabaseClient();
+                if (!supabase) throw new Error('Supabase is not configured.');
+
+                const { data: rows, error } = await supabase
+                    .from(STUDENTS_TABLE)
+                    .select('firestore_id, document')
+                    .eq('school_id', schoolId)
+                    .eq('document->>email', email)
+                    .limit(1);
+
                 if (cancelled) return;
-                if (snap.empty) {
+                if (error || !rows || rows.length === 0) {
                     showNotification('Your student record was not found. Please contact the school office.', 'error');
                     return;
                 }
-                const docData = snap.docs[0];
-                const student = { id: docData.id, ...docData.data() };
+
+                const student = flattenRow(rows[0]);
                 setStudentRecord(student);
 
                 const termName = `Term ${userData?.currentTerm || 2}`;
@@ -855,7 +915,7 @@ export default function StudentReports() {
     }
 
     // =========================================================
-    // ADMIN VIEW (unchanged)
+    // ADMIN VIEW
     // =========================================================
     return (
         <Layout title="Student Report Forms (CBC)">
