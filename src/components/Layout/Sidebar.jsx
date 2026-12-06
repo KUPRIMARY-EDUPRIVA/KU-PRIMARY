@@ -7,17 +7,22 @@ import { useSchool } from '../../context/SchoolContext';
 import { useBadges } from '../../context/BadgeContext';
 import { normalizeRole, isSchoolAdminRole } from '../../utils/roles';
 import { getCachedStudentRoster } from '../../services/studentRosterService';
-import { db } from '../../firebase';
-import {
-    doc,
-    getDoc,
-    collection,
-    query,
-    where,
-    getDocs,
-    limit,
-} from 'firebase/firestore';
+import { getSupabaseClient } from '../../services/supabaseAuth';
 import './Layout.css';
+
+// ─────────────────────────────────────────────────────────────
+// Supabase tables
+// ─────────────────────────────────────────────────────────────
+const USERS_TABLE = 'edupriva_users';
+const TEACHERS_TABLE = 'edupriva_teachers';
+const STUDENTS_TABLE = 'edupriva_students';
+const INVOICES_TABLE = 'edupriva_invoices';
+
+function requireClient() {
+    const supabase = getSupabaseClient();
+    if (!supabase) throw new Error('Supabase is not configured.');
+    return supabase;
+}
 
 export default function Sidebar({ isOpen, onClose }) {
     const navigate = useNavigate();
@@ -70,18 +75,27 @@ export default function Sidebar({ isOpen, onClose }) {
     }, [userData?.schoolId, isStudent]);
 
     // --------------------------------------------------
-    // LOAD USER PROFILE
+    // LOAD USER PROFILE (Supabase)
     // --------------------------------------------------
     const loadUserProfile = async () => {
-        if (!currentUser?.uid) return;
+        const uid = currentUser?.uid;
+        if (!uid) return;
 
         try {
+            const supabase = requireClient();
+
             // ------------------------------------------
-            // 1. USERS COLLECTION (admins, headteacher, accountant, etc.)
+            // 1. edupriva_users (admins, headteacher, accountant, etc.)
             // ------------------------------------------
-            const userSnapshot = await getDoc(doc(db, 'users', currentUser.uid));
-            if (userSnapshot.exists()) {
-                const data = userSnapshot.data();
+            const { data: userRow, error: userErr } = await supabase
+                .from(USERS_TABLE)
+                .select('document')
+                .eq('firestore_id', uid)
+                .maybeSingle();
+            if (userErr) throw userErr;
+
+            if (userRow?.document) {
+                const data = userRow.document;
                 setUserName(data.fullName || data.firstName || 'User');
                 setUserEmail(data.email || currentUser.email || '');
                 if (data.profileImageUrl) setUserAvatar(data.profileImageUrl);
@@ -89,11 +103,17 @@ export default function Sidebar({ isOpen, onClose }) {
             }
 
             // ------------------------------------------
-            // 2. TEACHERS COLLECTION
+            // 2. edupriva_teachers
             // ------------------------------------------
-            const teacherSnapshot = await getDoc(doc(db, 'teachers', currentUser.uid));
-            if (teacherSnapshot.exists()) {
-                const data = teacherSnapshot.data();
+            const { data: teacherRow, error: teacherErr } = await supabase
+                .from(TEACHERS_TABLE)
+                .select('document')
+                .eq('firestore_id', uid)
+                .maybeSingle();
+            if (teacherErr) throw teacherErr;
+
+            if (teacherRow?.document) {
+                const data = teacherRow.document;
                 const fullName = `${data.firstName || ''} ${data.lastName || ''}`.trim();
                 setUserName(fullName || 'Teacher');
                 setUserEmail(data.email || currentUser.email || '');
@@ -102,28 +122,32 @@ export default function Sidebar({ isOpen, onClose }) {
             }
 
             // ------------------------------------------
-            // 3. STUDENTS COLLECTION
-            //    First try by UID (if the school provisioned the doc
-            //    that way); then fall back to email + schoolId, since
-            //    our login flow creates student auth users via email
-            //    and keeps the student doc keyed by its own ID.
+            // 3. edupriva_students
+            //    First try by UID; then by email + schoolId.
             // ------------------------------------------
-            const studentByUid = await getDoc(doc(db, 'students', currentUser.uid));
-            if (studentByUid.exists()) {
-                const data = studentByUid.data();
-                applyStudentProfile(data);
+            const { data: studentByUid, error: stuErr } = await supabase
+                .from(STUDENTS_TABLE)
+                .select('document')
+                .eq('firestore_id', uid)
+                .maybeSingle();
+            if (stuErr) throw stuErr;
+
+            if (studentByUid?.document) {
+                applyStudentProfile(studentByUid.document);
                 return;
             }
 
             if (currentUser.email && userData?.schoolId) {
-                const snap = await getDocs(query(
-                    collection(db, 'students'),
-                    where('schoolId', '==', userData.schoolId),
-                    where('email', '==', currentUser.email),
-                    limit(1)
-                ));
-                if (!snap.empty) {
-                    applyStudentProfile(snap.docs[0].data());
+                const { data: studentByEmail, error: emailErr } = await supabase
+                    .from(STUDENTS_TABLE)
+                    .select('document')
+                    .eq('school_id', userData.schoolId)
+                    .eq('document->>email', currentUser.email)
+                    .limit(1);
+                if (emailErr) throw emailErr;
+
+                if (studentByEmail && studentByEmail.length > 0) {
+                    applyStudentProfile(studentByEmail[0].document || {});
                     return;
                 }
             }
@@ -140,7 +164,7 @@ export default function Sidebar({ isOpen, onClose }) {
     };
 
     // --------------------------------------------------
-    // LOAD FEE BADGE (admin/headteacher/accountant only)
+    // LOAD FEE BADGE (Supabase)
     // --------------------------------------------------
     const loadFeeBadge = async () => {
         if (!userData?.schoolId) {
@@ -149,23 +173,30 @@ export default function Sidebar({ isOpen, onClose }) {
         }
 
         try {
-            const invoicesQuery = query(
-                collection(db, 'fee_invoices'),
-                where('schoolId', '==', userData.schoolId),
-                where('status', '==', 'pending')
-            );
-            const invoicesSnapshot = await getDocs(invoicesQuery);
+            const supabase = requireClient();
 
-            // Use the cached roster when available; otherwise load once.
+            // 1. Count pending invoices for this school
+            const { count: invoiceCount, error: invErr } = await supabase
+                .from(INVOICES_TABLE)
+                .select('firestore_id', { count: 'exact', head: true })
+                .eq('school_id', userData.schoolId)
+                .eq('document->>status', 'pending');
+            if (invErr) console.warn('Invoice count failed:', invErr.message);
+
+            // 2. Count students with an outstanding feeBalance
             const cachedStudents = await getCachedStudentRoster(userData.schoolId);
             let students = cachedStudents;
 
             if (!students) {
-                const snap = await getDocs(query(
-                    collection(db, 'students'),
-                    where('schoolId', '==', userData.schoolId)
-                ));
-                students = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+                const { data: studentRows, error: stuErr } = await supabase
+                    .from(STUDENTS_TABLE)
+                    .select('firestore_id, document')
+                    .eq('school_id', userData.schoolId);
+                if (stuErr) throw stuErr;
+                students = (studentRows || []).map((row) => ({
+                    id: row.firestore_id,
+                    ...(row.document || {}),
+                }));
             }
 
             let overdueCount = 0;
@@ -174,7 +205,7 @@ export default function Sidebar({ isOpen, onClose }) {
                 if (student.feeBalance && student.feeBalance > 0) overdueCount++;
             });
 
-            setFeeBadge(invoicesSnapshot.size + overdueCount);
+            setFeeBadge((invoiceCount || 0) + overdueCount);
         } catch (error) {
             console.error('Error loading fee badge:', error);
             setFeeBadge(0);
@@ -214,7 +245,7 @@ export default function Sidebar({ isOpen, onClose }) {
     }, [badges.results]);
 
     // --------------------------------------------------
-    // NAVIGATION GROUPS
+    // NAVIGATION GROUPS (unchanged)
     // --------------------------------------------------
     const groups = useMemo(() => {
         const isAdmin = isSchoolAdminRole(role) && role !== 'super-admin';
@@ -264,39 +295,14 @@ export default function Sidebar({ isOpen, onClose }) {
         ];
 
         // ----------------------------------------------
-        // STUDENT — the five student pages we've built
+        // STUDENT
         // ----------------------------------------------
         const studentItems = [
-            {
-                path: '/dashboard',
-                icon: 'fa-home',
-                label: 'Dashboard',
-                show: studentRole,
-            },
-            {
-                path: '/student-results',
-                icon: 'fa-chart-line',
-                label: 'My Results',
-                show: studentRole,
-            },
-            {
-                path: '/studentreports',
-                icon: 'fa-file-alt',
-                label: 'Report Form',
-                show: studentRole,
-            },
-            {
-                path: '/attendance',
-                icon: 'fa-clipboard-check',
-                label: 'My Attendance',
-                show: studentRole,
-            },
-            {
-                path: '/fees',
-                icon: 'fa-coins',
-                label: 'My Fees',
-                show: studentRole,
-            },
+            { path: '/dashboard', icon: 'fa-home', label: 'Dashboard', show: studentRole },
+            { path: '/student-results', icon: 'fa-chart-line', label: 'My Results', show: studentRole },
+            { path: '/studentreports', icon: 'fa-file-alt', label: 'Report Form', show: studentRole },
+            { path: '/attendance', icon: 'fa-clipboard-check', label: 'My Attendance', show: studentRole },
+            { path: '/fees', icon: 'fa-coins', label: 'My Fees', show: studentRole },
         ];
 
         const platformItems = [
@@ -382,7 +388,6 @@ export default function Sidebar({ isOpen, onClose }) {
     return (
         <>
             <div className={'side-nav ' + (isOpen ? 'open' : '')}>
-                {/* BRAND */}
                 <div className="side-nav-brand">
                     <div className="brand-logo">
                         <img
@@ -398,13 +403,11 @@ export default function Sidebar({ isOpen, onClose }) {
                     <div className="brand-name">EDUPRIVA</div>
                 </div>
 
-                {/* NAVIGATION */}
                 <nav className="side-nav-menu">
                     {groups.main.map(renderNavItem)}
                     {groups.common.map(renderNavItem)}
                 </nav>
 
-                {/* USER FOOTER */}
                 <div className="side-nav-footer">
                     <div className="user-profile-mini">
                         <div className="user-avatar-mini">
@@ -444,7 +447,6 @@ export default function Sidebar({ isOpen, onClose }) {
                 </div>
             </div>
 
-            {/* MOBILE OVERLAY */}
             <div className={'overlay ' + (isOpen ? 'show' : '')} onClick={onClose}></div>
         </>
     );
