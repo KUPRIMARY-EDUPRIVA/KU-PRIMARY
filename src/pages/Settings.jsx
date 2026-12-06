@@ -9,7 +9,7 @@ import LoadingSpinner from '../components/Common/LoadingSpinner';
 import { showAppNotice } from '../utils/appNotice';
 
 // ─────────────────────────────────────────────────────────────
-// The real tables. 
+// The real tables. Copilot renamed these during Phase 4/5.
 // Order matters: users is most common, then teachers, then students.
 // ─────────────────────────────────────────────────────────────
 const PROFILE_TABLES = [
@@ -59,6 +59,7 @@ export default function Settings() {
     setLoading(true);
     try {
       const supabaseId = currentUser.uid || currentUser.id;
+      const supabaseEmail = (currentUser.email || userData?.email || '').toLowerCase();
 
       // Try cache first
       const cached = await getFromIndexedDB('user_profile', supabaseId);
@@ -73,27 +74,53 @@ export default function Settings() {
       const supabase = getSupabaseClient();
       if (!supabase) throw new Error('Supabase is not configured.');
 
-      // Search the real tables
+      // Look for the profile row in any of the three tables,
+      // matching by email first (most stable across migrations),
+      // then by UUID as a fallback.
       for (const table of PROFILE_TABLES) {
-        const { data, error } = await supabase
-          .from(table)
-          .select('document')
-          .eq('firestore_id', supabaseId)
-          .maybeSingle();
+        let row = null;
 
-        if (error) {
-          console.warn(`[Settings] ${table} lookup error:`, error.message);
-          continue;
+        if (supabaseEmail) {
+          const { data: byEmail, error: emailErr } = await supabase
+            .from(table)
+            .select('firestore_id, document')
+            .ilike('document->>email', supabaseEmail)
+            .maybeSingle();
+          if (emailErr) {
+            console.warn(`[Settings] ${table} email lookup error:`, emailErr.message);
+          } else if (byEmail) {
+            row = byEmail;
+          }
         }
-        if (data?.document) {
-          const doc = data.document;
+
+        if (!row && supabaseId) {
+          const { data: byId, error: idErr } = await supabase
+            .from(table)
+            .select('firestore_id, document')
+            .eq('firestore_id', supabaseId)
+            .maybeSingle();
+          if (idErr) {
+            console.warn(`[Settings] ${table} id lookup error:`, idErr.message);
+          } else if (byId) {
+            row = byId;
+          }
+        }
+
+        if (row?.document) {
+          const doc = row.document;
+          // Remember where we found the row so subsequent writes hit the
+          // correct key, even if the ID differs from the auth UUID.
+          doc.__profileTable = table;
+          doc.__profileRowId = row.firestore_id;
           setUserProfile(doc);
           populateFormData(doc);
           setUsingCachedData(false);
           await saveToIndexedDB('user_profile', { ...doc, uid: supabaseId });
-          break;
+          return;
         }
       }
+
+      console.warn('[Settings] No profile row found for', { supabaseId, supabaseEmail });
     } catch (error) {
       console.error('Error loading user profile:', error);
       showNotification('Failed to load profile: ' + error.message, 'error');
@@ -109,7 +136,7 @@ export default function Settings() {
       email: data.email || currentUser?.email || '',
       phone: data.phone || '',
       role: data.role || 'user',
-      schoolId: data.schoolId || ''
+      schoolId: data.schoolId || data.school_id || ''
     });
     setImagePreview(data.profileImageUrl || data.photoURL || null);
   };
@@ -154,29 +181,137 @@ export default function Settings() {
   });
 
   /**
-   * Helper: read current doc from whichever table has it, apply a patch,
-   * and write it back. Returns true if the row was found and updated.
+   * Patch (or create) the user's profile row.
+   *
+   *   1. If we loaded a profile earlier, we know its table + row ID — update that row directly.
+   *   2. Otherwise, look up by email first, then by UUID.
+   *   3. If nothing is found, create a new row in edupriva_users so the
+   *      Settings page works for migrated accounts that never got a profile.
    */
-  const patchProfileDoc = async (supabase, supabaseId, patch) => {
-    for (const table of PROFILE_TABLES) {
-      const { data, error } = await supabase
-        .from(table)
+  const patchProfileDoc = async (supabase, supabaseId, patch, email = '') => {
+    const lowerEmail = String(email || currentUser?.email || userData?.email || '').toLowerCase();
+
+    // Fast path: update the row we already loaded
+    if (userProfile?.__profileTable && userProfile?.__profileRowId) {
+      const { data: current, error: readErr } = await supabase
+        .from(userProfile.__profileTable)
         .select('document')
-        .eq('firestore_id', supabaseId)
+        .eq('firestore_id', userProfile.__profileRowId)
         .maybeSingle();
-      if (error) continue;
-      if (!data) continue;
-
-      const merged = { ...(data.document || {}), ...patch };
-      const { error: updErr } = await supabase
-        .from(table)
-        .update({ document: merged })
-        .eq('firestore_id', supabaseId);
-      if (updErr) throw updErr;
-
-      return { table, merged };
+      if (readErr) throw readErr;
+      if (current) {
+        const merged = { ...(current.document || {}), ...patch };
+        const { error: updErr } = await supabase
+          .from(userProfile.__profileTable)
+          .update({ document: merged })
+          .eq('firestore_id', userProfile.__profileRowId);
+        if (updErr) throw updErr;
+        return { table: userProfile.__profileTable, merged };
+      }
     }
-    return null;
+
+    // Search path: email first, then UUID, across all three tables
+    for (const table of PROFILE_TABLES) {
+      let row = null;
+
+      if (lowerEmail) {
+        const { data: byEmail, error: emailErr } = await supabase
+          .from(table)
+          .select('firestore_id, document')
+          .ilike('document->>email', lowerEmail)
+          .maybeSingle();
+        if (emailErr) console.warn(`[Settings] ${table} email lookup error:`, emailErr.message);
+        else if (byEmail) row = byEmail;
+      }
+
+      if (!row && supabaseId) {
+        const { data: byId, error: idErr } = await supabase
+          .from(table)
+          .select('firestore_id, document')
+          .eq('firestore_id', supabaseId)
+          .maybeSingle();
+        if (idErr) console.warn(`[Settings] ${table} id lookup error:`, idErr.message);
+        else if (byId) row = byId;
+      }
+
+      if (row?.document) {
+        const merged = { ...(row.document || {}), ...patch };
+        const { error: updErr } = await supabase
+          .from(table)
+          .update({ document: merged })
+          .eq('firestore_id', row.firestore_id);
+        if (updErr) throw updErr;
+
+        setUserProfile((prev) => ({
+          ...(prev || {}),
+          ...merged,
+          __profileTable: table,
+          __profileRowId: row.firestore_id,
+        }));
+
+        return { table, merged };
+      }
+    }
+
+    // Create fallback: nothing found anywhere.
+    // Pull provider metadata from the auth mapping so we populate a
+    // sensible profile instead of a blank one.
+    const newId = supabaseId;
+    let providerData = null;
+    try {
+      const { data: mappingRow } = await supabase
+        .from('edupriva_auth_user_map')
+        .select('provider_data')
+        .eq('auth_user_id', newId)
+        .maybeSingle();
+      if (Array.isArray(mappingRow?.provider_data)) {
+        providerData = mappingRow.provider_data[0] || null;
+      }
+    } catch (mappingErr) {
+      console.warn('[Settings] auth mapping lookup failed:', mappingErr.message);
+    }
+
+    const providerName = providerData?.displayName || '';
+    const providerPhoto = providerData?.photoURL || '';
+    const providerPhone = providerData?.phoneNumber || '';
+
+    const baseDoc = {
+      uid: newId,
+      email: lowerEmail,
+      fullName:
+        patch.fullName ||
+        providerName ||
+        currentUser?.user_metadata?.full_name ||
+        lowerEmail,
+      firstName: patch.firstName || '',
+      lastName: patch.lastName || '',
+      phone: patch.phone || providerPhone || '',
+      profileImageUrl: patch.profileImageUrl || providerPhoto || '',
+      role: patch.role || userData?.role || currentUser?.user_metadata?.role || 'user',
+      schoolId: patch.schoolId || userData?.schoolId || userProfile?.schoolId || null,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      ...patch,
+    };
+
+    const { error: insertErr } = await supabase
+      .from('edupriva_users')
+      .insert({
+        source_project: userData?.sourceProject || 'ku',
+        firestore_id: newId,
+        school_id: baseDoc.schoolId,
+        document: baseDoc,
+      });
+    if (insertErr) throw insertErr;
+
+    setUserProfile((prev) => ({
+      ...(prev || {}),
+      ...baseDoc,
+      __profileTable: 'edupriva_users',
+      __profileRowId: newId,
+    }));
+
+    return { table: 'edupriva_users', merged: baseDoc };
   };
 
   const handleFileChange = async (e) => {
@@ -196,11 +331,16 @@ export default function Settings() {
       if (!supabase) throw new Error('Supabase is not configured.');
       const supabaseId = currentUser.uid || currentUser.id;
 
-      const result = await patchProfileDoc(supabase, supabaseId, {
-        profileImageUrl: downloadUrl,
-        updatedAt: new Date().toISOString(),
-      });
-      if (!result) throw new Error('Profile row not found in any profile table.');
+      const result = await patchProfileDoc(
+        supabase,
+        supabaseId,
+        {
+          profileImageUrl: downloadUrl,
+          updatedAt: new Date().toISOString(),
+        },
+        currentUser?.email || userData?.email || ''
+      );
+      if (!result) throw new Error('Profile update failed.');
 
       setImagePreview(downloadUrl);
       setUserProfile(prev => ({ ...prev, profileImageUrl: downloadUrl }));
@@ -231,12 +371,13 @@ export default function Settings() {
         if (!supabase) throw new Error('Supabase is not configured.');
         const supabaseId = currentUser.uid || currentUser.id;
 
-        const result = await patchProfileDoc(supabase, supabaseId, updates);
-        if (!result) {
-          throw new Error(
-            'Profile row not found. Please check that your account exists in edupriva_users, edupriva_teachers, or edupriva_students.'
-          );
-        }
+        const result = await patchProfileDoc(
+          supabase,
+          supabaseId,
+          updates,
+          currentUser?.email || userData?.email || ''
+        );
+        if (!result) throw new Error('Profile update failed.');
 
         // Sync to Supabase Auth metadata
         await supabase.auth.updateUser({
@@ -308,10 +449,15 @@ export default function Settings() {
       if (!supabase) throw new Error('Supabase is not configured.');
       const supabaseId = currentUser.uid || currentUser.id;
 
-      await patchProfileDoc(supabase, supabaseId, {
-        status: 'deleted',
-        deletedAt: new Date().toISOString(),
-      });
+      await patchProfileDoc(
+        supabase,
+        supabaseId,
+        {
+          status: 'deleted',
+          deletedAt: new Date().toISOString(),
+        },
+        currentUser?.email || userData?.email || ''
+      );
 
       await supabase.auth.signOut();
       showNotification('Account marked for deletion. Signed out.', 'success');
