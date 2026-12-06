@@ -120,6 +120,9 @@ export default function SchoolDetails() {
     const [showRestoreModal, setShowRestoreModal] = useState(false);
     const [saving, setSaving] = useState(false);
 
+    // ── NEW: export state ──
+    const [exporting, setExporting] = useState(false);
+
     const [features, setFeatures] = useState({
         transport: false,
         accommodation: false,
@@ -361,6 +364,72 @@ export default function SchoolDetails() {
         }
     };
 
+    // ─────────────────────────────────────────────────────────
+    // NEW: Export every tenant table as a ZIP of CSVs
+    // ─────────────────────────────────────────────────────────
+    const handleExportData = async () => {
+        if (exporting) return;
+
+        const confirmed = window.confirm(
+            `Export all data for "${school?.name || school?.schoolName || schoolId}"?\n\n` +
+            `This downloads a ZIP containing one CSV per table ` +
+            `(students, teachers, exams, fees, attendance, etc.). ` +
+            `Large schools may take 10–30 seconds.`
+        );
+        if (!confirmed) return;
+
+        setExporting(true);
+        try {
+            const supabase = requireClient();
+            const { data: { session } } = await supabase.auth.getSession();
+            if (!session) throw new Error('Not logged in.');
+
+            const res = await fetch('/.netlify/functions/export-school-data', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${session.access_token}`,
+                },
+                body: JSON.stringify({ schoolId }),
+            });
+
+            const payload = await res.json();
+            if (!res.ok || !payload.success) {
+                throw new Error(payload.error || 'Export failed.');
+            }
+
+            // Decode base64 → Blob → trigger browser download
+            const binary = atob(payload.data);
+            const bytes = new Uint8Array(binary.length);
+            for (let i = 0; i < binary.length; i++) {
+                bytes[i] = binary.charCodeAt(i);
+            }
+            const blob = new Blob([bytes], { type: 'application/zip' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = payload.filename || `edupriva_export_${schoolId}.zip`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+
+            const errCount = (payload.errors || []).length;
+            const errSuffix = errCount
+                ? ` (${errCount} table${errCount === 1 ? '' : 's'} had issues — see manifest.json)`
+                : '';
+            showNotification(
+                `Exported ${payload.rows} rows across ${payload.tables} tables${errSuffix}.`,
+                errCount ? 'warning' : 'success'
+            );
+        } catch (error) {
+            console.error('Export failed:', error);
+            showNotification('Export failed: ' + error.message, 'error');
+        } finally {
+            setExporting(false);
+        }
+    };
+
     const formatDate = (date) => {
         if (!date) return 'N/A';
         if (date.toDate) date = date.toDate();
@@ -497,6 +566,21 @@ export default function SchoolDetails() {
                             <button className="btn btn-primary" onClick={() => setShowEditModal(true)} disabled={isSoftDeleted}>
                                 <i className="fas fa-edit"></i> Edit
                             </button>
+
+                            {/* ── NEW: Export data button ── */}
+                            <button
+                                className="btn btn-outline"
+                                onClick={handleExportData}
+                                disabled={exporting}
+                                title="Download all data as CSV files inside a ZIP archive"
+                            >
+                                {exporting ? (
+                                    <><i className="fas fa-spinner fa-spin"></i> Exporting...</>
+                                ) : (
+                                    <><i className="fas fa-file-export"></i> Export Data</>
+                                )}
+                            </button>
+
                             {isSoftDeleted ? (
                                 <button className="btn btn-outline" onClick={() => setShowRestoreModal(true)}>
                                     <i className="fas fa-undo"></i> Restore
