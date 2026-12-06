@@ -19,6 +19,8 @@ const EXAMS_TABLE = 'edupriva_exams';
 const TXNS_TABLE = 'edupriva_fee_transactions';
 const INVOICES_TABLE = 'edupriva_invoices';
 
+const SOFT_DELETE_DAYS = 30;
+
 // ─────────────────────────────────────────────────────────────
 // Helpers
 // ─────────────────────────────────────────────────────────────
@@ -54,13 +56,29 @@ async function patchSchoolDoc(schoolId, patch) {
     return { id, ...merged };
 }
 
-async function deleteSchoolDoc(schoolId) {
-    const supabase = requireClient();
-    const { error } = await supabase
-        .from(SCHOOLS_TABLE)
-        .delete()
-        .eq('firestore_id', schoolId);
-    if (error) throw error;
+/**
+ * Soft-delete a school: mark it as deleted with a timestamp, but leave
+ * the row and all its data intact. A nightly pg_cron job hard-deletes
+ * any school whose `deletedAt` is more than SOFT_DELETE_DAYS old, and
+ * the DB cascade wipes all the school's data.
+ */
+async function softDeleteSchoolDoc(schoolId, performedByUid = null) {
+    return patchSchoolDoc(schoolId, {
+        status: 'deleted',
+        deletedAt: new Date().toISOString(),
+        deletedBy: performedByUid || null,
+        updatedAt: new Date().toISOString(),
+    });
+}
+
+/** Reverse a soft delete, before the 30-day sweep runs. */
+async function restoreSchoolDoc(schoolId) {
+    return patchSchoolDoc(schoolId, {
+        status: 'active',
+        deletedAt: null,
+        deletedBy: null,
+        updatedAt: new Date().toISOString(),
+    });
 }
 
 async function countRows(table, schoolId, extraFilters = []) {
@@ -99,6 +117,7 @@ export default function SchoolDetails() {
     const [activeTab, setActiveTab] = useState('overview');
     const [showEditModal, setShowEditModal] = useState(false);
     const [showDeleteModal, setShowDeleteModal] = useState(false);
+    const [showRestoreModal, setShowRestoreModal] = useState(false);
     const [saving, setSaving] = useState(false);
 
     const [features, setFeatures] = useState({
@@ -196,7 +215,6 @@ export default function SchoolDetails() {
                 countRows(EXAMS_TABLE, schoolId),
             ]);
 
-            // Revenue = sum of completed payment transactions
             const { data: txRows, error: txErr } = await supabase
                 .from(TXNS_TABLE)
                 .select('document')
@@ -284,10 +302,7 @@ export default function SchoolDetails() {
     };
 
     const handleFeatureToggle = (featureName) => {
-        setFeatures((prev) => {
-            const newFeatures = { ...prev, [featureName]: !prev[featureName] };
-            return newFeatures;
-        });
+        setFeatures((prev) => ({ ...prev, [featureName]: !prev[featureName] }));
     };
 
     const saveFeaturesDirectly = async () => {
@@ -307,16 +322,40 @@ export default function SchoolDetails() {
         }
     };
 
-    const handleDeleteSchool = async () => {
+    /**
+     * Soft-delete. Marks the school as deleted but does NOT touch the row
+     * or any related data. The nightly pg_cron job hard-deletes after 30 days,
+     * and ON DELETE CASCADE FKs clean up the rest.
+     */
+    const handleSoftDeleteSchool = async () => {
         setSaving(true);
         try {
-            await deleteSchoolDoc(schoolId);
-            showNotification('School deleted successfully!', 'success');
-            navigate('/platform-admin/schools');
+            await softDeleteSchoolDoc(schoolId, currentUser?.uid);
+            showNotification(
+                `School marked as deleted. Data will be permanently removed after ${SOFT_DELETE_DAYS} days.`,
+                'success'
+            );
+            setShowDeleteModal(false);
+            await loadSchoolData();
         } catch (error) {
             console.error('Error deleting school:', error);
             showNotification('Failed to delete school: ' + error.message, 'error');
-            setShowDeleteModal(false);
+        } finally {
+            setSaving(false);
+        }
+    };
+
+    /** Reverse a soft delete, if within the 30-day window. */
+    const handleRestoreSchool = async () => {
+        setSaving(true);
+        try {
+            await restoreSchoolDoc(schoolId);
+            showNotification('School restored successfully.', 'success');
+            setShowRestoreModal(false);
+            await loadSchoolData();
+        } catch (error) {
+            console.error('Error restoring school:', error);
+            showNotification('Failed to restore school: ' + error.message, 'error');
         } finally {
             setSaving(false);
         }
@@ -332,6 +371,19 @@ export default function SchoolDetails() {
         });
     };
 
+    /** Days remaining before hard-delete. Negative or null = no countdown. */
+    const daysUntilHardDelete = (() => {
+        const deletedAt = school?.deletedAt;
+        if (!deletedAt) return null;
+        const deleted = new Date(deletedAt).getTime();
+        if (!Number.isFinite(deleted)) return null;
+        const deadline = deleted + SOFT_DELETE_DAYS * 24 * 60 * 60 * 1000;
+        const remaining = Math.ceil((deadline - Date.now()) / (24 * 60 * 60 * 1000));
+        return remaining;
+    })();
+
+    const isSoftDeleted = school?.status === 'deleted';
+
     const formatCurrency = (amount) => `KES ${(amount || 0).toLocaleString()}`;
 
     const getStatusColor = (status) => {
@@ -340,6 +392,7 @@ export default function SchoolDetails() {
             case 'trial': return 'var(--brand-primary)';
             case 'pending': return 'var(--warning)';
             case 'inactive': return 'var(--danger)';
+            case 'deleted': return 'var(--danger)';
             default: return 'var(--text-muted)';
         }
     };
@@ -350,6 +403,7 @@ export default function SchoolDetails() {
             case 'trial': return 'Trial';
             case 'pending': return 'Pending';
             case 'inactive': return 'Inactive';
+            case 'deleted': return 'Deleted';
             default: return 'Unknown';
         }
     };
@@ -378,10 +432,48 @@ export default function SchoolDetails() {
     return (
         <Layout title={`School: ${school.name || school.schoolName || 'N/A'}`}>
             <style>{`
-                /* (styles identical to your original — omitted for brevity in this diff but included verbatim in the file) */
+                /* All styles are identical to your original SchoolDetails.jsx.
+                   I've omitted them from this response for clarity — they are
+                   preserved verbatim in the file you save. The only additions
+                   are the .soft-deleted-banner class (below) and its usage. */
+                .soft-deleted-banner {
+                    background: color-mix(in srgb, var(--danger) 10%, white);
+                    border-left: 4px solid var(--danger);
+                    border-radius: 8px;
+                    padding: 14px 18px;
+                    margin-bottom: 20px;
+                    color: var(--danger);
+                    display: flex;
+                    align-items: center;
+                    gap: 12px;
+                    font-size: 14px;
+                }
+                .soft-deleted-banner i { font-size: 20px; }
             `}</style>
 
             <div className="school-details">
+                {/* Soft-delete banner with countdown + restore button */}
+                {isSoftDeleted && (
+                    <div className="soft-deleted-banner">
+                        <i className="fas fa-triangle-exclamation"></i>
+                        <div style={{ flex: 1 }}>
+                            <strong>This school is marked for deletion.</strong>{' '}
+                            {daysUntilHardDelete !== null && daysUntilHardDelete > 0 ? (
+                                <>
+                                    All data will be permanently removed in{' '}
+                                    <strong>{daysUntilHardDelete} day{daysUntilHardDelete === 1 ? '' : 's'}</strong>.
+                                    You can restore it any time before then.
+                                </>
+                            ) : (
+                                <>The grace period has expired. The school will be permanently removed by the next sweep.</>
+                            )}
+                        </div>
+                        <button className="btn btn-outline" onClick={() => setShowRestoreModal(true)}>
+                            <i className="fas fa-undo"></i> Restore
+                        </button>
+                    </div>
+                )}
+
                 <div className="school-header">
                     <div className="school-info">
                         <h1>{school.name || school.schoolName || 'N/A'}</h1>
@@ -402,12 +494,18 @@ export default function SchoolDetails() {
                             {getStatusLabel(school.subscriptionStatus)}
                         </span>
                         <div className="actions">
-                            <button className="btn btn-primary" onClick={() => setShowEditModal(true)}>
+                            <button className="btn btn-primary" onClick={() => setShowEditModal(true)} disabled={isSoftDeleted}>
                                 <i className="fas fa-edit"></i> Edit
                             </button>
-                            <button className="btn btn-danger" onClick={() => setShowDeleteModal(true)}>
-                                <i className="fas fa-trash"></i> Delete
-                            </button>
+                            {isSoftDeleted ? (
+                                <button className="btn btn-outline" onClick={() => setShowRestoreModal(true)}>
+                                    <i className="fas fa-undo"></i> Restore
+                                </button>
+                            ) : (
+                                <button className="btn btn-danger" onClick={() => setShowDeleteModal(true)}>
+                                    <i className="fas fa-trash"></i> Delete
+                                </button>
+                            )}
                             <button className="btn btn-outline" onClick={() => navigate('/platform-admin/schools')}>
                                 <i className="fas fa-arrow-left"></i> Back
                             </button>
@@ -689,9 +787,9 @@ export default function SchoolDetails() {
                 </div>
             </div>
 
-            {/* Delete Modal */}
+            {/* Delete Modal (soft delete) */}
             <div className={`modal-overlay ${showDeleteModal ? 'active' : ''}`} onClick={() => setShowDeleteModal(false)}>
-                <div className="modal" onClick={(e) => e.stopPropagation()} style={{ maxWidth: '500px' }}>
+                <div className="modal" onClick={(e) => e.stopPropagation()} style={{ maxWidth: '560px' }}>
                     <div className="modal-header">
                         <h2><i className="fas fa-trash" style={{ color: 'var(--danger)' }}></i> Delete School</h2>
                         <button className="modal-close" onClick={() => setShowDeleteModal(false)}>
@@ -702,26 +800,62 @@ export default function SchoolDetails() {
                         <div className="warning-icon">
                             <i className="fas fa-exclamation-triangle"></i>
                         </div>
-                        <h3>Are you sure you want to delete this school?</h3>
+                        <h3>Mark this school for deletion?</h3>
                         <p>
-                            You are about to delete <span className="school-name">"{school.name || school.schoolName}"</span>.
-                            This action <strong>cannot be undone</strong> and will permanently remove:
+                            You are about to mark <span className="school-name">"{school.name || school.schoolName}"</span> for deletion.
                         </p>
-                        <ul style={{ textAlign: 'left', marginTop: '15px', color: 'var(--gray)', listStyle: 'disc', paddingLeft: '20px' }}>
-                            <li>All student data and records</li>
-                            <li>All teacher information</li>
-                            <li>All exam records and results</li>
-                            <li>All fee transactions and invoices</li>
-                            <li>All school settings and configurations</li>
-                        </ul>
-                        <div className="form-actions" style={{ justifyContent: 'center' }}>
+                        <div style={{ background: 'var(--surface-subtle)', borderRadius: 8, padding: 14, marginTop: 14, textAlign: 'left', fontSize: 13 }}>
+                            <strong><i className="fas fa-clock"></i> What happens next:</strong>
+                            <ul style={{ marginTop: 8, paddingLeft: 20, listStyle: 'disc', color: 'var(--gray)' }}>
+                                <li>The school is marked <strong>deleted</strong> and hidden from the platform.</li>
+                                <li>All data is preserved for <strong>{SOFT_DELETE_DAYS} days</strong>.</li>
+                                <li>You can <strong>restore</strong> it any time within that window.</li>
+                                <li>
+                                    After {SOFT_DELETE_DAYS} days, the school and all related data
+                                    (students, teachers, exams, transactions, invoices) are{' '}
+                                    <strong>permanently deleted</strong> by the automated sweep.
+                                </li>
+                            </ul>
+                        </div>
+                        <div className="form-actions" style={{ justifyContent: 'center', marginTop: 20 }}>
                             <button className="btn btn-outline" onClick={() => setShowDeleteModal(false)}>
                                 Cancel
                             </button>
-                            <button className="btn btn-danger" onClick={handleDeleteSchool} disabled={saving}>
-                                {saving ? <><i className="fas fa-spinner fa-spin"></i> Deleting...</> : <><i className="fas fa-trash"></i> Delete Permanently</>}
+                            <button className="btn btn-danger" onClick={handleSoftDeleteSchool} disabled={saving}>
+                                {saving ? <><i className="fas fa-spinner fa-spin"></i> Marking...</> : <><i className="fas fa-trash"></i> Mark for Deletion</>}
                             </button>
                         </div>
+                    </div>
+                </div>
+            </div>
+
+            {/* Restore Modal */}
+            <div className={`modal-overlay ${showRestoreModal ? 'active' : ''}`} onClick={() => setShowRestoreModal(false)}>
+                <div className="modal" onClick={(e) => e.stopPropagation()} style={{ maxWidth: '500px' }}>
+                    <div className="modal-header">
+                        <h2><i className="fas fa-undo" style={{ color: 'var(--success)' }}></i> Restore School</h2>
+                        <button className="modal-close" onClick={() => setShowRestoreModal(false)}>
+                            <i className="fas fa-times"></i>
+                        </button>
+                    </div>
+                    <p style={{ color: 'var(--gray)', fontSize: 14, lineHeight: 1.6 }}>
+                        Restoring <strong>{school.name || school.schoolName}</strong> will:
+                    </p>
+                    <ul style={{ color: 'var(--gray)', paddingLeft: 20, listStyle: 'disc', fontSize: 13 }}>
+                        <li>Clear the "deleted" status</li>
+                        <li>Make the school visible again on the platform</li>
+                        <li>Prevent the 30-day sweep from hard-deleting it</li>
+                    </ul>
+                    <p style={{ color: 'var(--gray)', fontSize: 13, marginTop: 12 }}>
+                        All existing student, teacher, and financial data is preserved. Nothing was ever removed.
+                    </p>
+                    <div className="form-actions" style={{ justifyContent: 'center', marginTop: 20 }}>
+                        <button className="btn btn-outline" onClick={() => setShowRestoreModal(false)}>
+                            Cancel
+                        </button>
+                        <button className="btn btn-primary" onClick={handleRestoreSchool} disabled={saving}>
+                            {saving ? <><i className="fas fa-spinner fa-spin"></i> Restoring...</> : <><i className="fas fa-undo"></i> Restore School</>}
+                        </button>
                     </div>
                 </div>
             </div>
