@@ -1,20 +1,24 @@
+// src/pages/Discipline.jsx
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
-import {
-    collection, doc, getDocs, limit, query, serverTimestamp, setDoc, updateDoc, where,
-} from 'firebase/firestore';
 import Layout from '../components/Layout/Layout';
 import LoadingSpinner from '../components/Common/LoadingSpinner';
 import { useAuth } from '../context/AuthContext';
 import { isSchoolAdminRole } from '../utils/roles';
-import { db } from '../firebase';
+import { getSupabaseClient } from '../services/supabaseAuth';
 import { isDeviceSmsAvailable, requestSmsPermissions, sendDeviceSms } from '../services/deviceSms';
 import { fetchNetlifyFunction } from '../services/netlifyApi';
 import { savePdfBlob } from '../services/deviceSecurity';
 import { AuditLogService } from '../services/auditService';
 import StudentPicker from '../components/Fees/StudentPicker';
 import { loadStudentRoster } from '../services/studentRosterService';
+
+// ─────────────────────────────────────────────────────────────
+// Supabase table
+// ─────────────────────────────────────────────────────────────
+const DISCIPLINE_TABLE = 'edupriva_discipline_records';
+const SOURCE_PROJECT = 'ku';
 
 const CATEGORIES = [
     'Bullying', 'Classroom disruption', 'Dishonesty', 'Fighting',
@@ -33,8 +37,21 @@ const buttonStyle = (color = 'var(--brand-primary)') => ({
     color: 'var(--surface)', fontWeight: 700, cursor: 'pointer',
 });
 
+// ─────────────────────────────────────────────────────────────
+// Supabase helpers
+// ─────────────────────────────────────────────────────────────
+function requireClient() {
+    const supabase = getSupabaseClient();
+    if (!supabase) throw new Error('Supabase is not configured.');
+    return supabase;
+}
+
+function newId(prefix) {
+    return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+}
+
 export default function Discipline() {
-    const { currentUser, userData, userRole } = useAuth();
+    const { currentUser, userData, userRole, supabaseSession } = useAuth();
     const schoolId = userData?.schoolId;
     const isAdmin = isSchoolAdminRole(userRole || userData?.role);
     const [students, setStudents] = useState([]);
@@ -55,6 +72,9 @@ export default function Discipline() {
         severity: 'Moderate', summary: '', actionTaken: '', followUpDate: '',
     });
 
+    // ---------------------------------------------------------
+    // Load students + records
+    // ---------------------------------------------------------
     const loadData = useCallback(async () => {
         if (!schoolId) {
             setError('Your account is not linked to a school.');
@@ -64,20 +84,32 @@ export default function Discipline() {
         setLoading(true);
         setError('');
         try {
-            const [students, recordSnapshot] = await Promise.all([
+            const supabase = requireClient();
+
+            const [roster, recordResult] = await Promise.all([
                 loadStudentRoster(schoolId),
-                getDocs(query(
-                    collection(db, 'discipline_records'),
-                    where('schoolId', '==', schoolId),
-                    limit(2000)
-                )),
+                supabase
+                    .from(DISCIPLINE_TABLE)
+                    .select('firestore_id, document')
+                    .eq('school_id', schoolId)
+                    .limit(2000),
             ]);
-            setStudents(students
-                .filter((student) => !student.isDeleted)
-                .sort((a, b) => studentLabel(a).localeCompare(studentLabel(b))));
-            setRecords(recordSnapshot.docs
-                .map((item) => ({ id: item.id, ...item.data() }))
-                .sort((a, b) => String(b.incidentDate || '').localeCompare(String(a.incidentDate || ''))));
+
+            if (recordResult.error) throw recordResult.error;
+
+            setStudents(
+                roster
+                    .filter((student) => !student.isDeleted)
+                    .sort((a, b) => studentLabel(a).localeCompare(studentLabel(b)))
+            );
+
+            setRecords(
+                (recordResult.data || [])
+                    .map((row) => ({ id: row.firestore_id, ...(row.document || {}) }))
+                    .sort((a, b) =>
+                        String(b.incidentDate || '').localeCompare(String(a.incidentDate || ''))
+                    )
+            );
         } catch (loadError) {
             console.error('Discipline data load failed:', loadError);
             setError(`Could not load discipline records: ${loadError.message}`);
@@ -88,7 +120,11 @@ export default function Discipline() {
 
     useEffect(() => { loadData(); }, [loadData]);
 
-    const classes = useMemo(() => [...new Set(students.map((student) => student.class).filter(Boolean))].sort(), [students]);
+    const classes = useMemo(
+        () => [...new Set(students.map((student) => student.class).filter(Boolean))].sort(),
+        [students]
+    );
+
     const filteredRecords = useMemo(() => {
         const term = search.trim().toLowerCase();
         return records.filter((record) => {
@@ -113,6 +149,9 @@ export default function Discipline() {
 
     const selectedStudent = students.find((student) => student.id === form.studentId) || null;
 
+    // ---------------------------------------------------------
+    // Save a new record
+    // ---------------------------------------------------------
     const saveRecord = async (event) => {
         event.preventDefault();
         setError('');
@@ -129,8 +168,11 @@ export default function Discipline() {
 
         setSaving(true);
         try {
-            const recordRef = doc(collection(db, 'discipline_records'));
-            const record = {
+            const supabase = requireClient();
+            const recordId = newId('disc');
+            const now = new Date().toISOString();
+
+            const recordDoc = {
                 schoolId,
                 studentId: student.id,
                 studentName: studentLabel(student),
@@ -149,16 +191,27 @@ export default function Discipline() {
                 parentNotified: false,
                 recordedBy: currentUser.uid,
                 recordedByName: userData?.fullName || userData?.firstName || currentUser.email || '',
-                createdAt: serverTimestamp(),
-                updatedAt: serverTimestamp(),
+                createdAt: now,
+                updatedAt: now,
             };
-            await setDoc(recordRef, record);
+
+            const { error: insertErr } = await supabase
+                .from(DISCIPLINE_TABLE)
+                .insert({
+                    source_project: SOURCE_PROJECT,
+                    firestore_id: recordId,
+                    school_id: schoolId,
+                    document: recordDoc,
+                });
+            if (insertErr) throw insertErr;
+
             await AuditLogService.logAction(
                 schoolId,
-                { uid: currentUser.uid, fullName: record.recordedByName, email: currentUser.email, role: userRole },
+                { uid: currentUser.uid, fullName: recordDoc.recordedByName, email: currentUser.email, role: userRole },
                 'DISCIPLINE_RECORD_CREATED',
-                { entityId: recordRef.id, studentId: student.id, severity: form.severity }
+                { entityId: recordId, studentId: student.id, severity: form.severity }
             );
+
             setForm({
                 studentId: '', incidentDate: isoDate(), category: CATEGORIES[0],
                 severity: 'Moderate', summary: '', actionTaken: '', followUpDate: '',
@@ -173,6 +226,9 @@ export default function Discipline() {
         }
     };
 
+    // ---------------------------------------------------------
+    // Notify parent via SMS
+    // ---------------------------------------------------------
     const notifyParent = async (record) => {
         if (!record.parentPhone) {
             setError('No parent or guardian phone number is saved for this student.');
@@ -186,7 +242,13 @@ export default function Discipline() {
         setNotice('');
         try {
             const message = `Dear parent/guardian, please contact ${userData?.schoolName || 'the school'} regarding a matter involving ${record.studentName}. Kindly speak with the school administration.`;
-            const token = await currentUser.getIdToken();
+
+            // Use the Supabase session access token (replaces Firebase getIdToken)
+            if (!supabaseSession?.access_token) {
+                throw new Error('Your session is unavailable. Please refresh the page and try again.');
+            }
+            const token = supabaseSession.access_token;
+
             const providerResponse = await fetchNetlifyFunction(
                 `sms-provider-settings?schoolId=${encodeURIComponent(schoolId)}`,
                 { headers: { Authorization: `Bearer ${token}` } }
@@ -226,11 +288,29 @@ export default function Discipline() {
                 }
             }
 
-            await setDoc(doc(db, 'discipline_records', record.id), {
-                parentNotified: true,
-                parentNotifiedAt: serverTimestamp(),
-                updatedAt: serverTimestamp(),
-            }, { merge: true });
+            // Mark the record as notified
+            const supabase = requireClient();
+            const now = new Date().toISOString();
+            const { data: existing, error: readErr } = await supabase
+                .from(DISCIPLINE_TABLE)
+                .select('document')
+                .eq('firestore_id', record.id)
+                .maybeSingle();
+            if (readErr) throw readErr;
+            if (existing?.document) {
+                const merged = {
+                    ...existing.document,
+                    parentNotified: true,
+                    parentNotifiedAt: now,
+                    updatedAt: now,
+                };
+                const { error: updErr } = await supabase
+                    .from(DISCIPLINE_TABLE)
+                    .update({ document: merged })
+                    .eq('firestore_id', record.id);
+                if (updErr) throw updErr;
+            }
+
             setNotice('Parent/guardian communication sent.');
             await loadData();
         } catch (sendError) {
@@ -241,12 +321,31 @@ export default function Discipline() {
         }
     };
 
+    // ---------------------------------------------------------
+    // Update status
+    // ---------------------------------------------------------
     const updateRecordStatus = async (record, status) => {
         try {
-            await updateDoc(doc(db, 'discipline_records', record.id), {
+            const supabase = requireClient();
+            const { data: existing, error: readErr } = await supabase
+                .from(DISCIPLINE_TABLE)
+                .select('document')
+                .eq('firestore_id', record.id)
+                .maybeSingle();
+            if (readErr) throw readErr;
+            if (!existing?.document) throw new Error('Record not found.');
+
+            const merged = {
+                ...existing.document,
                 status,
-                updatedAt: serverTimestamp(),
-            });
+                updatedAt: new Date().toISOString(),
+            };
+            const { error: updErr } = await supabase
+                .from(DISCIPLINE_TABLE)
+                .update({ document: merged })
+                .eq('firestore_id', record.id);
+            if (updErr) throw updErr;
+
             setRecords((previous) => previous.map((item) => (
                 item.id === record.id ? { ...item, status } : item
             )));
@@ -256,6 +355,9 @@ export default function Discipline() {
         }
     };
 
+    // ---------------------------------------------------------
+    // Export PDF (unchanged — no data-layer dependency)
+    // ---------------------------------------------------------
     const exportReport = async () => {
         if (!filteredRecords.length) {
             setError('There are no discipline records in the selected report range.');
