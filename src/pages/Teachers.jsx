@@ -1243,11 +1243,273 @@ export default function Teachers() {
         </div>
       </div>
 
-      {/* Add/Edit Modal — unchanged from original */}
+  {/* ---------- Add/Edit Modal ---------- */}
       {showTeacherModal && (
         <div className="modal-overlay active" id="teacherModal">
           <div className="modal">
-            {/* ... all the JSX for the modal is byte-for-byte identical to the original ... */}
+            <div className="modal-header">
+              <h2>{editingTeacher ? 'Edit Teacher' : 'Add Teacher'}</h2>
+              <button className="modal-close" onClick={() => setShowTeacherModal(false)}>
+                <i className="fas fa-times"></i>
+              </button>
+            </div>
+            <form onSubmit={handleFormSubmit}>
+              <div className="form-row">
+                <div className="form-group">
+                  <label>First Name <span className="required">*</span></label>
+                  <input type="text" value={formData.firstName}
+                    onChange={(e) => setFormData({ ...formData, firstName: e.target.value })} required />
+                </div>
+                <div className="form-group">
+                  <label>Last Name <span className="required">*</span></label>
+                  <input type="text" value={formData.lastName}
+                    onChange={(e) => setFormData({ ...formData, lastName: e.target.value })} required />
+                </div>
+              </div>
+
+              <div className="form-group">
+                <label>Email <span className="required">*</span></label>
+                <input type="email" value={formData.email}
+                  onChange={(e) => setFormData({ ...formData, email: e.target.value })} required />
+                <div className="help-text">
+                  {editingTeacher
+                    ? 'Change the email only if necessary. The account email is not changed automatically.'
+                    : 'A Firebase verification email will be sent to this address. Initial password: 12345678'}
+                </div>
+              </div>
+
+              {/* Assignments builder */}
+              <div className="form-group">
+                <label>Teaching Assignments <span className="required">*</span></label>
+                <div className="help-text" style={{ marginBottom: 12 }}>
+                  Pair each level, subject, and the classes the teacher handles.
+                  A teacher can be assigned to multiple levels.
+                  <br />
+                  <strong>School runs levels up to:</strong>{' '}
+                  {LEVEL_DISPLAY_NAMES[schoolHighestLevel] || schoolHighestLevel}.
+                  <br />
+                  <span style={{ color: 'var(--warning)' }}>
+                    A class can only be assigned to one teacher per subject. Classes already taken
+                    for the selected subject are greyed out and marked "(taken)".
+                  </span>
+                </div>
+
+                {formData.assignments.length > 0 && (
+                  <div style={{ marginBottom: 16, border: '1px solid var(--border)', borderRadius: 8, overflow: 'hidden' }}>
+                    {formData.assignments.map(a => {
+                      const levelInvalid = a.level && !isLevelAllowed(a.level);
+                      return (
+                        <div
+                          key={`${a.level || 'na'}-${a.subject}`}
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: 12,
+                            padding: '10px 14px',
+                            borderBottom: '1px solid var(--border)',
+                            background: levelInvalid ? 'var(--surface)' : 'white'
+                          }}
+                        >
+                          <div style={{ minWidth: 150, color: 'var(--secondary)', fontSize: 13 }}>
+                            {a.level ? (
+                              <span className={`level-tag ${levelInvalid ? 'level-tag-invalid' : ''}`}>
+                                {LEVEL_DISPLAY_NAMES[a.level] || a.level}
+                                {levelInvalid && (
+                                  <i className="fas fa-exclamation-triangle" style={{ marginLeft: 6 }} />
+                                )}
+                              </span>
+                            ) : (
+                              <span style={{ fontSize: 11, color: 'var(--gray)' }}>(no level)</span>
+                            )}
+                          </div>
+                          <div style={{ fontWeight: 600, minWidth: 130, color: 'var(--secondary)' }}>
+                            {a.subject}
+                          </div>
+                          <div style={{ flex: 1, display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                            {a.classes.map(c => (
+                              <span key={c} className="selected-item" style={{ background: 'var(--surface-subtle)', color: 'var(--brand-primary)' }}>
+                                {c}
+                                <button
+                                  type="button"
+                                  className="remove-btn"
+                                  style={{ color: 'var(--brand-primary)' }}
+                                  onClick={() => handleRemoveClassFromAssignment(a.level, a.subject, c)}
+                                  title={`Remove ${c}`}
+                                >×</button>
+                              </span>
+                            ))}
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveAssignment(a.level, a.subject)}
+                            style={{ background: 'transparent', border: 'none', color: 'var(--danger)', cursor: 'pointer', fontSize: 14, padding: '4px 8px' }}
+                            title={`Remove all ${a.subject} assignments`}
+                          >
+                            <i className="fas fa-trash"></i>
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+
+                <div style={{ padding: 14, background: 'var(--light)', borderRadius: 8, border: '1px dashed var(--border)' }}>
+                  <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--gray)', marginBottom: 8, textTransform: 'uppercase', letterSpacing: 0.4 }}>
+                    Add Assignment
+                  </div>
+
+                  {/* Row 1: Level + Subject */}
+                  <div className="form-row" style={{ marginBottom: 12 }}>
+                    <div className="form-group" style={{ marginBottom: 0 }}>
+                      <label style={{ fontSize: 13 }}>Level</label>
+                      <select
+                        value={newAssignmentLevel}
+                        onChange={(e) => {
+                          setNewAssignmentLevel(e.target.value);
+                          setNewAssignmentSubject('');
+                          setNewAssignmentClasses([]);
+                        }}
+                      >
+                        <option value="">Select level…</option>
+                        {schoolLevels.map(lvl => (
+                          <option key={lvl} value={lvl}>
+                            {LEVEL_DISPLAY_NAMES[lvl] || lvl}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="form-group" style={{ marginBottom: 0 }}>
+                      <label style={{ fontSize: 13 }}>Subject</label>
+                      <select
+                        value={newAssignmentSubject}
+                        onChange={(e) => {
+                          setNewAssignmentSubject(e.target.value);
+                          // Clear any previously-selected classes that are now taken.
+                          setNewAssignmentClasses((prev) =>
+                            prev.filter((cls) => !isClassTaken(e.target.value, cls))
+                          );
+                        }}
+                        disabled={!newAssignmentLevel}
+                      >
+                        <option value="">
+                          {newAssignmentLevel ? 'Select subject…' : 'Select level first'}
+                        </option>
+                        {getAvailableSubjects(newAssignmentLevel).map(s => (
+                          <option key={s} value={s}>{s}</option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+
+                  {/* Row 2: Classes (with taken-disabled) */}
+                  <div className="form-group" style={{ marginBottom: 12 }}>
+                    <label style={{ fontSize: 13 }}>Classes</label>
+                    <select
+                      multiple
+                      value={newAssignmentClasses}
+                      onChange={(e) => {
+                        const opts = e.target.options;
+                        const selected = [];
+                        for (let i = 0; i < opts.length; i++) {
+                          if (opts[i].selected && !opts[i].disabled) selected.push(opts[i].value);
+                        }
+                        setNewAssignmentClasses(selected);
+                      }}
+                      disabled={!newAssignmentLevel}
+                      style={{ height: 160 }}
+                    >
+                      {availableClassesForNewAssignment.map(({ cls, disabled, holder }) => (
+                        <option
+                          key={cls}
+                          value={cls}
+                          disabled={disabled}
+                          title={disabled
+                            ? `Already assigned to ${holder?.teacherName || 'another teacher'} for ${newAssignmentSubject}`
+                            : undefined}
+                          style={disabled ? { color: 'var(--text-muted)', fontStyle: 'italic' } : undefined}
+                        >
+                          {cls}{disabled ? ` — (taken by ${holder?.teacherName || 'another teacher'})` : ''}
+                        </option>
+                      ))}
+                    </select>
+                    <div className="help-text">
+                      Hold Ctrl/Cmd to select multiple classes.
+                      {!newAssignmentLevel && ' Select a level to see classes.'}
+                      {newAssignmentLevel && !newAssignmentSubject && ' Select a subject to see which classes are still available.'}
+                    </div>
+
+                    {/* Taken chips summary */}
+                    {newAssignmentSubject && (() => {
+                      const taken = availableClassesForNewAssignment.filter(c => c.disabled);
+                      if (taken.length === 0) return null;
+                      return (
+                        <div className="taken-hint">
+                          {taken.map(({ cls, holder }) => (
+                            <span key={cls} className="taken-pill" title={`${newAssignmentSubject} in ${cls} is held by ${holder?.teacherName || 'another teacher'}`}>
+                              <i className="fas fa-lock"></i>
+                              {cls}
+                              <span style={{ fontWeight: 500, opacity: 0.85 }}>
+                                · {holder?.teacherName || 'taken'}
+                              </span>
+                            </span>
+                          ))}
+                        </div>
+                      );
+                    })()}
+                  </div>
+
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    onClick={handleAddAssignment}
+                    disabled={!newAssignmentLevel || !newAssignmentSubject || newAssignmentClasses.length === 0}
+                    style={{ width: '100%', justifyContent: 'center' }}
+                  >
+                    <i className="fas fa-plus"></i> Add Assignment
+                  </button>
+                </div>
+              </div>
+
+              <div className="form-row">
+                <div className="form-group">
+                  <label>Status</label>
+                  <select value={formData.status}
+                    onChange={(e) => setFormData({ ...formData, status: e.target.value })} required>
+                    <option value="active">Active</option>
+                    <option value="inactive">Inactive</option>
+                    <option value="pending">Pending</option>
+                    <option value="invited">Invited</option>
+                  </select>
+                </div>
+                <div className="form-group">
+                  <label>Phone Number</label>
+                  <input type="tel" value={formData.phone}
+                    onChange={(e) => setFormData({ ...formData, phone: e.target.value })} />
+                </div>
+              </div>
+
+              <div className="form-group">
+                <label>Qualification</label>
+                <input type="text" value={formData.qualification}
+                  onChange={(e) => setFormData({ ...formData, qualification: e.target.value })}
+                  placeholder="e.g. B.Ed, M.Sc" />
+              </div>
+
+              <div className="form-group">
+                <label>Address</label>
+                <textarea rows="2" value={formData.address}
+                  onChange={(e) => setFormData({ ...formData, address: e.target.value })}></textarea>
+              </div>
+
+              <div className="modal-footer">
+                <button type="button" className="btn btn-outline" onClick={() => setShowTeacherModal(false)}>
+                  Cancel
+                </button>
+                <button type="submit" className="btn btn-primary">
+                  {editingTeacher ? 'Update Teacher' : 'Save Teacher'}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}
