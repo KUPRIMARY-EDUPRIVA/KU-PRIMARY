@@ -1,13 +1,11 @@
+// src/pages/StudentPromotion.jsx
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import {
-    collection, getDocs, limit, orderBy, query, where,
-} from 'firebase/firestore';
 import { useAuth } from '../context/AuthContext';
 import { useSchool } from '../context/SchoolContext';
 import { useSync } from '../context/SyncContext';
+import { getSupabaseClient } from '../services/supabaseAuth';
 import Layout from '../components/Layout/Layout';
 import LoadingSpinner from '../components/Common/LoadingSpinner';
-import { db } from '../firebase';
 import { loadStudentRoster } from '../services/studentRosterService';
 import {
     applyStudentYearEndDecision,
@@ -19,6 +17,11 @@ import { AuditLogService } from '../services/auditService';
 import { LEVEL_ORDER } from '../utils/constants';
 import { isSchoolAdminRole } from '../utils/roles';
 import { showAppNotice } from '../utils/appNotice';
+
+// ─────────────────────────────────────────────────────────────
+// Supabase tables
+// ─────────────────────────────────────────────────────────────
+const OPERATIONS_TABLE = 'edupriva_student_promotion_operations';
 
 const CLOSED_STATUSES = new Set(['archived', 'graduated', 'transferred', 'deleted']);
 const DECISIONS = [
@@ -35,12 +38,23 @@ const studentName = (student) =>
     || student.name
     || 'Unnamed student';
 
+function requireClient() {
+    const supabase = getSupabaseClient();
+    if (!supabase) throw new Error('Supabase is not configured.');
+    return supabase;
+}
+
+function flattenRow(row) {
+    return { id: row.firestore_id, ...(row.document || {}) };
+}
+
 export default function StudentPromotion() {
     const { currentUser, userData, userRole } = useAuth();
     const { getLevelClasses } = useSchool();
     const { isOnline } = useSync();
     const schoolId = userData?.schoolId;
     const allowed = isSchoolAdminRole(userRole || userData?.role);
+
     const [students, setStudents] = useState([]);
     const [operations, setOperations] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -61,19 +75,39 @@ export default function StudentPromotion() {
         LEVEL_ORDER.map((level) => [level, getLevelClasses(level) || []])
     ), [getLevelClasses]);
 
+    // ---------------------------------------------------------
+    // Load recorded operations — Supabase
+    // ---------------------------------------------------------
     const loadOperations = useCallback(async () => {
         if (!schoolId || !academicYear) {
             setOperations([]);
             return;
         }
-        const snapshot = await getDocs(query(
-            collection(db, 'student_promotion_operations'),
-            where('schoolId', '==', schoolId),
-            where('academicYear', '==', academicYear),
-            orderBy('createdAt', 'desc'),
-            limit(500)
-        ));
-        setOperations(snapshot.docs.map((item) => ({ id: item.id, ...item.data() })));
+        try {
+            const supabase = requireClient();
+            const { data, error: fetchErr } = await supabase
+                .from(OPERATIONS_TABLE)
+                .select('firestore_id, document')
+                .eq('school_id', schoolId)
+                .eq('document->>academicYear', academicYear)
+                .limit(500);
+
+            if (fetchErr) throw fetchErr;
+
+            // Client-side sort by createdAt desc (was orderBy('createdAt', 'desc'))
+            const list = (data || [])
+                .map(flattenRow)
+                .sort((a, b) => {
+                    const ta = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+                    const tb = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+                    return tb - ta;
+                });
+
+            setOperations(list);
+        } catch (err) {
+            console.error('[StudentPromotion] loadOperations failed:', err);
+            setOperations([]);
+        }
     }, [schoolId, academicYear]);
 
     const reload = useCallback(async () => {
@@ -120,10 +154,15 @@ export default function StudentPromotion() {
         .sort((left, right) => String(left).localeCompare(String(right))),
     [students, levelFilter]);
 
-    const rosterById = useMemo(() => new Map(students.map((student) => [student.id, student])), [students]);
+    const rosterById = useMemo(
+        () => new Map(students.map((student) => [student.id, student])),
+        [students]
+    );
+
     const toggleStudent = (id) => setSelectedIds((previous) =>
         previous.includes(id) ? previous.filter((value) => value !== id) : [...previous, id]
     );
+
     const selectVisible = (checked) => setSelectedIds((previous) => {
         const visible = new Set(visibleStudents.map((student) => student.id));
         return checked
@@ -407,7 +446,7 @@ export default function StudentPromotion() {
                                                 <small>{rosterById.get(operation.studentId)?.admissionNumber || operation.studentId}</small></td>
                                             <td>{operation.action}</td>
                                             <td>{operation.status}</td>
-                                            <td>{operation.createdAt?.toDate?.().toLocaleString?.() || '—'}</td>
+                                            <td>{operation.createdAt ? new Date(operation.createdAt).toLocaleString() : '—'}</td>
                                             <td>{operation.status === 'applied' && (
                                                 <button type="button" className="btn btn-outline btn-sm" disabled={busy || !isOnline}
                                                     onClick={() => rollback(operation)}>Rollback</button>
