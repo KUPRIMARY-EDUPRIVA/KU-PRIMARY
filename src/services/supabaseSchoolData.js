@@ -1,3 +1,4 @@
+// src/services/supabaseSchoolData.js
 import { getSupabaseClient } from './supabaseAuth';
 
 const TABLES = {
@@ -52,30 +53,88 @@ export async function getImportedSchool({ client, sourceProject, schoolId }) {
         : null;
 }
 
+/**
+ * School context for the Attendance page.
+ *
+ * Historically this called `edupriva_attendance_context` RPC, but that
+ * function isn't present in this project. The context is just a row
+ * lookup against edupriva_schools, so we read it directly.
+ */
 export async function getSupabaseAttendanceContext({ client, sourceProject, schoolId }) {
     if (!sourceProject || !schoolId) throw new Error('Active school membership is required.');
-    const { data, error } = await getClient(client).rpc('edupriva_attendance_context', {
-        p_source_project: sourceProject,
-        p_school_id: schoolId,
-    });
+
+    const { data, error } = await getClient(client)
+        .from(TABLES.schools)
+        .select('firestore_id, school_id, document')
+        .eq('source_project', sourceProject)
+        .eq('school_id', schoolId)
+        .maybeSingle();
+
     if (error) throw error;
-    if (data !== null && (typeof data !== 'object' || Array.isArray(data))) {
-        throw new Error('Supabase returned an invalid attendance school context.');
-    }
-    return data;
+    if (!data) return null;
+
+    const doc = data.document || {};
+
+    return {
+        id: data.firestore_id || data.school_id,
+        firestoreId: data.firestore_id,
+        schoolId: data.school_id,
+        sourceProject,
+        name: doc.schoolName || doc.name || '',
+        schoolName: doc.schoolName || doc.name || '',
+        motto: doc.motto || '',
+        address: doc.address || '',
+        phone: doc.phone || '',
+        email: doc.email || '',
+        logoUrl: doc.logoUrl || doc.schoolLogo || '',
+        stampUrl: doc.stampUrl || doc.schoolStamp || '',
+        principalSignatureUrl: doc.principalSignatureUrl || doc.principalSignature || '',
+        currentTerm: doc.currentTerm || 1,
+        termStart: doc.termStart || null,
+        currentTermEnd: doc.currentTermEnd || null,
+        nextTermStart: doc.nextTermStart || null,
+        academicYear: doc.academicYear || null,
+        highestLevel: doc.highestLevel || 'senior-school',
+        useCustomClasses: doc.useCustomClasses === true,
+        customClasses: Array.isArray(doc.customClasses) ? doc.customClasses : [],
+        customSubjects: Array.isArray(doc.customSubjects) ? doc.customSubjects : [],
+    };
 }
 
+/**
+ * Classes assigned to the calling teacher.
+ *
+ * Historically this called `edupriva_my_class_teacher_classes` RPC.
+ * Now we read the classTeachers map off the school document and
+ * filter down to the entries whose value is the current auth.uid().
+ */
 export async function getSupabaseClassTeacherClasses({ client, sourceProject, schoolId }) {
     if (!sourceProject || !schoolId) throw new Error('Active school membership is required.');
-    const { data, error } = await getClient(client).rpc('edupriva_my_class_teacher_classes', {
-        p_source_project: sourceProject,
-        p_school_id: schoolId,
-    });
+
+    const supabase = getClient(client);
+
+    // 1. Get the current user's auth UUID
+    const { data: { user }, error: authErr } = await supabase.auth.getUser();
+    if (authErr) throw authErr;
+    if (!user) return [];
+
+    // 2. Read the school document (contains classTeachers: { "Grade 3": "<uid>", ... })
+    const { data, error } = await supabase
+        .from(TABLES.schools)
+        .select('document')
+        .eq('source_project', sourceProject)
+        .eq('school_id', schoolId)
+        .maybeSingle();
+
     if (error) throw error;
-    if (!Array.isArray(data) || data.some((className) => typeof className !== 'string')) {
-        throw new Error('Supabase returned an invalid class-teacher assignment list.');
-    }
-    return data;
+    if (!data?.document) return [];
+
+    const classTeachers = data.document.classTeachers || {};
+
+    // 3. Return the classes whose mapped teacher is the current user
+    return Object.entries(classTeachers)
+        .filter(([, teacherUid]) => teacherUid === user.id)
+        .map(([className]) => className);
 }
 
 export async function countImportedRecords({
