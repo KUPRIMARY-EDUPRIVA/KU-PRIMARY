@@ -2,11 +2,7 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
-import { db } from '../../firebase';
-import {
-    collection, query, where, getDocs, doc, getDoc,
-    orderBy, limit, startAfter
-} from 'firebase/firestore';
+import { getSupabaseClient } from '../../services/supabaseAuth';
 import Layout from '../../components/Layout/Layout';
 import LoadingSpinner from '../../components/Common/LoadingSpinner';
 import { showAppNotice } from '../../utils/appNotice';
@@ -23,18 +19,26 @@ import { getCachedStudentRoster } from '../../services/studentRosterService';
 
 // ---- Constants ----
 const PAGE_SIZE = 15;
-const QUERY_LIMIT = 500; // cap per load — avoids runaway reads
+const QUERY_LIMIT = 500;
 const MAX_STUDENTS_TO_FETCH = 100;
 
-// ------------------------------------------------------------
-// Does this userData describe a teacher with any assignment?
-// Checks every shape the Teachers page might have written:
-//   - assignments: [{ subject, classes: [...] }]   (new)
-//   - classes: [...]                                (legacy)
-//   - subjects: [...]                               (legacy)
-//   - levels: [...]                                 (legacy)
-//   - level: 'junior-school'                        (legacy)
-// ------------------------------------------------------------
+// ─────────────────────────────────────────────────────────────
+// Supabase tables
+// ─────────────────────────────────────────────────────────────
+const SCORES_TABLE = 'edupriva_student_scores';
+const STUDENTS_TABLE = 'edupriva_students';
+const TEACHERS_TABLE = 'edupriva_teachers';
+
+function requireClient() {
+    const supabase = getSupabaseClient();
+    if (!supabase) throw new Error('Supabase is not configured.');
+    return supabase;
+}
+
+function flattenRow(row) {
+    return { id: row.firestore_id, ...(row.document || {}) };
+}
+
 function userDataDescribesTeacher(ud) {
     if (!ud) return false;
     if (Array.isArray(ud.assignments) && ud.assignments.length > 0) return true;
@@ -64,7 +68,7 @@ export default function TeacherReports() {
 
     const [currentPage, setCurrentPage] = useState(1);
 
-    // ---- Filtered scores (memoized) ----
+    // ---- Filtered scores ----
     const filteredScores = useMemo(() => {
         const { level, subject, studentId } = filters;
         return allScores.filter((s) => {
@@ -75,7 +79,7 @@ export default function TeacherReports() {
         });
     }, [allScores, filters]);
 
-    // ---- Stats (memoized) ----
+    // ---- Stats ----
     const stats = useMemo(() => {
         if (allScores.length === 0) {
             return { totalAssessments: 0, studentsAssessed: 0, subjectsTaught: 0, avgScore: 0 };
@@ -100,7 +104,7 @@ export default function TeacherReports() {
         };
     }, [allScores]);
 
-    // ---- Dropdown options (memoized) ----
+    // ---- Dropdown options ----
     const availableSubjects = useMemo(() => {
         const set = new Set();
         allScores.forEach((s) => { if (s.subject) set.add(s.subject); });
@@ -117,20 +121,12 @@ export default function TeacherReports() {
             }));
     }, [students]);
 
-    // ---- Notification ----
     const showNotification = useCallback((message, type = 'info') => {
         showAppNotice(message, type);
     }, []);
 
     // ------------------------------------------------------------
-    // Resolve the teacher record.
-    //
-    // Priority:
-    //   1. `userData` (Firestore `users/{uid}` via AuthContext) —
-    //      the source the Teachers page now writes to.
-    //   2. `teachers` collection lookup by email (legacy).
-    //   3. Minimal object built from `currentUser` + `userData` — so
-    //      the page never crashes and PDFs still render a header.
+    // Resolve the teacher record (Supabase)
     // ------------------------------------------------------------
     const resolveTeacherData = useCallback(async (schoolId) => {
         // 1) Prefer userData when it describes a teacher
@@ -148,7 +144,6 @@ export default function TeacherReports() {
                 email: userData.email || currentUser.email,
                 schoolId,
                 profileImageUrl: userData.profileImageUrl || userData.schoolLogo || '',
-                // Carry assignments through in case PDFs want them
                 assignments: Array.isArray(userData.assignments) ? userData.assignments : [],
                 classes: Array.isArray(userData.classes) ? userData.classes : [],
                 subjects: Array.isArray(userData.subjects) ? userData.subjects : [],
@@ -156,22 +151,23 @@ export default function TeacherReports() {
             };
         }
 
-        // 2) Fall back to the teachers collection by email
+        // 2) Fall back to edupriva_teachers by email
         try {
-            const teacherQ = query(
-                collection(db, 'teachers'),
-                where('email', '==', currentUser.email),
-                limit(1)
-            );
-            const tSnap = await getDocs(teacherQ);
-            if (!tSnap.empty) {
-                return { id: tSnap.docs[0].id, ...tSnap.docs[0].data() };
+            const supabase = requireClient();
+            const { data, error } = await supabase
+                .from(TEACHERS_TABLE)
+                .select('firestore_id, document')
+                .ilike('document->>email', currentUser.email || '')
+                .limit(1);
+            if (error) console.warn('teachers lookup failed:', error.message);
+            if (data && data.length > 0) {
+                return flattenRow(data[0]);
             }
         } catch (err) {
             console.warn('teachers collection lookup failed:', err);
         }
 
-        // 3) Last resort: minimal object from currentUser + userData
+        // 3) Last resort: minimal object
         if (currentUser) {
             const fullName = userData?.fullName
                 || currentUser.displayName
@@ -190,7 +186,7 @@ export default function TeacherReports() {
         return null;
     }, [currentUser, userData]);
 
-    // ---- Load teacher + scores ----
+    // ---- Load teacher + scores (Supabase) ----
     const loadTeacherData = useCallback(async () => {
         setLoading(true);
         try {
@@ -201,67 +197,68 @@ export default function TeacherReports() {
                 return;
             }
 
-            // 1. Resolve teacher (userData first, then teachers, then minimal)
+            // 1. Resolve teacher
             const teacher = await resolveTeacherData(schoolId);
             setTeacherData(teacher);
 
-            // 2. Load scores — bounded, one query
-            const scoresQ = query(
-                collection(db, 'student_scores'),
-                where('schoolId', '==', schoolId),
-                where('teacherId', '==', currentUser.uid),
-                orderBy('recordedAt', 'desc'),
-                limit(QUERY_LIMIT)
-            );
-            const scoresSnap = await getDocs(scoresQ);
+            // 2. Load scores — one query, sorted client-side
+            const supabase = requireClient();
+            const { data: scoreRows, error: scoreErr } = await supabase
+                .from(SCORES_TABLE)
+                .select('firestore_id, document')
+                .eq('school_id', schoolId)
+                .eq('document->>teacherId', currentUser.uid)
+                .limit(QUERY_LIMIT);
 
-            const rawScores = scoresSnap.docs.map((d) => {
-                const data = d.data();
-                const ts = data.recordedAt?.toDate?.()
-                    || (data.recordedAt ? new Date(data.recordedAt) : null);
-                return {
-                    id: d.id,
-                    ...data,
-                    _recordedAt: ts,
-                    recordedAtDisplay: ts && !isNaN(ts) ? ts.toLocaleDateString() : 'N/A'
-                };
-            });
+            if (scoreErr) throw scoreErr;
+
+            const rawScores = (scoreRows || [])
+                .map((row) => {
+                    const data = row.document || {};
+                    const recordedAtRaw = data.recordedAt;
+                    const ts = recordedAtRaw ? new Date(recordedAtRaw) : null;
+                    return {
+                        id: row.firestore_id,
+                        ...data,
+                        _recordedAt: ts,
+                        recordedAtDisplay: ts && !isNaN(ts) ? ts.toLocaleDateString() : 'N/A',
+                    };
+                })
+                // Sort by recordedAt desc (mirrors the old orderBy)
+                .sort((a, b) => {
+                    const ta = a._recordedAt ? a._recordedAt.getTime() : 0;
+                    const tb = b._recordedAt ? b._recordedAt.getTime() : 0;
+                    return tb - ta;
+                });
 
             setAllScores(rawScores);
 
-            // Reuse the local roster; retain bounded document lookups if it is
-            // unavailable so reports for students outside the cache still work.
+            // 3. Resolve student identities
             const uniqueIds = [...new Set(rawScores.map((s) => s.studentId).filter(Boolean))];
             const studentsMap = new Map();
+
+            // 3a. Try cached roster first
             const cachedRoster = await getCachedStudentRoster(schoolId);
             if (cachedRoster) {
                 const matching = new Set(uniqueIds);
                 cachedRoster.forEach((student) => {
                     if (matching.has(student.id)) studentsMap.set(student.id, student);
                 });
-            } else if (uniqueIds.length > 0) {
-                const chunks = [];
-                for (let i = 0; i < uniqueIds.length; i += 10) {
-                    chunks.push(uniqueIds.slice(i, i + 10));
-                }
-                // Cap the number of chunks to avoid runaway reads
-                const limitedChunks = chunks.slice(0, Math.ceil(MAX_STUDENTS_TO_FETCH / 10));
+            }
 
-                const results = await Promise.all(
-                    limitedChunks.map((chunk) =>
-                        getDocs(
-                            query(
-                                collection(db, 'students'),
-                                where('__name__', 'in', chunk)
-                            )
-                        ).catch(() => ({ docs: [] }))
-                    )
-                );
+            // 3b. For any missing student IDs, fetch from Supabase
+            const stillMissing = uniqueIds.filter((id) => !studentsMap.has(id));
+            if (stillMissing.length > 0) {
+                const limitedIds = stillMissing.slice(0, MAX_STUDENTS_TO_FETCH);
+                const { data: studentRows, error: stuErr } = await supabase
+                    .from(STUDENTS_TABLE)
+                    .select('firestore_id, document')
+                    .eq('school_id', schoolId)
+                    .in('firestore_id', limitedIds);
 
-                results.forEach((snap) => {
-                    snap.docs.forEach((d) => {
-                        studentsMap.set(d.id, { id: d.id, ...d.data() });
-                    });
+                if (stuErr) console.warn('student lookup failed:', stuErr.message);
+                (studentRows || []).forEach((row) => {
+                    studentsMap.set(row.firestore_id, flattenRow(row));
                 });
             }
 
@@ -279,7 +276,7 @@ export default function TeacherReports() {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [currentUser?.uid, userData?.schoolId]);
 
-    // ---- Filter handlers ----
+    // ---- Filter handlers (unchanged) ----
     const handleFilterChange = (e) => {
         const key = e.target.name || e.target.id.replace('filter', '').toLowerCase();
         setFilters((prev) => ({
@@ -304,7 +301,6 @@ export default function TeacherReports() {
         }
     };
 
-    // ---- View record (still an alert; a modal would be nicer but keep scope tight) ----
     const viewRecord = (id) => {
         const score = allScores.find((s) => s.id === id);
         if (!score) return showNotification('Record not found', 'error');
@@ -329,7 +325,6 @@ export default function TeacherReports() {
         );
     };
 
-    // ---- Build meta for PDFs ----
     const buildMeta = () => ({
         schoolName: userData?.schoolName || 'EDUPRIVA',
         schoolMotto: userData?.schoolMotto || 'Powering Modern Education',
@@ -359,7 +354,6 @@ export default function TeacherReports() {
         };
     };
 
-    // ---- Export single ----
     const exportRecord = async (id) => {
         const score = allScores.find((s) => s.id === id);
         if (!score) return showNotification('Record not found', 'error');
@@ -375,7 +369,6 @@ export default function TeacherReports() {
         }
     };
 
-    // ---- Export all ----
     const exportAllReports = async () => {
         if (filteredScores.length === 0) {
             return showNotification('No records to export', 'warning');
@@ -393,13 +386,11 @@ export default function TeacherReports() {
         }
     };
 
-    // ---- Pagination helper ----
     const pagedScores = useMemo(() => {
         const start = (currentPage - 1) * PAGE_SIZE;
         return filteredScores.slice(start, start + PAGE_SIZE);
     }, [filteredScores, currentPage]);
 
-    // ---- Render table row ----
     const renderRow = (score, index) => {
         const student = students.find((s) => s.id === score.studentId);
         const studentName = student
@@ -454,9 +445,7 @@ export default function TeacherReports() {
                     <span style={{
                         display: 'inline-block', padding: '2px 10px', borderRadius: 12,
                         fontSize: 11, fontWeight: 700, minWidth: 35,
-                        background: grade.level === 'EE' ? 'var(--surface-subtle)'
-                            : grade.level === 'ME' ? 'var(--surface-subtle)'
-                            : grade.level === 'AE' ? 'var(--surface-subtle)' : 'var(--surface-subtle)',
+                        background: 'var(--surface-subtle)',
                         color: grade.level === 'EE' ? 'var(--success)'
                             : grade.level === 'ME' ? 'var(--brand-primary)'
                             : grade.level === 'AE' ? 'var(--warning)' : 'var(--danger)',
@@ -499,14 +488,12 @@ export default function TeacherReports() {
         );
     };
 
-    // ---- Render pagination ----
     const totalPages = Math.ceil(filteredScores.length / PAGE_SIZE);
 
     if (loading) return <LoadingSpinner fullScreen text="Loading reports..." />;
 
     return (
         <Layout title="My Reports">
-            {/* Stats */}
             <div className="stats-grid" style={{
                 display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
                 gap: 20, marginBottom: 30
@@ -532,7 +519,6 @@ export default function TeacherReports() {
                 ))}
             </div>
 
-            {/* Filters */}
             <div className="filters-section" style={{
                 background: 'white', borderRadius: 12, padding: 20,
                 boxShadow: '0 4px 6px color-mix(in srgb, var(--text) 7%, transparent)', marginBottom: 25,
@@ -568,7 +554,6 @@ export default function TeacherReports() {
                 </button>
             </div>
 
-            {/* Actions */}
             <div style={{ display: 'flex', gap: 10, marginBottom: 20, flexWrap: 'wrap' }}>
                 <button
                     onClick={exportAllReports}
@@ -583,7 +568,6 @@ export default function TeacherReports() {
                 </button>
             </div>
 
-            {/* Table */}
             <div className="table-container" style={{
                 background: 'white', borderRadius: 12,
                 boxShadow: '0 4px 6px color-mix(in srgb, var(--text) 7%, transparent)', overflow: 'hidden'
@@ -621,7 +605,6 @@ export default function TeacherReports() {
                     </table>
                 </div>
 
-                {/* Pagination */}
                 <div style={{
                     display: 'flex', justifyContent: 'space-between', alignItems: 'center',
                     padding: '15px 20px', background: 'white', borderTop: '1px solid var(--surface-subtle)',
@@ -665,7 +648,7 @@ export default function TeacherReports() {
     );
 }
 
-// ---- Styles ----
+// ---- Styles (unchanged) ----
 const labelStyle = {
     display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--brand-dark)', marginBottom: 5
 };
