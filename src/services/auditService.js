@@ -90,7 +90,7 @@ function millisOf(ts) {
    Supabase-backed implementation
    ============================================================ */
 
-const AUDIT_TABLE = 'firebase_migration_audit_logs';
+const AUDIT_TABLE = 'edupriva_audit_logs';
 
 export const AuditLogService = {
   /**
