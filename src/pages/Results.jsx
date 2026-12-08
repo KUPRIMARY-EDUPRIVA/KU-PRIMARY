@@ -13,11 +13,10 @@ import {
 import { idbGet, idbSet } from '../services/cache';
 import { getCachedStudentRoster } from '../services/studentRosterService';
 import { downloadStudentReportCardPDF, downloadStudentReportPDF, downloadRankingPDF } from '../services/pdf';
-import { db } from '../firebase';
+import { getSupabaseClient } from '../services/supabaseAuth';
 import { fetchNetlifyFunction } from '../services/netlifyApi';
 import { normalizeAdmissionNumber } from '../services/admissionNumberService';
 import { AuditLogService, AUDIT_ACTIONS } from '../services/auditService';
-import { collection, query, where, getDocs, doc, setDoc, serverTimestamp } from 'firebase/firestore';
 import Layout from '../components/Layout/Layout';
 import LoadingSpinner from '../components/Common/LoadingSpinner';
 import { showAppNotice } from '../utils/appNotice';
@@ -30,6 +29,16 @@ import {
     LEVEL_CLASSES, LEVEL_DISPLAY_NAMES, LEVEL_ORDER, getExpectedSubjects, getCBCGrade, ASSESSMENT_TYPES,
     computeScorePercentage
 } from '../utils/constants';
+// ─────────────────────────────────────────────────────────────
+// Supabase tables + helpers
+// ─────────────────────────────────────────────────────────────
+const LEVEL_PERMISSIONS_TABLE = 'edupriva_level_permissions';
+
+function requireClient() {
+    const supabase = getSupabaseClient();
+    if (!supabase) throw new Error('Supabase is not configured.');
+    return supabase;
+}
 
 const MAX_IMPORT_SIZE = 5 * 1024 * 1024;
 const EMPTY_LEVELS = [];
@@ -211,23 +220,45 @@ await supabase
     }, [location]);
 
     const loadTeacherAccess = async () => {
-        try {
-            const tokenResult = await currentUser.getIdTokenResult(true);
-            const c = tokenResult.claims || {};
-            if (c.classes || c.subjects || c.level) {
-                const claimsClasses = Array.isArray(c.classes) ? c.classes : [];
-                const claimsSubjects = Array.isArray(c.subjects) ? c.subjects : [];
-                const claimsLevels = Array.isArray(c.levels) ? c.levels : (c.level ? [c.level] : []);
-                setTeacherAccess({
-                    level: c.level || claimsLevels[0] || '',
-                    levels: claimsLevels, subjects: claimsSubjects, classes: claimsClasses
-                });
-                if (c.level) setSelectedLevel(c.level);
-                if (claimsSubjects.length === 1) setSelectedSubject(claimsSubjects[0]);
-                if (claimsClasses.length === 1) setSelectedClass(claimsClasses[0]);
-                return;
-            }
-        } catch (e) { console.warn('Custom claims read failed, falling back to userData:', e); }
+    // Custom claims are no longer used — read assignment data from edupriva_users instead.
+try {
+    const supabase = requireClient();
+    const uid = currentUser.uid;
+    const { data: userRow } = await supabase
+        .from('edupriva_users')
+        .select('document')
+        .eq('firestore_id', uid)
+        .maybeSingle();
+
+    if (userRow?.document) {
+        const d = userRow.document;
+        const assignments = Array.isArray(d.assignments) ? d.assignments : [];
+        const claimsClasses = Array.isArray(d.classes) && d.classes.length > 0
+            ? d.classes
+            : [...new Set(assignments.flatMap((a) => (Array.isArray(a.classes) ? a.classes : [])))];
+        const claimsSubjects = Array.isArray(d.subjects) && d.subjects.length > 0
+            ? d.subjects
+            : [...new Set(assignments.map((a) => a.subject).filter(Boolean))];
+        const claimsLevels = Array.isArray(d.levels) && d.levels.length > 0
+            ? d.levels
+            : (d.level ? [d.level] : []);
+
+        if (claimsClasses.length || claimsSubjects.length || claimsLevels.length) {
+            setTeacherAccess({
+                level: d.level || claimsLevels[0] || '',
+                levels: claimsLevels,
+                subjects: claimsSubjects,
+                classes: claimsClasses,
+            });
+            if (d.level) setSelectedLevel(d.level);
+            if (claimsSubjects.length === 1) setSelectedSubject(claimsSubjects[0]);
+            if (claimsClasses.length === 1) setSelectedClass(claimsClasses[0]);
+            return;
+        }
+    }
+} catch (e) {
+    console.warn('teacher access read from edupriva_users failed, falling back to userData:', e);
+}
 
         if (!userData) return;
 
