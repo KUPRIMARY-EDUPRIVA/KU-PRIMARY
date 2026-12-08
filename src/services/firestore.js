@@ -1,20 +1,29 @@
 // src/services/firestore.js
-import {
-    collection, query, where, getDocs, doc, getDoc,
-    orderBy, limit, startAfter, writeBatch, setDoc,
-    serverTimestamp, onSnapshot
-} from 'firebase/firestore';
-import { db } from '../firebase';
 import { normalizeAdmissionNumber } from './admissionNumberService';
 import {
-    makeScoreId, makeAssessmentConfigId,
-    makePaperConfigId
+    makeScoreId,
+    makeAssessmentConfigId,
+    makePaperConfigId,
 } from '../utils/scoreId';
 import {
-    withMemoryCache, getMemory, setMemory, idbGet, idbSet
+    withMemoryCache, getMemory, setMemory, idbGet, idbSet,
 } from './cache';
 import { computeScorePercentage } from '../utils/constants';
+import { getSupabaseClient } from './supabaseAuth';
 
+// ─────────────────────────────────────────────────────────────
+// Supabase tables
+// ─────────────────────────────────────────────────────────────
+const ASSESSMENT_CONFIGS_TABLE = 'edupriva_assessment_configs';
+const PAPER_CONFIGS_TABLE = 'edupriva_paper_configs';
+const STUDENTS_TABLE = 'edupriva_students';
+const SCORES_TABLE = 'edupriva_student_scores';
+const CLASS_SUMMARIES_TABLE = 'edupriva_class_summaries';
+const SOURCE_PROJECT = 'ku';
+
+// ─────────────────────────────────────────────────────────────
+// Cache plumbing (unchanged from original)
+// ─────────────────────────────────────────────────────────────
 const pendingReads = new Map();
 const readVersions = new Map();
 const knownReadKeys = new Set();
@@ -51,6 +60,16 @@ function invalidateReadsForPrefix(prefix) {
     });
 }
 
+function requireClient() {
+    const supabase = getSupabaseClient();
+    if (!supabase) throw new Error('Supabase is not configured.');
+    return supabase;
+}
+
+function flattenRow(row) {
+    return { id: row.firestore_id, ...(row.document || {}) };
+}
+
 // ============================================================
 // TENANT GUARD
 // ============================================================
@@ -68,27 +87,64 @@ export function requireSchoolId(userData) {
 export async function getAssessmentConfigs(schoolId, { level, cls, subject } = {}) {
     const cacheKey = `configs_${schoolId}_${level || 'all'}_${cls || 'all'}_${subject || 'all'}`;
     return readCached(cacheKey, 30 * 60 * 1000, async () => {
-        const constraints = [where('schoolId', '==', schoolId)];
-        if (level) constraints.push(where('level', '==', level));
-        if (cls) constraints.push(where('class', '==', cls));
-        if (subject) constraints.push(where('subject', '==', subject));
+        const supabase = requireClient();
+        let q = supabase
+            .from(ASSESSMENT_CONFIGS_TABLE)
+            .select('firestore_id, document')
+            .eq('school_id', schoolId);
+        if (level) q = q.eq('document->>level', level);
+        if (cls) q = q.eq('document->>class', cls);
+        if (subject) q = q.eq('document->>subject', subject);
 
-        const q = query(collection(db, 'assessment_configs'), ...constraints);
-        const snap = await getDocs(q);
-        return snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        const { data, error } = await q;
+        if (error) throw error;
+        return (data || []).map(flattenRow);
     });
 }
 
-export async function saveAssessmentConfig(schoolId, { level, cls, subject, assessmentType, term, deadline, createdBy }) {
+export async function saveAssessmentConfig(
+    schoolId,
+    { level, cls, subject, assessmentType, term, deadline, createdBy }
+) {
     const id = makeAssessmentConfigId(schoolId, level, cls, subject, assessmentType, term);
-    const ref = doc(db, 'assessment_configs', id);
-    await setDoc(ref, {
-        schoolId, level, class: cls, subject, assessmentType, term,
-        deadline: deadline instanceof Date ? deadline : new Date(deadline),
+    const supabase = requireClient();
+    const now = new Date().toISOString();
+
+    const { data: existing } = await supabase
+        .from(ASSESSMENT_CONFIGS_TABLE)
+        .select('document')
+        .eq('firestore_id', id)
+        .maybeSingle();
+
+    const merged = {
+        ...(existing?.document || {}),
+        schoolId,
+        level,
+        class: cls,
+        subject,
+        assessmentType,
+        term,
+        deadline:
+            deadline instanceof Date ? deadline.toISOString() : deadline,
         createdBy: createdBy || '',
-        createdAt: serverTimestamp(),
-        isActive: true
-    }, { merge: true });
+        createdAt: existing?.document?.createdAt || now,
+        isActive: true,
+        updatedAt: now,
+    };
+
+    const { error } = await supabase
+        .from(ASSESSMENT_CONFIGS_TABLE)
+        .upsert(
+            {
+                source_project: SOURCE_PROJECT,
+                firestore_id: id,
+                school_id: schoolId,
+                document: merged,
+            },
+            { onConflict: 'source_project,firestore_id' }
+        );
+    if (error) throw error;
+
     invalidateReadsForPrefix(`configs_${schoolId}_`);
     return id;
 }
@@ -96,57 +152,59 @@ export async function saveAssessmentConfig(schoolId, { level, cls, subject, asse
 // ============================================================
 // PAPER CONFIGS — multi-paper subject support
 // ============================================================
-
-/**
- * Fetch the paper configuration for a single (school, level, subject).
- * Returns { papers: [{ name, maxScore, weight }] } or { papers: [] }
- * if the subject is single-paper (default).
- */
 export async function getPaperConfig(schoolId, level, subject) {
     if (!schoolId || !level || !subject) return { papers: [] };
 
     const cacheKey = `papercfg_${schoolId}_${level}_${subject}`;
     return readCached(cacheKey, 10 * 60 * 1000, async () => {
         const id = makePaperConfigId(schoolId, level, subject);
-        const snap = await getDoc(doc(db, 'subject_paper_configs', id));
-        if (!snap.exists()) return { papers: [] };
-        const data = snap.data();
-        return { papers: Array.isArray(data.papers) ? data.papers : [] };
+        const supabase = requireClient();
+        const { data, error } = await supabase
+            .from(PAPER_CONFIGS_TABLE)
+            .select('document')
+            .eq('firestore_id', id)
+            .maybeSingle();
+        if (error) throw error;
+        if (!data?.document) return { papers: [] };
+        return { papers: Array.isArray(data.document.papers) ? data.document.papers : [] };
     });
 }
 
-/**
- * Fetch all paper configs for a level in one query.
- * Returns a map: { subjectName: [papers] }
- */
 export async function getAllPaperConfigsForLevel(schoolId, level) {
-    const q = query(
-        collection(db, 'paper_configs'),
-        where('schoolId', '==', schoolId),
-        where('level', '==', level)
-    );
-    const snap = await getDocs(q);
+    const supabase = requireClient();
+    const { data, error } = await supabase
+        .from(PAPER_CONFIGS_TABLE)
+        .select('firestore_id, document')
+        .eq('school_id', schoolId)
+        .eq('document->>level', level);
+    if (error) throw error;
+
     const out = {};
-    snap.docs.forEach((d) => {
-        const data = d.data();
-        if (!data.subject) return;
-        out[data.subject] = {
-            papers: data.papers || [],
-            showBranchesOnReport: !!data.showBranchesOnReport,
+    (data || []).forEach((row) => {
+        const d = row.document || {};
+        if (!d.subject) return;
+        out[d.subject] = {
+            papers: d.papers || [],
+            showBranchesOnReport: !!d.showBranchesOnReport,
         };
     });
     return out;
 }
 
-/**
- * Persist a subject's paper configuration.
- * papers: [{ name, maxScore, weight }, ...]  (empty array = single-paper subject)
- */
 export async function savePaperConfig(schoolId, level, subject, papers, userId, options = {}) {
     const { showBranchesOnReport = false } = options;
     const id = `${schoolId}_${level}_${subject}`.replace(/[^\w-]/g, '_');
-    const ref = doc(db, 'paper_configs', id);
-    await setDoc(ref, {
+    const supabase = requireClient();
+    const now = new Date().toISOString();
+
+    const { data: existing } = await supabase
+        .from(PAPER_CONFIGS_TABLE)
+        .select('document')
+        .eq('firestore_id', id)
+        .maybeSingle();
+
+    const merged = {
+        ...(existing?.document || {}),
         schoolId,
         level,
         subject,
@@ -157,69 +215,119 @@ export async function savePaperConfig(schoolId, level, subject, papers, userId, 
         })),
         showBranchesOnReport: !!showBranchesOnReport,
         updatedBy: userId || '',
-        updatedAt: serverTimestamp(),
-    }, { merge: true });
+        updatedAt: now,
+    };
+
+    const { error } = await supabase
+        .from(PAPER_CONFIGS_TABLE)
+        .upsert(
+            {
+                source_project: SOURCE_PROJECT,
+                firestore_id: id,
+                school_id: schoolId,
+                document: merged,
+            },
+            { onConflict: 'source_project,firestore_id' }
+        );
+    if (error) throw error;
+
+    invalidateRead(`papercfg_${schoolId}_${level}_${subject}`);
 }
+
 // ============================================================
 // STUDENTS
 // ============================================================
 export async function getStudents(schoolId, level, cls, { maxResults = 500 } = {}) {
-    const q = query(
-        collection(db, 'students'),
-        where('schoolId', '==', schoolId),
-        where('level', '==', level),
-        where('class', '==', cls),
-        orderBy('firstName'),
-        limit(maxResults)
+    const supabase = requireClient();
+    let q = supabase
+        .from(STUDENTS_TABLE)
+        .select('firestore_id, document')
+        .eq('school_id', schoolId)
+        .eq('document->>level', level)
+        .eq('document->>class', cls)
+        .limit(maxResults);
+
+    const { data, error } = await q;
+    if (error) throw error;
+
+    const students = (data || []).map(flattenRow);
+    // Sort by firstName client-side to preserve old orderBy('firstName')
+    students.sort((a, b) =>
+        String(a.firstName || '').localeCompare(String(b.firstName || ''))
     );
-    const snap = await getDocs(q);
-    return snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    return students;
 }
 
+/**
+ * subscribeStudentsPage — onSnapshot replaced by polling.
+ * Returns an unsubscribe function identical to onSnapshot's contract.
+ */
 export function subscribeStudentsPage(schoolId, level, cls, pageSize = 10, callback) {
-    const q = query(
-        collection(db, 'students'),
-        where('schoolId', '==', schoolId),
-        where('level', '==', level),
-        where('class', '==', cls),
-        orderBy('firstName'),
-        limit(pageSize)
-    );
-    return onSnapshot(q, (snap) => {
-        callback(snap.docs.map(d => ({ id: d.id, ...d.data() })));
-    });
+    const supabase = requireClient();
+    let cancelled = false;
+
+    const fetchOnce = async () => {
+        try {
+            const { data, error } = await supabase
+                .from(STUDENTS_TABLE)
+                .select('firestore_id, document')
+                .eq('school_id', schoolId)
+                .eq('document->>level', level)
+                .eq('document->>class', cls)
+                .limit(pageSize);
+
+            if (error || cancelled) return;
+            const list = (data || []).map(flattenRow);
+            list.sort((a, b) =>
+                String(a.firstName || '').localeCompare(String(b.firstName || ''))
+            );
+            callback(list);
+        } catch (err) {
+            console.warn('[subscribeStudentsPage] poll failed:', err.message);
+        }
+    };
+
+    fetchOnce();
+    const interval = setInterval(fetchOnce, 30000);
+
+    // Unsubscribe function — matches onSnapshot's contract
+    return () => {
+        cancelled = true;
+        clearInterval(interval);
+    };
 }
 
 // ============================================================
 // SCORES
 // ============================================================
-
 export async function getScores(schoolId, level, cls, subject, term, assessmentType) {
     const cacheKey = `scores_${schoolId}_${level}_${cls}_${subject}_${term}_${assessmentType}`;
     return readCached(cacheKey, 2 * 60 * 1000, async () => {
-        const q = query(
-            collection(db, 'student_scores'),
-            where('schoolId', '==', schoolId),
-            where('level', '==', level),
-            where('class', '==', cls),
-            where('subject', '==', subject),
-            where('term', '==', term),
-            where('assessmentType', '==', assessmentType)
-        );
-        const snap = await getDocs(q);
+        const supabase = requireClient();
+        const { data, error } = await supabase
+            .from(SCORES_TABLE)
+            .select('firestore_id, document')
+            .eq('school_id', schoolId)
+            .eq('document->>level', level)
+            .eq('document->>class', cls)
+            .eq('document->>subject', subject)
+            .eq('document->>term', term)
+            .eq('document->>assessmentType', assessmentType);
+        if (error) throw error;
+
         const scores = {};
-        snap.forEach(d => {
-            const data = d.data();
+        (data || []).forEach((row) => {
+            const doc = row.document || {};
             const enriched = {
-                id: d.id,
-                ...data,
+                id: row.firestore_id,
+                ...doc,
                 computedPercentage:
-                    data.computedPercentage != null
-                        ? data.computedPercentage
-                        : computeScorePercentage(data)
+                    doc.computedPercentage != null
+                        ? doc.computedPercentage
+                        : computeScorePercentage(doc),
             };
-            if (!scores[data.studentId]) scores[data.studentId] = [];
-            scores[data.studentId].push(enriched);
+            if (!scores[doc.studentId]) scores[doc.studentId] = [];
+            scores[doc.studentId].push(enriched);
         });
         return scores;
     });
@@ -234,7 +342,6 @@ export async function getScores(schoolId, level, cls, subject, term, assessmentT
 function normalizeScoreEntry(entry) {
     const { studentId } = entry;
 
-    // ---- Multi-paper ----
     if (entry.papers && typeof entry.papers === 'object' && Object.keys(entry.papers).length > 0) {
         const cleaned = {};
         let weighted = 0;
@@ -249,7 +356,7 @@ function normalizeScoreEntry(entry) {
             cleaned[name] = {
                 score: hasValue ? score : null,
                 max: Number.isFinite(max) && max > 0 ? max : 100,
-                weight
+                weight,
             };
             if (hasValue && cleaned[name].max > 0) {
                 const raw = (score / cleaned[name].max) * 100;
@@ -261,22 +368,21 @@ function normalizeScoreEntry(entry) {
 
         let computed = null;
         if (valid > 0) {
-            computed = weightSum > 0 && Math.abs(weightSum - 100) > 0.01
-                ? Math.round((weighted / weightSum) * 100)
-                : Math.round(weighted);
+            computed =
+                weightSum > 0 && Math.abs(weightSum - 100) > 0.01
+                    ? Math.round((weighted / weightSum) * 100)
+                    : Math.round(weighted);
         }
 
         return {
             studentId,
             papers: cleaned,
-            // convenience: store score = computed so legacy readers still work
             score: computed,
             maxScore: 100,
-            computedPercentage: computed
+            computedPercentage: computed,
         };
     }
 
-    // ---- Single score ----
     const score = Number(entry.score);
     const maxScore = Number(entry.maxScore) > 0 ? Number(entry.maxScore) : 100;
     if (!Number.isFinite(score)) {
@@ -293,16 +399,25 @@ export async function saveScoresBatch(
     if (!entries || entries.length === 0) return { count: 0 };
     if (entries.length > 500) throw new Error('Batch exceeds 500 operations');
 
-    const batch = writeBatch(db);
+    const supabase = requireClient();
+    const now = new Date().toISOString();
+    const rows = [];
 
     for (const raw of entries) {
         const norm = normalizeScoreEntry(raw);
-        if (norm.score == null && !norm.papers) continue; // skip fully-empty
+        if (norm.score == null && !norm.papers) continue;
 
         const id = makeScoreId(norm.studentId, subject, term, assessmentType);
-        const ref = doc(db, 'student_scores', id);
 
-        const payload = {
+        // Read existing so we don't clobber createdAt
+        const { data: existing } = await supabase
+            .from(SCORES_TABLE)
+            .select('document')
+            .eq('firestore_id', id)
+            .maybeSingle();
+
+        const merged = {
+            ...(existing?.document || {}),
             studentId: norm.studentId,
             schoolId,
             level,
@@ -316,34 +431,68 @@ export async function saveScoresBatch(
             teacherId: teacherMeta.teacherId || '',
             teacherName: teacherMeta.teacherName || '',
             status: 'pending',
-            recordedAt: serverTimestamp(),
-            updatedAt: serverTimestamp()
+            papers: norm.papers || null,
+            recordedAt: existing?.document?.recordedAt || now,
+            updatedAt: now,
         };
 
-        // Only add `papers` when multi-paper; otherwise ensure it's cleared.
-        payload.papers = norm.papers || null;
-
-        batch.set(ref, payload, { merge: true });
+        rows.push({
+            source_project: SOURCE_PROJECT,
+            firestore_id: id,
+            school_id: schoolId,
+            document: merged,
+        });
     }
 
-    await batch.commit();
+    if (rows.length === 0) return { count: 0 };
 
-    // Invalidate caches
+    const { error } = await supabase
+        .from(SCORES_TABLE)
+        .upsert(rows, { onConflict: 'source_project,firestore_id' });
+    if (error) throw error;
+
     invalidateRead(`scores_${schoolId}_${level}_${cls}_${subject}_${term}_${assessmentType}`);
-
     return { count: entries.length };
 }
 
-export async function publishScoresBatch(schoolId, level, cls, subject, term, assessmentType, studentIds) {
-    const batch = writeBatch(db);
-    for (const studentId of studentIds) {
-        const id = makeScoreId(studentId, subject, term, assessmentType);
-        batch.update(doc(db, 'student_scores', id), {
+export async function publishScoresBatch(
+    schoolId, level, cls, subject, term, assessmentType, studentIds
+) {
+    const supabase = requireClient();
+    const now = new Date().toISOString();
+
+    const ids = studentIds.map((studentId) =>
+        makeScoreId(studentId, subject, term, assessmentType)
+    );
+
+    const { data, error } = await supabase
+        .from(SCORES_TABLE)
+        .select('firestore_id, document')
+        .in('firestore_id', ids);
+    if (error) throw error;
+
+    const rows = (data || []).map((row) => {
+        const merged = {
+            ...(row.document || {}),
             status: 'published',
-            publishedAt: serverTimestamp()
-        });
+            publishedAt: now,
+            updatedAt: now,
+        };
+        return {
+            source_project: SOURCE_PROJECT,
+            firestore_id: row.firestore_id,
+            school_id: schoolId,
+            document: merged,
+        };
+    });
+
+    if (rows.length > 0) {
+        const { error: upErr } = await supabase
+            .from(SCORES_TABLE)
+            .upsert(rows, { onConflict: 'source_project,firestore_id' });
+        if (upErr) throw upErr;
     }
-    await batch.commit();
+
     invalidateRead(`scores_${schoolId}_${level}_${cls}_${subject}_${term}_${assessmentType}`);
 }
 
@@ -354,8 +503,14 @@ export async function getClassSummary(schoolId, level, cls, subject, term) {
     const cacheKey = `summary_${schoolId}_${level}_${cls}_${subject}_${term}`;
     return readCached(cacheKey, 5 * 60 * 1000, async () => {
         const id = `${schoolId}__${level}__${cls}__${subject}__${term}`.replace(/\s+/g, '_');
-        const snap = await getDoc(doc(db, 'class_summaries', id));
-        return snap.exists() ? snap.data() : null;
+        const supabase = requireClient();
+        const { data, error } = await supabase
+            .from(CLASS_SUMMARIES_TABLE)
+            .select('document')
+            .eq('firestore_id', id)
+            .maybeSingle();
+        if (error) return null;
+        return data?.document || null;
     });
 }
 
@@ -368,21 +523,21 @@ export async function findStudentByAdmission(schoolId, level, cls, admissionNumb
         normalized,
         String(admissionNumber ?? '').trim().toUpperCase(),
     ])];
+
+    const supabase = requireClient();
+
     for (const candidate of candidates) {
         for (const field of ['admissionNumber', 'studentId']) {
-            const q = query(
-                collection(db, 'students'),
-                where('schoolId', '==', schoolId),
-                where('level', '==', level),
-                where('class', '==', cls),
-                where(field, '==', candidate),
-                limit(1)
-            );
-            const snap = await getDocs(q);
-            if (!snap.empty) {
-                const d = snap.docs[0];
-                return { id: d.id, ...d.data() };
-            }
+            const { data, error } = await supabase
+                .from(STUDENTS_TABLE)
+                .select('firestore_id, document')
+                .eq('school_id', schoolId)
+                .eq('document->>level', level)
+                .eq('document->>class', cls)
+                .eq(`document->>${field}`, candidate)
+                .limit(1);
+            if (error) continue;
+            if (data && data.length > 0) return flattenRow(data[0]);
         }
     }
     return null;
