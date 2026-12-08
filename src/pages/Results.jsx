@@ -129,10 +129,35 @@ export default function Results() {
         if (!schoolId) { showNotification('School ID missing', 'error'); return; }
         try {
             const docId = `${schoolId}_${level}_${controlAssessmentType}`;
-            await setDoc(doc(db, 'level_permissions', docId), {
-                schoolId, level, assessmentType: controlAssessmentType, isOpen,
-                updatedAt: serverTimestamp()
-            }, { merge: true });
+const supabase = requireClient();
+
+// Read existing doc so we merge rather than overwrite
+const { data: existing } = await supabase
+    .from(LEVEL_PERMISSIONS_TABLE)
+    .select('document')
+    .eq('firestore_id', docId)
+    .maybeSingle();
+
+const merged = {
+    ...(existing?.document || {}),
+    schoolId,
+    level,
+    assessmentType: controlAssessmentType,
+    isOpen,
+    updatedAt: new Date().toISOString(),
+};
+
+await supabase
+    .from(LEVEL_PERMISSIONS_TABLE)
+    .upsert(
+        {
+            source_project: 'ku',
+            firestore_id: docId,
+            school_id: schoolId,
+            document: merged,
+        },
+        { onConflict: 'source_project,firestore_id' }
+    );
             setLevelPermissions(prev => ({
                 ...prev,
                 [level]: { ...(prev[level] || {}), [controlAssessmentType]: isOpen }
