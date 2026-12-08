@@ -43,13 +43,15 @@ function requireClient() {
 const MAX_IMPORT_SIZE = 5 * 1024 * 1024;
 const EMPTY_LEVELS = [];
 
-async function invalidatePerformanceCache({ currentUser, schoolId }) {
+async function invalidatePerformanceCache({ schoolId }) {
     try {
-        if (!currentUser || !schoolId) return;
-        const token = await currentUser.getIdToken();
+        if (!schoolId) return;
+        const supabase = requireClient();
+        const { data: { session } } = await supabase.auth.getSession();
+        if (!session) return;
         await fetchNetlifyFunction('chatbot-cache-invalidate', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
             body: JSON.stringify({ prefixes: [`perf:${schoolId}:`] })
         });
     } catch (e) { console.warn('Performance cache invalidation failed:', e); }
@@ -568,7 +570,7 @@ try {
                         message: `Saved ${rawEntries.length} ${selectedSubject} score(s) for ${selectedClass}, ${selectedTerm} ${assessmentType} (${year}).`
                     }
                 );
-                invalidatePerformanceCache({ currentUser, schoolId });
+                invalidatePerformanceCache({ schoolId });
                 showNotification(`Saved ${rawEntries.length} scores`, 'success');
             }
 
