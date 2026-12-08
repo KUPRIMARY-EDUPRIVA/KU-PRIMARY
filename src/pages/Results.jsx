@@ -102,27 +102,32 @@ export default function Results() {
     const [isAdmin, setIsAdmin] = useState(false);
     const [levelPermissions, setLevelPermissions] = useState({});
 
-    useEffect(() => {
-        async function fetchLevelPermissions() {
-            const schoolId = userData?.schoolId || userData?.school?.id;
-            if (!schoolId) return;
-            try {
-                const q = query(collection(db, 'level_permissions'), where('schoolId', '==', schoolId));
-                const snap = await getDocs(q);
-                const perms = {};
-                snap.docs.forEach(d => {
-                    const data = d.data();
-                    if (data.level) {
-                        if (!perms[data.level]) perms[data.level] = {};
-                        const atype = data.assessmentType || 'Assessment 1';
-                        perms[data.level][atype] = data.isOpen;
-                    }
-                });
-                setLevelPermissions(perms);
-            } catch (e) { console.error('Failed to load level permissions:', e); }
-        }
-        fetchLevelPermissions();
-    }, [userData]);
+useEffect(() => {
+    async function fetchLevelPermissions() {
+        const schoolId = userData?.schoolId || userData?.school?.id;
+        if (!schoolId) return;
+        try {
+            const supabase = requireClient();
+            const { data, error } = await supabase
+                .from(LEVEL_PERMISSIONS_TABLE)
+                .select('firestore_id, document')
+                .eq('school_id', schoolId);
+
+            if (error) throw error;
+
+            const perms = {};
+            (data || []).forEach((row) => {
+                const d = row.document || {};
+                if (!d.level) return;
+                if (!perms[d.level]) perms[d.level] = {};
+                const atype = d.assessmentType || 'Assessment 1';
+                perms[d.level][atype] = d.isOpen;
+            });
+            setLevelPermissions(perms);
+        } catch (e) { console.error('Failed to load level permissions:', e); }
+    }
+    fetchLevelPermissions();
+}, [userData]);
 
     const handleToggleLevelPermission = async (level, isOpen) => {
         const schoolId = userData?.schoolId || userData?.school?.id;
