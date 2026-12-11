@@ -1,104 +1,204 @@
+
 // src/services/studentStatsService.js
-import { db } from '../firebase';
-import {
-    collection,
-    query,
-    where,
-    getCountFromServer,
-} from 'firebase/firestore';
+
+import { getSupabaseClient } from './supabaseAuth';
+
+const TABLE = 'edupriva_students';
 
 /**
- * Firestore `in` filters cap at 30 values.
- * Split into chunks and run one count per chunk, then sum.
+ * Get configured Supabase client.
  */
-const chunk = (arr, size = 30) => {
-    const out = [];
-    for (let i = 0; i < arr.length; i += size) out.push(arr.slice(i, i + size));
-    return out;
-};
+function requireClient() {
+    const supabase = getSupabaseClient();
 
-/**
- * Count documents matching a base query plus optional extra wheres.
- * Uses server-side aggregation — billed as ~1 read per 1000 docs, and
- * NO document payload is transferred.
- */
-async function countQuery(col, baseWheres, extraWheres = []) {
-    const q = query(col, ...baseWheres, ...extraWheres);
-    const snap = await getCountFromServer(q);
-    return snap.data().count;
+    if (!supabase) {
+        throw new Error('Supabase is not configured.');
+    }
+
+    return supabase;
 }
 
 /**
- * Load accurate, server-side counts for a school.
+ * Normalize class and level identifiers.
+ */
+function normalizeValues(values = []) {
+    return [...new Set(
+        (Array.isArray(values) ? values : [])
+            .filter((value) => value !== null && value !== undefined && value !== '')
+            .map(String)
+    )];
+}
+
+/**
+ * Split arrays into manageable chunks.
+ */
+function chunk(arr, size = 100) {
+    const result = [];
+
+    for (let i = 0; i < arr.length; i += size) {
+        result.push(arr.slice(i, i + size));
+    }
+
+    return result;
+}
+
+/**
+ * Build a school and teacher-scoped query.
  *
- * Mirrors the filtering logic in Students.jsx:
- *   - schoolId is always applied
- *   - soft-deleted docs excluded unless includeDeleted
- *   - teacher scope (classes preferred, else levels)
+ * IMPORTANT:
+ * Student fields are stored inside the JSONB document column.
+ */
+function buildBaseQuery(supabase, schoolId, scope, includeDeleted) {
+    let q = supabase
+        .from(TABLE)
+        .select('firestore_id', { count: 'exact', head: true })
+        .eq('school_id', schoolId);
+
+    if (scope.type === 'class') {
+        q = q.in('document->>class', scope.values);
+    } else if (scope.type === 'level') {
+        q = q.in('document->>level', scope.values);
+    }
+
+    if (!includeDeleted) {
+        // Include legacy records where isDeleted is missing.
+        q = q.or(
+            'document->>isDeleted.eq.false,document->>isDeleted.is.null'
+        );
+    }
+
+    return q;
+}
+
+/**
+ * Count matching students.
+ *
+ * Uses PostgreSQL COUNT through Supabase.
+ * No student document payload is downloaded.
+ */
+async function countStudents(
+    supabase,
+    schoolId,
+    scope,
+    {
+        includeDeleted = false,
+        status = null,
+        deletedOnly = false,
+    } = {}
+) {
+    let q = buildBaseQuery(
+        supabase,
+        schoolId,
+        scope,
+        deletedOnly ? true : includeDeleted
+    );
+
+    if (deletedOnly) {
+        q = q.eq('document->>isDeleted', 'true');
+    }
+
+    if (status) {
+        q = q.eq('document->>status', status);
+    }
+
+    const { count, error } = await q;
+
+    if (error) {
+        throw error;
+    }
+
+    return count || 0;
+}
+
+/**
+ * Count students across teacher scope chunks.
+ */
+async function sumCount(
+    supabase,
+    schoolId,
+    scopes,
+    options = {}
+) {
+    const results = await Promise.all(
+        scopes.map((scope) =>
+            countStudents(supabase, schoolId, scope, options)
+        )
+    );
+
+    return results.reduce((total, count) => total + count, 0);
+}
+
+/**
+ * Load accurate server-side student statistics.
+ *
+ * Supports:
+ * - School filtering
+ * - Teacher class restrictions
+ * - Teacher level restrictions
+ * - Deleted student filtering
+ * - Legacy records without isDeleted
  *
  * Returns:
- *   {
- *     total, active, promoted, graduated, archived,
- *     archivedOrGraduated, deleted,
- *   }
+ * {
+ *   total,
+ *   active,
+ *   promoted,
+ *   graduated,
+ *   archived,
+ *   archivedOrGraduated,
+ *   deleted
+ * }
  */
-export async function loadStudentStats(schoolId, {
-    includeDeleted = false,
-    teacherLevels = [],
-    teacherClasses = [],
-} = {}) {
+export async function loadStudentStats(
+    schoolId,
+    {
+        includeDeleted = false,
+        teacherLevels = [],
+        teacherClasses = [],
+    } = {}
+) {
+    const emptyStats = {
+        total: 0,
+        active: 0,
+        promoted: 0,
+        graduated: 0,
+        archived: 0,
+        archivedOrGraduated: 0,
+        deleted: 0,
+    };
+
     if (!schoolId) {
-        return {
-            total: 0, active: 0, promoted: 0, graduated: 0,
-            archived: 0, archivedOrGraduated: 0, deleted: 0,
-        };
+        return emptyStats;
     }
 
-    const col = collection(db, 'students');
+    const supabase = requireClient();
 
-    // ---- Base predicate shared by every count ----
-    const base = [where('schoolId', '==', schoolId)];
+    const classes = normalizeValues(teacherClasses);
+    const levels = normalizeValues(teacherLevels);
 
-    // ---- Teacher scope ----
-    // We handle chunking by summing. If both classes and levels are set,
-    // classes take precedence (matches accessibleStudents logic).
-    let scopeChunks = [[]]; // default = no scope restriction
-    if (teacherClasses.length) {
-        scopeChunks = chunk(teacherClasses).map(
-            (c) => [where('class', 'in', c)]
-        );
-    } else if (teacherLevels.length) {
-        scopeChunks = chunk(teacherLevels).map(
-            (l) => [where('level', 'in', l)]
-        );
+    // Classes take precedence over levels.
+    let scopeValues = [];
+
+    if (classes.length) {
+        scopeValues = chunk(classes);
+    } else if (levels.length) {
+        scopeValues = chunk(levels);
+    } else {
+        scopeValues = [[]];
     }
 
-    const notDeleted = includeDeleted ? [] : [where('isDeleted', '==', false)];
+    const scopeType = classes.length
+        ? 'class'
+        : levels.length
+            ? 'level'
+            : null;
 
-    /**
-     * Run a single logical count across all scope chunks and sum.
-     * `extra` is an array of additional where() clauses.
-     */
-    const sumCount = async (extra = []) => {
-        const parts = await Promise.all(
-            scopeChunks.map((scope) =>
-                countQuery(col, [...base, ...scope, ...notDeleted, ...extra])
-            )
-        );
-        return parts.reduce((a, b) => a + b, 0);
-    };
+    const scopes = scopeValues.map((values) => ({
+        type: scopeType,
+        values,
+    }));
 
-    // Deleted count ignores `notDeleted` by design
-    const sumDeleted = async () => {
-        const parts = await Promise.all(
-            scopeChunks.map((scope) =>
-                countQuery(col, [...base, ...scope, where('isDeleted', '==', true)])
-            )
-        );
-        return parts.reduce((a, b) => a + b, 0);
-    };
-
-    // Run everything in parallel
+    // Run all statistics in parallel.
     const [
         total,
         active,
@@ -107,12 +207,33 @@ export async function loadStudentStats(schoolId, {
         archived,
         deleted,
     ] = await Promise.all([
-        sumCount(),
-        sumCount([where('status', '==', 'active')]),
-        sumCount([where('status', '==', 'promoted')]),
-        sumCount([where('status', '==', 'graduated')]),
-        sumCount([where('status', '==', 'archived')]),
-        sumDeleted(),
+        sumCount(supabase, schoolId, scopes, {
+            includeDeleted,
+        }),
+
+        sumCount(supabase, schoolId, scopes, {
+            includeDeleted,
+            status: 'active',
+        }),
+
+        sumCount(supabase, schoolId, scopes, {
+            includeDeleted,
+            status: 'promoted',
+        }),
+
+        sumCount(supabase, schoolId, scopes, {
+            includeDeleted,
+            status: 'graduated',
+        }),
+
+        sumCount(supabase, schoolId, scopes, {
+            includeDeleted,
+            status: 'archived',
+        }),
+
+        sumCount(supabase, schoolId, scopes, {
+            deletedOnly: true,
+        }),
     ]);
 
     return {
