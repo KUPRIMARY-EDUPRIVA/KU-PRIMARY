@@ -2,11 +2,33 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { useAuth } from './AuthContext';
 import { getAssessmentConfigs } from '../services/firestore';
-import { doc, getDoc } from 'firebase/firestore';
-import { db } from '../firebase';
+import { getSupabaseClient } from '../services/supabaseAuth';
 import { LEVEL_CLASSES } from '../utils/constants';
 
 const SchoolContext = createContext(null);
+
+// ─────────────────────────────────────────────────────────────
+// Supabase tables
+// ─────────────────────────────────────────────────────────────
+const SCHOOLS_TABLE = 'edupriva_schools';
+
+function requireClient() {
+    const supabase = getSupabaseClient();
+    if (!supabase) throw new Error('Supabase is not configured.');
+    return supabase;
+}
+
+async function readSchoolDoc(schoolId) {
+    const supabase = requireClient();
+    const { data, error } = await supabase
+        .from(SCHOOLS_TABLE)
+        .select('firestore_id, document')
+        .eq('firestore_id', schoolId)
+        .maybeSingle();
+    if (error) throw error;
+    if (!data) return null;
+    return { id: data.firestore_id, ...(data.document || {}) };
+}
 
 export function SchoolProvider({ children }) {
     const { userData } = useAuth();
@@ -22,15 +44,13 @@ export function SchoolProvider({ children }) {
                 return;
             }
             try {
-                const [assessmentList, schoolDocSnap] = await Promise.all([
+                const [assessmentList, school] = await Promise.all([
                     getAssessmentConfigs(userData.schoolId),
-                    getDoc(doc(db, 'schools', userData.schoolId))
+                    readSchoolDoc(userData.schoolId),
                 ]);
                 if (mounted) {
                     setConfigs(assessmentList);
-                    if (schoolDocSnap.exists()) {
-                        setSchoolData({ id: schoolDocSnap.id, ...schoolDocSnap.data() });
-                    }
+                    if (school) setSchoolData(school);
                     setLoaded(true);
                 }
             } catch (e) {
@@ -54,6 +74,8 @@ export function SchoolProvider({ children }) {
     function isDeadlinePassed(level, cls, subject, assessmentType) {
         const cfg = findConfig(level, cls, subject, assessmentType);
         if (!cfg?.deadline) return false;
+        // Supabase stores ISO strings; the toDate branch is defensive against
+        // any legacy Firestore timestamps that slipped through migration.
         const dl = cfg.deadline.toDate ? cfg.deadline.toDate() : new Date(cfg.deadline);
         return new Date() > dl;
     }
@@ -75,12 +97,10 @@ export function SchoolProvider({ children }) {
         if (userData?.schoolId) {
             Promise.all([
                 getAssessmentConfigs(userData.schoolId),
-                getDoc(doc(db, 'schools', userData.schoolId))
-            ]).then(([assessmentList, schoolDocSnap]) => {
+                readSchoolDoc(userData.schoolId),
+            ]).then(([assessmentList, school]) => {
                 setConfigs(assessmentList);
-                if (schoolDocSnap.exists()) {
-                    setSchoolData({ id: schoolDocSnap.id, ...schoolDocSnap.data() });
-                }
+                if (school) setSchoolData(school);
             }).finally(() => setLoaded(true));
         }
     }
@@ -97,4 +117,3 @@ export function useSchool() {
     if (!ctx) throw new Error('useSchool must be used within SchoolProvider');
     return ctx;
 }
-
