@@ -1272,8 +1272,13 @@ export default function Dashboard() {
     // ==================================================
     // RENDER: WELCOME
     // ==================================================
-    const renderWelcomeMessage = () => {
-        const firstName = userData?.fullName?.split(' ')[0] || userData?.firstName?.split(' ')[0] || 'User';
+   const renderWelcomeMessage = () => {
+    const firstName =
+        userData?.firstName?.trim() ||
+        userData?.fullName?.trim().split(/\s+/)[0] ||
+        currentUser?.user_metadata?.full_name?.trim().split(/\s+/)[0] ||
+        currentUser?.displayName?.trim().split(/\s+/)[0] ||
+        'User';
 
         const hour = new Date().getHours();
         let emoji = '';
