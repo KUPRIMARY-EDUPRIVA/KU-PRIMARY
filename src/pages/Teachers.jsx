@@ -589,6 +589,7 @@ export default function Teachers() {
     setSpinnerText('Recreating teacher account...');
 
     try {
+      const supabase = requireClient(); 
       const fullName = `${teacher.firstName || ''} ${teacher.lastName || ''}`.trim();
       const assignments = reconstructAssignments(teacher);
       const derived = deriveLegacyFields(assignments);
